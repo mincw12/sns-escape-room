@@ -5,6 +5,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+import java.util.Optional;
+
 public interface MemberProfileRepository extends JpaRepository<MemberProfile, Long> {
 
     /**
@@ -14,4 +17,17 @@ public interface MemberProfileRepository extends JpaRepository<MemberProfile, Lo
     @Modifying(clearAutomatically = true)
     @Query("update MemberProfile p set p.exp = p.exp + :amount where p.memberId = :memberId")
     int addExp(@Param("memberId") Long memberId, @Param("amount") int amount);
+
+    @Query("select p from MemberProfile p join fetch p.mainAnimal where p.memberId = :memberId")
+    Optional<MemberProfile> findWithAnimalById(@Param("memberId") Long memberId);
+
+    /** 메인 동물별 인원 (성향 테스트 동점 처리: 인원이 적은 동물 우선). 저장하지 않고 매번 집계한다 */
+    @Query("select p.mainAnimal.id as animalId, count(p) as memberCount from MemberProfile p group by p.mainAnimal.id")
+    List<AnimalPopulation> countByMainAnimal();
+
+    interface AnimalPopulation {
+        Long getAnimalId();
+
+        long getMemberCount();
+    }
 }

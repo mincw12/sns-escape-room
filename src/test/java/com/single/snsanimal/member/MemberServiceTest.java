@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 class MemberServiceTest {
 
     @Mock MemberRepository memberRepository;
+    @Mock MemberProfileRepository memberProfileRepository;
     @Mock WithdrawnMemberRepository withdrawnMemberRepository;
     @Mock MemberRecoveryRepository memberRecoveryRepository;
     @Mock EmailVerificationService emailVerificationService;
@@ -40,7 +41,7 @@ class MemberServiceTest {
     @BeforeEach
     void setUp() {
         // SignupPolicy 는 규칙 자체를 검증해야 하므로 mock 이 아닌 실제 객체 사용
-        memberService = new MemberService(memberRepository, withdrawnMemberRepository, memberRecoveryRepository,
+        memberService = new MemberService(memberRepository, memberProfileRepository, withdrawnMemberRepository, memberRecoveryRepository,
                 emailVerificationService, new SignupPolicy(), passwordEncoder);
     }
 

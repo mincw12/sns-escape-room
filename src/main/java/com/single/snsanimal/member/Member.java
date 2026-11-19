@@ -67,4 +67,16 @@ public class Member extends BaseTimeEntity {
     public static Member signup(String loginId, String email, String encodedPassword, String nickname) {
         return new Member(loginId, email, encodedPassword, nickname);
     }
+
+    /** 성향 테스트에서 메인 동물을 고른 순간 ONBOARDING → ACTIVE */
+    public void activate() {
+        if (status != MemberStatus.ONBOARDING) {
+            throw new IllegalStateException("ONBOARDING 회원만 활성화할 수 있습니다: " + status);
+        }
+        this.status = MemberStatus.ACTIVE;
+    }
+
+    public boolean isOnboarding() {
+        return status == MemberStatus.ONBOARDING;
+    }
 }

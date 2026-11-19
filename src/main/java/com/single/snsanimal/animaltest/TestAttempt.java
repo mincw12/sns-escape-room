@@ -66,4 +66,38 @@ public class TestAttempt extends BaseTimeEntity {
     public static TestAttempt start(Member member, TestMode mode, boolean signup) {
         return new TestAttempt(member, mode, signup);
     }
+
+    public boolean isOwnedBy(Long memberId) {
+        return member.getId().equals(memberId);
+    }
+
+    /** 답변 제출(후보 저장) 여부 */
+    public boolean isSubmitted() {
+        return firstAnimal != null;
+    }
+
+    public boolean isChosen() {
+        return chosenAnimal != null;
+    }
+
+    /** 답변 제출 후 점수 1·2등 저장 */
+    public void recordCandidates(Animal first, Animal second) {
+        if (isSubmitted()) {
+            throw new IllegalStateException("이미 후보가 정해진 응시입니다: " + id);
+        }
+        this.firstAnimal = first;
+        this.secondAnimal = second;
+    }
+
+    public boolean isCandidate(Long animalId) {
+        return isSubmitted()
+                && (firstAnimal.getId().equals(animalId) || secondAnimal.getId().equals(animalId));
+    }
+
+    public void choose(Animal animal) {
+        if (!isCandidate(animal.getId()) || isChosen()) {
+            throw new IllegalStateException("후보가 아니거나 이미 선택한 응시입니다: " + id);
+        }
+        this.chosenAnimal = animal;
+    }
 }

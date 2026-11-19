@@ -1,5 +1,7 @@
 package com.single.snsanimal.member;
 
+import com.single.snsanimal.animal.Animal;
+import com.single.snsanimal.animaltest.dto.AnimalResponse;
 import com.single.snsanimal.auth.EmailVerificationService;
 import com.single.snsanimal.auth.MemberRecovery;
 import com.single.snsanimal.auth.MemberRecoveryRepository;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final MemberProfileRepository memberProfileRepository;
     private final WithdrawnMemberRepository withdrawnMemberRepository;
     private final MemberRecoveryRepository memberRecoveryRepository;
     private final EmailVerificationService emailVerificationService;
@@ -30,8 +33,14 @@ public class MemberService {
     public MeResponse getMe(Long memberId) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_REQUIRED));
+        AnimalResponse mainAnimal = memberProfileRepository.findWithAnimalById(memberId)
+                .map(profile -> {
+                    Animal animal = profile.getMainAnimal();
+                    return new AnimalResponse(animal.getId(), animal.getCode(), animal.getName(), animal.getDescription());
+                })
+                .orElse(null);
         return new MeResponse(member.getId(), member.getLoginId(), member.getEmail(), member.getNickname(),
-                member.getRole(), member.getStatus());
+                member.getRole(), member.getStatus(), mainAnimal);
     }
 
     /** 실시간 아이디 확인. 예약어면 400, 사용 중(탈퇴 보관 포함)이면 available = false */
