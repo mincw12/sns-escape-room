@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('로그인')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="page">
+    <section class="card">
+        <!-- 가입 직후 /login?joined 로 오면 표시 -->
+        <p class="banner banner-success" th:if="${param.joined != null}">
+            가입이 완료됐어요! 로그인 후 성향 테스트를 시작해요.
+        </p>
+
+        <h1 class="card-title">로그인</h1>
+        <p class="card-desc">같은 동물 친구들이 기다리고 있어요.</p>
+
+        <form id="login-form" novalidate>
+            <div class="field">
+                <label for="loginId">아이디</label>
+                <input id="loginId" name="loginId" type="text" autocomplete="username" maxlength="20">
+            </div>
+            <div class="field">
+                <label for="password">비밀번호</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" maxlength="20">
+            </div>
+
+            <p class="form-error" id="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-primary btn-block">로그인</button>
+        </form>
+
+        <!-- TODO(JWT 작업 후): 아이디·비밀번호 찾기 화면 연결 -->
+        <p class="card-links">
+            <span class="muted">아이디 찾기</span>
+            <span class="divider" aria-hidden="true">·</span>
+            <span class="muted">비밀번호 찾기</span>
+        </p>
+        <p class="card-footer">아직 계정이 없나요? <a th:href="@{/signup}">회원가입</a></p>
+    </section>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/login.js}"></script>
+</body>
+</html>

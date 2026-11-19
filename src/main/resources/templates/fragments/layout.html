@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!-- 여러 페이지가 같이 쓰는 조각(fragment). 각 페이지에서 th:replace 로 가져다 쓴다 -->
+
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · snsAnimal'">snsAnimal</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+
+<body>
+<header th:fragment="header" class="site-header">
+    <a th:href="@{/}" class="logo">
+        <span class="logo-mark" aria-hidden="true">🐾</span>
+        <span>snsAnimal</span>
+    </a>
+</header>
+</body>
+</html>
