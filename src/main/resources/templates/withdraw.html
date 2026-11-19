@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('회원 탈퇴')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="page">
+    <section class="card">
+        <h1 class="card-title">회원 탈퇴</h1>
+        <p class="card-desc">탈퇴하기 전에 아래 내용을 확인해주세요.</p>
+
+        <!-- 약관 문구 (설계서 3.4) -->
+        <ul class="notice-list">
+            <li>탈퇴하면 같은 아이디·이메일·닉네임은 <strong>탈퇴 후 최소 30일간 보관</strong>되며, 이후 순차적으로 삭제됩니다. 보관 중에는 같은 정보로 다시 가입할 수 없어요.</li>
+            <li>작성한 글과 기록은 지워지지 않고 <strong>"탈퇴한 회원"</strong>으로 표시돼요.</li>
+            <li>모든 기기에서 로그아웃되며, 탈퇴는 되돌릴 수 없어요.</li>
+        </ul>
+
+        <form id="withdraw-form" novalidate>
+            <div class="field">
+                <label for="password">비밀번호 확인</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" maxlength="20">
+            </div>
+
+            <label class="checkbox">
+                <input type="checkbox" id="agree">
+                <span>안내 사항을 확인했고 탈퇴에 동의해요.</span>
+            </label>
+
+            <p class="form-error" id="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-danger btn-block" id="submit" disabled>탈퇴하기</button>
+        </form>
+
+        <p class="card-footer"><a th:href="@{/home}">돌아가기</a></p>
+    </section>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/withdraw.js}"></script>
+</body>
+</html>

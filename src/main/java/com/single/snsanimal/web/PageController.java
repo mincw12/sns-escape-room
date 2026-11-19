@@ -41,6 +41,11 @@ public class PageController {
         return "onboarding-test";
     }
 
+    @GetMapping("/account/withdraw")
+    public String withdraw() {
+        return "withdraw";
+    }
+
     /** 로그인 후 첫 화면 (임시). 로그인 여부는 화면의 JS 가 판단한다 */
     @GetMapping("/home")
     public String home() {

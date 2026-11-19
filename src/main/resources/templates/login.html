@@ -10,6 +10,9 @@
         <p class="banner banner-success" th:if="${param.joined != null}">
             가입이 완료됐어요! 로그인 후 성향 테스트를 시작해요.
         </p>
+        <p class="banner banner-info" th:if="${param.withdrawn != null}">
+            탈퇴가 완료됐어요. 그동안 함께해 주셔서 고마워요.
+        </p>
 
         <h1 class="card-title">로그인</h1>
         <p class="card-desc">같은 동물 친구들이 기다리고 있어요.</p>
