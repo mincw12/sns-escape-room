@@ -1,0 +1,16 @@
+services:
+  mysql:
+    # latest 대신 LTS 버전 고정 (실행할 때마다 버전이 바뀌지 않게)
+    image: 'mysql:8.4'
+    environment:
+      - 'MYSQL_DATABASE=snsanimal'
+      - 'MYSQL_PASSWORD=secret'
+      - 'MYSQL_ROOT_PASSWORD=verysecret'
+      - 'MYSQL_USER=myuser'
+      - 'TZ=Asia/Seoul'
+    command:
+      - '--character-set-server=utf8mb4'
+      - '--collation-server=utf8mb4_unicode_ci'
+    ports:
+      # 호스트 포트는 비어 있는 번호로 자동 배정 → 로컬 MySQL(3306)과 충돌 없음
+      - '3306'
