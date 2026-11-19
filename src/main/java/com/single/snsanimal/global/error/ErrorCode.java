@@ -19,6 +19,10 @@ public enum ErrorCode {
     PASSWORD_CONTAINS_LOGIN_ID(HttpStatus.BAD_REQUEST, "MEMBER_005", "비밀번호에 아이디를 포함할 수 없습니다."),
     BANNED_NICKNAME(HttpStatus.BAD_REQUEST, "MEMBER_006", "사용할 수 없는 단어가 포함된 닉네임입니다."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "MEMBER_007", "이미 사용 중인 이메일입니다."),
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "MEMBER_008", "비밀번호가 일치하지 않습니다."),
+
+    // 관리자
+    RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

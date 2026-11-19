@@ -29,9 +29,13 @@ public class MemberService {
     private final SignupPolicy signupPolicy;
     private final PasswordEncoder passwordEncoder;
 
-    /** 내 정보. 토큰은 유효한데 회원이 없으면(삭제 등) 다시 로그인하도록 401 */
+    /**
+     * 내 정보. 토큰은 아직 유효한데 회원이 없거나 탈퇴했으면 401.
+     * (Access 토큰은 DB를 보지 않으므로 탈퇴 직후 최대 30분은 살아 있다. 개인정보를 돌려주는 여기서는 상태를 다시 확인한다)
+     */
     public MeResponse getMe(Long memberId) {
         Member member = memberRepository.findById(memberId)
+                .filter(m -> !m.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_REQUIRED));
         AnimalResponse mainAnimal = memberProfileRepository.findWithAnimalById(memberId)
                 .map(profile -> {

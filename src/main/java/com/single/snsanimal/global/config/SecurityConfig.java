@@ -36,6 +36,7 @@ public class SecurityConfig {
     /** 성향 테스트 전(ONBOARDING)에도 호출 가능한 API. 그 밖의 /api/** 는 ACTIVE 만 */
     private static final String[] ONBOARDING_ALLOWED_API = {
             "/api/members/me",
+            "/api/members/me/withdraw",
             "/api/onboarding/**",
     };
 

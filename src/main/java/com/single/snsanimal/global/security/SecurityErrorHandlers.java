@@ -36,14 +36,20 @@ public class SecurityErrorHandlers implements AuthenticationEntryPoint, AccessDe
         resolver.resolveException(request, response, null, new BusinessException(code));
     }
 
-    /** 403: 로그인은 했지만 권한 부족. 성향 테스트 전(ONBOARDING)이면 ANIMAL_001 */
+    /**
+     * 403: 로그인은 했지만 권한 부족.
+     * 성향 테스트 전(ONBOARDING)이라 막힌 경우만 ANIMAL_001 (테스트를 하면 풀린다).
+     * 관리자 API 는 테스트를 해도 열리지 않으므로 ONBOARDING 이어도 AUTH_006.
+     */
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         boolean onboarding = authentication != null
                 && authentication.getPrincipal() instanceof AuthMember member
                 && member.status() == MemberStatus.ONBOARDING;
-        ErrorCode code = onboarding ? ErrorCode.ANIMAL_TEST_REQUIRED : ErrorCode.ACCESS_DENIED;
+        boolean adminApi = request.getRequestURI().startsWith(request.getContextPath() + "/api/admin/")
+                || request.getRequestURI().startsWith(request.getContextPath() + "/actuator/");
+        ErrorCode code = onboarding && !adminApi ? ErrorCode.ANIMAL_TEST_REQUIRED : ErrorCode.ACCESS_DENIED;
         resolver.resolveException(request, response, null, new BusinessException(code));
     }
 }

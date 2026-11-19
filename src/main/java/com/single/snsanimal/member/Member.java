@@ -79,4 +79,30 @@ public class Member extends BaseTimeEntity {
     public boolean isOnboarding() {
         return status == MemberStatus.ONBOARDING;
     }
+
+    public boolean isWithdrawn() {
+        return status == MemberStatus.WITHDRAWN;
+    }
+
+    /**
+     * 탈퇴: 행은 지우지 않고(게시글·경험치 기록 FK 보존) 식별 정보만 바꾼다 (설계서 3.4).
+     * 원래 아이디·이메일·닉네임은 호출 전에 WithdrawnMember 로 옮겨 둬야 한다.
+     * 바뀐 값은 UNIQUE 제약을 지키도록 id 를 붙이고, 가입 규칙상 일반 회원이 만들 수 없는 형태다
+     * (아이디에 _ 불가, "탈퇴회원" 은 금칙어, 이메일 도메인 withdrawn.local).
+     */
+    public void withdraw() {
+        if (isWithdrawn()) {
+            throw new IllegalStateException("이미 탈퇴한 회원입니다: " + id);
+        }
+        String withdrawnNickname = "탈퇴회원" + id;
+        if (withdrawnNickname.length() > 10) {
+            // nickname 컬럼이 VARCHAR(10) 이라 id 가 7자리(1,000,000)를 넘으면 들어가지 않는다
+            throw new IllegalStateException("탈퇴 닉네임이 10자를 넘습니다: " + withdrawnNickname);
+        }
+        this.loginId = "deleted_" + id;
+        this.email = "deleted_" + id + "@withdrawn.local";
+        this.nickname = withdrawnNickname;
+        this.password = null;
+        this.status = MemberStatus.WITHDRAWN;
+    }
 }
