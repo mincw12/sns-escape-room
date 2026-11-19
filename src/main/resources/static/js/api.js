@@ -1,5 +1,11 @@
 /**
- * /api/** 호출 공통 함수.
+ * /api/** 호출 공통 함수 + 로그인 상태 관리.
+ *
+ * 토큰 보관 방식
+ * - Access 토큰: 이 파일의 변수(메모리)에만 둔다. localStorage 에 두지 않으므로 화면에 XSS 가 생겨도 오래 보관된 토큰을 훔쳐갈 수 없다.
+ *   대신 페이지를 이동하거나 새로고침하면 사라지므로, 페이지가 열릴 때 Api.restoreSession() 으로 다시 받는다.
+ * - Refresh 토큰: 서버가 HttpOnly 쿠키로 관리. JS 는 볼 수도 만질 수도 없고, /api/auth/reissue 요청에 브라우저가 자동으로 붙인다.
+ *
  * 실패하면 서버의 공통 에러 응답 { code, message } 를 담은 ApiError 를 던진다.
  */
 class ApiError extends Error {
@@ -10,14 +16,22 @@ class ApiError extends Error {
     }
 }
 
-const Api = {
-    async request(method, url, body) {
+const Api = (() => {
+    let accessToken = null;
+    let refreshing = null; // 재발급 요청이 동시에 여러 번 나가지 않게 공유하는 Promise
+
+    async function send(method, url, body) {
+        const headers = {};
+        if (body) headers['Content-Type'] = 'application/json';
+        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+
         let response;
         try {
             response = await fetch(url, {
                 method,
-                headers: body ? { 'Content-Type': 'application/json' } : {},
+                headers,
                 body: body ? JSON.stringify(body) : undefined,
+                credentials: 'same-origin', // Refresh 쿠키를 같은 사이트 요청에 실어 보냄
             });
         } catch (e) {
             throw new ApiError('서버에 연결할 수 없어요. 잠시 후 다시 시도해주세요.', 'NETWORK', 0);
@@ -40,13 +54,57 @@ const Api = {
             );
         }
         return data;
-    },
+    }
 
-    get(url) {
-        return this.request('GET', url);
-    },
+    /** Refresh 쿠키로 Access 토큰 재발급. 성공하면 TokenResponse, 로그인 상태가 아니면 null */
+    function refresh() {
+        if (!refreshing) {
+            refreshing = send('POST', '/api/auth/reissue')
+                .then((tokens) => {
+                    accessToken = tokens.accessToken;
+                    return tokens;
+                })
+                .catch(() => {
+                    accessToken = null;
+                    return null;
+                })
+                .finally(() => {
+                    refreshing = null;
+                });
+        }
+        return refreshing;
+    }
 
-    post(url, body) {
-        return this.request('POST', url, body);
-    },
-};
+    async function request(method, url, body) {
+        try {
+            return await send(method, url, body);
+        } catch (e) {
+            // Access 토큰 만료(AUTH_002) → 한 번만 재발급 후 다시 시도
+            if (e.code === 'AUTH_002' && await refresh()) {
+                return send(method, url, body);
+            }
+            throw e;
+        }
+    }
+
+    return {
+        get: (url) => request('GET', url),
+        post: (url, body) => request('POST', url, body),
+
+        /** 로그인 성공 응답을 받으면 호출 */
+        setSession(tokens) {
+            accessToken = tokens.accessToken;
+        },
+
+        /** 페이지가 열릴 때 호출: 쿠키가 살아 있으면 로그인 상태 복구 (TokenResponse), 아니면 null */
+        restoreSession: refresh,
+
+        async logout() {
+            try {
+                await send('POST', '/api/auth/logout');
+            } finally {
+                accessToken = null;
+            }
+        },
+    };
+})();

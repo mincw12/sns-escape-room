@@ -316,6 +316,41 @@ input[readonly] {
     background: color-mix(in srgb, var(--color-success) 12%, transparent);
 }
 
+.banner-info {
+    color: var(--color-info);
+    background: color-mix(in srgb, var(--color-info) 12%, transparent);
+}
+
+/* ---------- 정보 목록 (홈) ---------- */
+.info-list {
+    margin: 0 0 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.info-list > div {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+}
+
+.info-list > div + div {
+    border-top: 1px solid var(--color-border);
+}
+
+.info-list dt {
+    flex: 0 0 56px;
+    color: var(--color-muted);
+    font-size: 14px;
+}
+
+.info-list dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
 [hidden] {
     display: none !important;
 }

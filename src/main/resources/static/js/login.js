@@ -1,24 +1,45 @@
 /**
- * 로그인 화면 (틀만 있음).
- * TODO(JWT 로그인 작업): POST /api/auth/login 호출 → 토큰 저장 → status 가 ONBOARDING 이면 성향 테스트 화면으로 이동
+ * 로그인 화면.
+ * 성공하면 Refresh 토큰은 쿠키에 저장되고(서버가 처리), 홈으로 이동한다.
+ * 페이지를 옮기면 메모리의 Access 토큰은 사라지지만, 홈 화면이 열릴 때 쿠키로 다시 받는다.
  */
 (() => {
     const form = document.getElementById('login-form');
     const formError = document.getElementById('form-error');
+    const submitButton = form.querySelector('button[type="submit"]');
 
-    form.addEventListener('submit', (event) => {
+    function showError(text) {
+        formError.textContent = text;
+        formError.hidden = !text;
+    }
+
+    // 이미 로그인된 상태(쿠키가 살아 있음)로 들어오면 바로 홈으로
+    Api.restoreSession().then((tokens) => {
+        if (tokens) location.replace('/home');
+    });
+
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const loginId = form.loginId.value.trim();
         const password = form.password.value;
 
-        formError.classList.remove('form-info');
         if (!loginId || !password) {
-            formError.textContent = '아이디와 비밀번호를 입력해주세요.';
-            formError.hidden = false;
+            showError('아이디와 비밀번호를 입력해주세요.');
             return;
         }
-        formError.textContent = '로그인 기능은 준비 중이에요. (JWT 로그인 작업 후 연결됩니다)';
-        formError.classList.add('form-info');
-        formError.hidden = false;
+        showError('');
+        submitButton.disabled = true;
+        submitButton.textContent = '로그인 중…';
+        try {
+            const tokens = await Api.post('/api/auth/login', { loginId, password });
+            Api.setSession(tokens);
+            location.href = '/home';
+        } catch (e) {
+            showError(e.message);
+            form.password.value = '';
+            form.password.focus();
+            submitButton.disabled = false;
+            submitButton.textContent = '로그인';
+        }
     });
 })();

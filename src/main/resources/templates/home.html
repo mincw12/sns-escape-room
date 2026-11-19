@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('홈')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<!--
+    로그인 후 첫 화면 (임시). 로그인 정보는 서버가 아니라 JS가 /api/members/me 로 받아서 채운다.
+    TODO: 성향 테스트 화면(ONBOARDING), 동물 게시판(ACTIVE) 작업 후 이 화면을 대체
+-->
+<main class="page">
+    <section class="card" id="home-card" aria-busy="true">
+        <p class="muted" id="loading">로그인 정보를 불러오는 중…</p>
+
+        <div id="content" hidden>
+            <h1 class="card-title"><span id="nickname"></span>님, 반가워요!</h1>
+            <p class="card-desc" id="status-desc"></p>
+
+            <dl class="info-list">
+                <div><dt>아이디</dt><dd id="loginId"></dd></div>
+                <div><dt>이메일</dt><dd id="email"></dd></div>
+                <div><dt>상태</dt><dd id="status"></dd></div>
+            </dl>
+
+            <p class="banner banner-info" id="onboarding-banner" hidden>
+                성향 테스트를 완료하면 나와 닮은 동물의 게시판이 열려요. (성향 테스트 화면은 다음 작업에서 만들어요)
+            </p>
+
+            <button type="button" id="logout" class="btn btn-secondary btn-block">로그아웃</button>
+        </div>
+
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+    </section>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/home.js}"></script>
+</body>
+</html>

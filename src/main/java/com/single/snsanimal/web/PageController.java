@@ -14,8 +14,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class PageController {
 
+    /** 첫 주소: 로그인 화면으로 (로그인 상태면 로그인 화면의 JS 가 /home 으로 다시 보낸다) */
     @GetMapping("/")
-    public String home() {
+    public String root() {
         return "redirect:/login";
     }
 
@@ -32,5 +33,11 @@ public class PageController {
     @GetMapping("/login")
     public String login() {
         return "login";
+    }
+
+    /** 로그인 후 첫 화면 (임시). 로그인 여부는 화면의 JS 가 판단한다 */
+    @GetMapping("/home")
+    public String home() {
+        return "home";
     }
 }
