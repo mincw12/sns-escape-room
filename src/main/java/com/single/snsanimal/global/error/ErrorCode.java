@@ -12,9 +12,20 @@ public enum ErrorCode {
     INVALID_INPUT(HttpStatus.BAD_REQUEST, "COMMON_001", "입력값이 올바르지 않습니다."),
 
     // 회원
-    DUPLICATE_EMAIL(HttpStatus.CONFLICT, "MEMBER_001", "이미 사용 중인 이메일입니다."),
+    DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "MEMBER_001", "이미 사용 중인 아이디입니다."),
     DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "MEMBER_002", "이미 사용 중인 닉네임입니다."),
-    PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST, "MEMBER_003", "비밀번호 확인이 일치하지 않습니다.");
+    PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST, "MEMBER_003", "비밀번호 확인이 일치하지 않습니다."),
+    RESERVED_LOGIN_ID(HttpStatus.BAD_REQUEST, "MEMBER_004", "사용할 수 없는 아이디입니다."),
+    PASSWORD_CONTAINS_LOGIN_ID(HttpStatus.BAD_REQUEST, "MEMBER_005", "비밀번호에 아이디를 포함할 수 없습니다."),
+    BANNED_NICKNAME(HttpStatus.BAD_REQUEST, "MEMBER_006", "사용할 수 없는 단어가 포함된 닉네임입니다."),
+    DUPLICATE_EMAIL(HttpStatus.CONFLICT, "MEMBER_007", "이미 사용 중인 이메일입니다."),
+
+    // 이메일 인증 (가입 전용)
+    VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),
+    VERIFICATION_EXPIRED(HttpStatus.BAD_REQUEST, "EMAIL_002", "인증번호가 만료되었습니다. 다시 요청해주세요."),
+    VERIFICATION_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "EMAIL_003", "인증번호가 일치하지 않습니다."),
+    VERIFICATION_ATTEMPTS_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_004", "인증 시도 횟수를 초과했습니다. 인증번호를 다시 요청해주세요."),
+    EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "EMAIL_005", "이메일 인증이 필요합니다.");
 
     private final HttpStatus status;
     private final String code;

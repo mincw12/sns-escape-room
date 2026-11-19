@@ -1,13 +1,17 @@
 package com.single.snsanimal.member;
 
+import com.single.snsanimal.auth.EmailVerificationService;
+import com.single.snsanimal.auth.MemberRecovery;
+import com.single.snsanimal.auth.MemberRecoveryRepository;
+import com.single.snsanimal.auth.RecoveryQuestion;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.dto.SignupRequest;
 import com.single.snsanimal.member.dto.SignupResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,84 +22,150 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class MemberServiceTest {
 
-    @Mock
-    MemberRepository memberRepository;
+    @Mock MemberRepository memberRepository;
+    @Mock WithdrawnMemberRepository withdrawnMemberRepository;
+    @Mock MemberRecoveryRepository memberRecoveryRepository;
+    @Mock EmailVerificationService emailVerificationService;
+    @Mock PasswordEncoder passwordEncoder;
 
-    @Mock
-    PasswordEncoder passwordEncoder;
-
-    @InjectMocks
     MemberService memberService;
 
-    private SignupRequest request(String email, String password, String confirm, String nickname) {
-        return new SignupRequest(email, password, confirm, nickname);
+    @BeforeEach
+    void setUp() {
+        // SignupPolicy 는 규칙 자체를 검증해야 하므로 mock 이 아닌 실제 객체 사용
+        memberService = new MemberService(memberRepository, withdrawnMemberRepository, memberRecoveryRepository,
+                emailVerificationService, new SignupPolicy(), passwordEncoder);
+    }
+
+    private SignupRequest request(String loginId, String email, String password, String confirm, String nickname) {
+        return new SignupRequest(loginId, email, password, confirm, nickname, RecoveryQuestion.FIRST_PET, " 초 코 ");
+    }
+
+    private SignupRequest validRequest() {
+        return request("rabbit01", "rabbit01@test.com", "abcd1234!", "abcd1234!", "토끼좋아");
+    }
+
+    private void assertError(SignupRequest request, ErrorCode expected) {
+        assertThatThrownBy(() -> memberService.signup(request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(expected);
     }
 
     @Test
-    void 회원가입_성공시_ONBOARDING_상태이고_비밀번호는_암호화되고_이메일은_소문자로_저장된다() {
-        given(passwordEncoder.encode("abcd1234!")).willReturn("encoded");
+    void 가입_성공시_아이디_이메일은_소문자로_비밀번호와_비밀질문_답은_해시로_저장되고_ONBOARDING() {
+        given(passwordEncoder.encode(any())).willAnswer(inv -> "hash(" + inv.getArgument(0) + ")");
         // 실제 DB처럼 저장 시 AUTO_INCREMENT id 를 채워줌
-        given(memberRepository.saveAndFlush(any())).willAnswer(invocation -> {
-            Member member = invocation.getArgument(0);
+        given(memberRepository.saveAndFlush(any())).willAnswer(inv -> {
+            Member member = inv.getArgument(0);
             ReflectionTestUtils.setField(member, "id", 1L);
             return member;
         });
 
         SignupResponse response = memberService.signup(
-                request(" User@Test.com ", "abcd1234!", "abcd1234!", "토끼좋아"));
+                request(" Rabbit01 ", " Rabbit01@Test.com ", "abcd1234!", "abcd1234!", "토끼좋아"));
 
-        ArgumentCaptor<Member> captor = ArgumentCaptor.forClass(Member.class);
-        verify(memberRepository).saveAndFlush(captor.capture());
-        Member saved = captor.getValue();
-        assertThat(saved.getEmail()).isEqualTo("user@test.com");
-        assertThat(saved.getPassword()).isEqualTo("encoded");
+        ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
+        verify(memberRepository).saveAndFlush(memberCaptor.capture());
+        Member saved = memberCaptor.getValue();
+        assertThat(saved.getLoginId()).isEqualTo("rabbit01");
+        assertThat(saved.getEmail()).isEqualTo("rabbit01@test.com");
+        assertThat(saved.getPassword()).isEqualTo("hash(abcd1234!)");
         assertThat(saved.getRole()).isEqualTo(MemberRole.USER);
+        verify(emailVerificationService).assertVerified("rabbit01@test.com");
+
+        ArgumentCaptor<MemberRecovery> recoveryCaptor = ArgumentCaptor.forClass(MemberRecovery.class);
+        verify(memberRecoveryRepository).save(recoveryCaptor.capture());
+        assertThat(recoveryCaptor.getValue().getQuestion()).isEqualTo(RecoveryQuestion.FIRST_PET);
+        assertThat(recoveryCaptor.getValue().getAnswerHash()).isEqualTo("hash(초코)"); // 공백 제거 후 해시
+
         assertThat(response.getMemberId()).isEqualTo(1L);
-        assertThat(response.getNickname()).isEqualTo("토끼좋아");
         assertThat(response.getStatus()).isEqualTo(MemberStatus.ONBOARDING);
     }
 
     @Test
     void 비밀번호_확인이_다르면_MEMBER_003() {
-        assertThatThrownBy(() -> memberService.signup(
-                request("user@test.com", "abcd1234!", "different1!", "토끼좋아")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_CONFIRM_MISMATCH);
+        assertError(request("rabbit01", "rabbit01@test.com", "abcd1234!", "different1!", "토끼좋아"),
+                ErrorCode.PASSWORD_CONFIRM_MISMATCH);
         verify(memberRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void 이메일이_중복이면_MEMBER_001() {
-        given(memberRepository.existsByEmail("user@test.com")).willReturn(true);
-
-        assertThatThrownBy(() -> memberService.signup(
-                request("user@test.com", "abcd1234!", "abcd1234!", "토끼좋아")))
-                .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_EMAIL);
+    void 예약어_아이디는_대소문자_상관없이_MEMBER_004() {
+        assertError(request("Admin", "rabbit01@test.com", "abcd1234!", "abcd1234!", "토끼좋아"),
+                ErrorCode.RESERVED_LOGIN_ID);
     }
 
     @Test
-    void 닉네임이_중복이면_MEMBER_002() {
-        given(memberRepository.existsByNickname("토끼좋아")).willReturn(true);
+    void 비밀번호에_아이디가_들어가면_대소문자_상관없이_MEMBER_005() {
+        assertError(request("rabbit01", "rabbit01@test.com", "RABBIT01!x", "RABBIT01!x", "토끼좋아"),
+                ErrorCode.PASSWORD_CONTAINS_LOGIN_ID);
+    }
 
-        assertThatThrownBy(() -> memberService.signup(
-                request("user@test.com", "abcd1234!", "abcd1234!", "토끼좋아")))
-                .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_NICKNAME);
+    @Test
+    void 운영자_사칭_닉네임은_MEMBER_006() {
+        assertError(request("rabbit01", "rabbit01@test.com", "abcd1234!", "abcd1234!", "공식운영자"),
+                ErrorCode.BANNED_NICKNAME);
+    }
+
+    @Test
+    void 탈퇴회원으로_시작하는_닉네임은_탈퇴_처리와_겹치므로_MEMBER_006() {
+        assertError(request("rabbit01", "rabbit01@test.com", "abcd1234!", "abcd1234!", "탈퇴회원5"),
+                ErrorCode.BANNED_NICKNAME);
+    }
+
+    @Test
+    void 사용_중인_아이디면_MEMBER_001() {
+        given(memberRepository.existsByLoginId("rabbit01")).willReturn(true);
+        assertError(validRequest(), ErrorCode.DUPLICATE_LOGIN_ID);
+    }
+
+    @Test
+    void 탈퇴_보관_중인_아이디도_MEMBER_001() {
+        given(withdrawnMemberRepository.existsByLoginId("rabbit01")).willReturn(true);
+        assertError(validRequest(), ErrorCode.DUPLICATE_LOGIN_ID);
+    }
+
+    @Test
+    void 탈퇴_보관_중인_이메일이면_MEMBER_007() {
+        given(withdrawnMemberRepository.existsByEmail("rabbit01@test.com")).willReturn(true);
+        assertError(validRequest(), ErrorCode.DUPLICATE_EMAIL);
+    }
+
+    @Test
+    void 탈퇴_보관_중인_닉네임이면_MEMBER_002() {
+        given(withdrawnMemberRepository.existsByNickname("토끼좋아")).willReturn(true);
+        assertError(validRequest(), ErrorCode.DUPLICATE_NICKNAME);
+    }
+
+    @Test
+    void 이메일_인증을_안_했으면_가입되지_않는다() {
+        willThrow(new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED))
+                .given(emailVerificationService).assertVerified("rabbit01@test.com");
+
+        assertError(validRequest(), ErrorCode.EMAIL_NOT_VERIFIED);
+        verify(memberRepository, never()).saveAndFlush(any());
     }
 
     @Test
     void 동시_가입으로_DB_UNIQUE_제약에_걸리면_해당_중복_에러로_변환한다() {
         given(passwordEncoder.encode(any())).willReturn("encoded");
         given(memberRepository.saveAndFlush(any()))
-                .willThrow(new DataIntegrityViolationException("Duplicate entry '토끼좋아' for key 'member.uk_member_nickname'"));
+                .willThrow(new DataIntegrityViolationException("Duplicate entry 'x' for key 'member.uk_member_email'"));
 
-        assertThatThrownBy(() -> memberService.signup(
-                request("user@test.com", "abcd1234!", "abcd1234!", "토끼좋아")))
-                .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_NICKNAME);
+        assertError(validRequest(), ErrorCode.DUPLICATE_EMAIL);
+        verify(memberRecoveryRepository, never()).save(any());
+    }
+
+    @Test
+    void 아이디_확인_API는_대문자로_입력해도_소문자로_조회한다() {
+        given(memberRepository.existsByLoginId("rabbit01")).willReturn(true);
+        assertThat(memberService.isLoginIdAvailable("RABBIT01")).isFalse();
     }
 }

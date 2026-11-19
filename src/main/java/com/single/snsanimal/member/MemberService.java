@@ -1,5 +1,8 @@
 package com.single.snsanimal.member;
 
+import com.single.snsanimal.auth.EmailVerificationService;
+import com.single.snsanimal.auth.MemberRecovery;
+import com.single.snsanimal.auth.MemberRecoveryRepository;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.dto.SignupRequest;
@@ -10,63 +13,116 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
-
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final WithdrawnMemberRepository withdrawnMemberRepository;
+    private final MemberRecoveryRepository memberRecoveryRepository;
+    private final EmailVerificationService emailVerificationService;
+    private final SignupPolicy signupPolicy;
     private final PasswordEncoder passwordEncoder;
 
-    public boolean isEmailAvailable(String email) {
-        return !memberRepository.existsByEmail(normalizeEmail(email));
+    /** 실시간 아이디 확인. 예약어면 400, 사용 중(탈퇴 보관 포함)이면 available = false */
+    public boolean isLoginIdAvailable(String loginId) {
+        String normalized = signupPolicy.normalizeLoginId(loginId);
+        validateLoginIdRule(normalized);
+        return !isLoginIdTaken(normalized);
     }
 
+    /** 실시간 이메일 확인. 사용 중(탈퇴 보관 포함)이면 available = false */
+    public boolean isEmailAvailable(String email) {
+        return !isEmailTaken(signupPolicy.normalizeEmail(email));
+    }
+
+    /** 실시간 닉네임 확인. 금칙어면 400, 사용 중(탈퇴 보관 포함)이면 available = false */
     public boolean isNicknameAvailable(String nickname) {
-        return !memberRepository.existsByNickname(nickname);
+        validateNicknameRule(nickname);
+        return !isNicknameTaken(nickname);
     }
 
     @Transactional
     public SignupResponse signup(SignupRequest request) {
-        String email = normalizeEmail(request.getEmail());
+        String loginId = signupPolicy.normalizeLoginId(request.getLoginId());
+        String email = signupPolicy.normalizeEmail(request.getEmail());
+        String password = request.getPassword();
         String nickname = request.getNickname();
 
-        if (!request.getPassword().equals(request.getPasswordConfirm())) {
+        // 1. 규칙 검사 (형식 검사는 DTO에서 이미 끝남)
+        if (!password.equals(request.getPasswordConfirm())) {
             throw new BusinessException(ErrorCode.PASSWORD_CONFIRM_MISMATCH);
         }
-        // 1차 방어: 미리 조회해서 친절한 에러 메시지
-        if (memberRepository.existsByEmail(email)) {
+        validateLoginIdRule(loginId);
+        if (signupPolicy.passwordContainsLoginId(password, loginId)) {
+            throw new BusinessException(ErrorCode.PASSWORD_CONTAINS_LOGIN_ID);
+        }
+        validateNicknameRule(nickname);
+
+        // 2. 중복 검사 (1차 방어): 사용 중인 회원 + 탈퇴 보관 중인 값
+        if (isLoginIdTaken(loginId)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_LOGIN_ID);
+        }
+        if (isEmailTaken(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
-        if (memberRepository.existsByNickname(nickname)) {
+        if (isNicknameTaken(nickname)) {
             throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
         }
 
-        Member member = Member.signup(email, passwordEncoder.encode(request.getPassword()), nickname);
+        // 3. 이메일 인증 확인 (인증 완료 후 30분 안)
+        emailVerificationService.assertVerified(email);
+
+        // 4. 저장 (2차 방어): 조회와 저장 사이에 같은 값으로 동시에 가입하면 DB UNIQUE 제약이 막음.
+        //    saveAndFlush 로 INSERT 를 즉시 실행해야 여기서 예외를 잡을 수 있음 (save 만 하면 커밋 시점에 터짐)
+        Member member = Member.signup(loginId, email, passwordEncoder.encode(password), nickname);
         try {
-            // 2차 방어: 조회와 저장 사이에 같은 값으로 동시에 가입하면 DB UNIQUE 제약이 막음.
-            // saveAndFlush 로 INSERT 를 즉시 실행해야 여기서 예외를 잡을 수 있음 (save 만 하면 커밋 시점에 터짐)
             memberRepository.saveAndFlush(member);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(resolveDuplicateError(e));
         }
 
+        // 5. 비밀 질문 (답은 정규화 후 해시)
+        String answerHash = passwordEncoder.encode(MemberRecovery.normalizeAnswer(request.getRecoveryAnswer()));
+        memberRecoveryRepository.save(MemberRecovery.create(member, request.getRecoveryQuestion(), answerHash));
+
         return new SignupResponse(member.getId(), member.getNickname(), member.getStatus());
     }
 
-    /** 대소문자·앞뒤 공백만 다른 이메일로 중복 가입하는 것을 막기 위해 소문자로 통일 */
-    private String normalizeEmail(String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
+    private void validateLoginIdRule(String normalizedLoginId) {
+        if (signupPolicy.isReservedLoginId(normalizedLoginId)) {
+            throw new BusinessException(ErrorCode.RESERVED_LOGIN_ID);
+        }
     }
 
-    /** 어떤 UNIQUE 제약(V1__create_member.sql 의 제약 이름)에 걸렸는지로 에러 코드 결정 */
+    private void validateNicknameRule(String nickname) {
+        if (signupPolicy.containsBannedWord(nickname)) {
+            throw new BusinessException(ErrorCode.BANNED_NICKNAME);
+        }
+    }
+
+    private boolean isLoginIdTaken(String loginId) {
+        return memberRepository.existsByLoginId(loginId) || withdrawnMemberRepository.existsByLoginId(loginId);
+    }
+
+    private boolean isEmailTaken(String email) {
+        return memberRepository.existsByEmail(email) || withdrawnMemberRepository.existsByEmail(email);
+    }
+
+    private boolean isNicknameTaken(String nickname) {
+        return memberRepository.existsByNickname(nickname) || withdrawnMemberRepository.existsByNickname(nickname);
+    }
+
+    /** 어떤 UNIQUE 제약(V1__init_schema.sql 의 제약 이름)에 걸렸는지로 에러 코드 결정 */
     private ErrorCode resolveDuplicateError(DataIntegrityViolationException e) {
         String message = String.valueOf(e.getMostSpecificCause().getMessage());
         if (message.contains("uk_member_nickname")) {
             return ErrorCode.DUPLICATE_NICKNAME;
         }
-        return ErrorCode.DUPLICATE_EMAIL;
+        if (message.contains("uk_member_email")) {
+            return ErrorCode.DUPLICATE_EMAIL;
+        }
+        return ErrorCode.DUPLICATE_LOGIN_ID;
     }
 }

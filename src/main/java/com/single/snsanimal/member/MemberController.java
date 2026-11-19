@@ -21,6 +21,14 @@ public class MemberController {
 
     private final MemberService memberService;
 
+    @Operation(summary = "아이디 중복 확인", description = "available=true 면 사용 가능. 예약어는 400 MEMBER_004")
+    @GetMapping("/check-login-id")
+    public DuplicateCheckResponse checkLoginId(
+            @RequestParam @Pattern(regexp = SignupRequest.LOGIN_ID_REGEX,
+                    message = "아이디는 영문으로 시작하는 4~20자의 영문·숫자만 사용할 수 있습니다.") String loginId) {
+        return new DuplicateCheckResponse(memberService.isLoginIdAvailable(loginId));
+    }
+
     @Operation(summary = "이메일 중복 확인", description = "available=true 면 사용 가능")
     @GetMapping("/check-email")
     public DuplicateCheckResponse checkEmail(
@@ -29,7 +37,7 @@ public class MemberController {
         return new DuplicateCheckResponse(memberService.isEmailAvailable(email));
     }
 
-    @Operation(summary = "닉네임 중복 확인", description = "available=true 면 사용 가능")
+    @Operation(summary = "닉네임 중복 확인", description = "available=true 면 사용 가능. 금칙어는 400 MEMBER_006")
     @GetMapping("/check-nickname")
     public DuplicateCheckResponse checkNickname(
             @RequestParam @Pattern(regexp = SignupRequest.NICKNAME_REGEX,
