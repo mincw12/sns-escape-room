@@ -35,6 +35,12 @@ public class PageController {
         return "login";
     }
 
+    /** 성향 테스트. 가입 직후(ONBOARDING) 로그인하면 여기로 온다. ACTIVE 는 "재미로 다시 해보기" */
+    @GetMapping("/onboarding/test")
+    public String onboardingTest() {
+        return "onboarding-test";
+    }
+
     /** 로그인 후 첫 화면 (임시). 로그인 여부는 화면의 JS 가 판단한다 */
     @GetMapping("/home")
     public String home() {

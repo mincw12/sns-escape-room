@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('성향 테스트')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<!--
+    성향 테스트: 모드 선택 → 한 화면에 한 문항(그렇다/아니다) → 마지막에 한 번에 제출 → 후보 2마리 중 선택
+    판단 기준(조건·점수·모드 보너스)은 화면 어디에도 보여주지 않는다 (서버도 내려주지 않음)
+    중간 저장은 하지 않는다: 새로고침하면 처음부터 다시
+-->
+<main class="page">
+    <section class="card card-wide" aria-live="polite">
+
+        <!-- 1. 모드 선택 -->
+        <div id="step-mode">
+            <h1 class="card-title">나와 닮은 동물 찾기</h1>
+            <p class="card-desc" id="mode-desc">질문에 "그렇다 / 아니다" 로 답하면 나와 닮은 동물 두 마리를 알려드려요.</p>
+            <div class="mode-list" role="group" aria-label="테스트 길이">
+                <button type="button" class="mode-option" data-mode="FAST">
+                    <strong>빠르게</strong><span>6문항 · 약 1분</span>
+                </button>
+                <button type="button" class="mode-option" data-mode="NORMAL">
+                    <strong>보통</strong><span>18문항 · 약 3분</span>
+                </button>
+                <button type="button" class="mode-option" data-mode="SLOW">
+                    <strong>천천히</strong><span>54문항 · 약 8분</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. 문항 -->
+        <div id="step-question" hidden>
+            <div class="progress" role="progressbar" aria-valuemin="0" id="progress">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+            <p class="progress-text" id="progress-text"></p>
+            <p class="question" id="question-text"></p>
+            <div class="answer-buttons">
+                <button type="button" class="btn btn-answer" data-agree="true">그렇다</button>
+                <button type="button" class="btn btn-answer" data-agree="false">아니다</button>
+            </div>
+            <button type="button" class="btn-link" id="prev">← 이전 문항</button>
+        </div>
+
+        <!-- 3. 후보 선택 -->
+        <div id="step-result" hidden>
+            <h1 class="card-title">이 동물들과 닮았어요</h1>
+            <p class="card-desc" id="result-desc">마음에 드는 동물을 골라주세요.</p>
+            <div class="candidate-list" id="candidates"></div>
+        </div>
+
+        <!-- 4. 완료 -->
+        <div id="step-done" hidden>
+            <p class="done-emoji" id="done-emoji" aria-hidden="true"></p>
+            <h1 class="card-title" id="done-title"></h1>
+            <p class="card-desc" id="done-desc"></p>
+            <a class="btn btn-primary btn-block btn-link-block" href="/home">홈으로</a>
+        </div>
+
+        <p class="muted" id="loading" hidden>잠시만요…</p>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+    </section>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/animals.js}"></script>
+<script th:src="@{/js/onboarding-test.js}"></script>
+</body>
+</html>

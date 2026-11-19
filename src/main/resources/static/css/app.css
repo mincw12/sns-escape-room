@@ -351,6 +351,221 @@ input[readonly] {
     font-weight: 600;
 }
 
+/* ---------- 링크를 버튼처럼 ---------- */
+.btn-link-block {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.btn-link-block:hover {
+    text-decoration: none;
+}
+
+.btn-link {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 4px 0;
+    font: inherit;
+    font-size: 14px;
+    color: var(--color-muted);
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.btn-link:hover:not(:disabled) {
+    color: var(--color-text);
+}
+
+/* ---------- 성향 테스트 ---------- */
+.card-wide {
+    max-width: 520px;
+}
+
+.mode-list {
+    display: grid;
+    gap: 10px;
+}
+
+.mode-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 18px 20px;
+    font: inherit;
+    text-align: left;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.mode-option strong {
+    font-size: 17px;
+}
+
+.mode-option span {
+    color: var(--color-muted);
+    font-size: 14px;
+}
+
+.mode-option:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+}
+
+.progress {
+    height: 8px;
+    overflow: hidden;
+    background: var(--color-primary-soft);
+    border-radius: 999px;
+}
+
+.progress-bar {
+    width: 0;
+    height: 100%;
+    background: var(--color-primary);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+
+.progress-text {
+    margin: 8px 0 0;
+    text-align: right;
+    font-size: 13px;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.question {
+    min-height: 96px;
+    margin: 24px 0 28px;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.45;
+    text-align: center;
+    word-break: keep-all;
+}
+
+.answer-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.btn-answer {
+    height: 56px;
+    font-size: 17px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border-color: var(--color-border);
+}
+
+.btn-answer:hover:not(:disabled), .btn-answer.is-selected {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+}
+
+.candidate-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 420px) {
+    .candidate-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+.candidate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 24px 16px;
+    font: inherit;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+
+.candidate:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    transform: translateY(-2px);
+}
+
+.candidate-emoji, .done-emoji {
+    font-size: 48px;
+    line-height: 1;
+}
+
+.candidate-name {
+    font-size: 18px;
+}
+
+.candidate-desc {
+    font-size: 14px;
+    color: var(--color-muted);
+    text-align: center;
+    word-break: keep-all;
+}
+
+.done-emoji {
+    margin: 0 0 12px;
+    font-size: 64px;
+    text-align: center;
+}
+
+#step-done .card-title, #step-done .card-desc {
+    text-align: center;
+}
+
+/* ---------- 홈: 나의 동물 ---------- */
+.my-animal {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: var(--color-primary-soft);
+    border-radius: var(--radius);
+}
+
+.my-animal-emoji {
+    font-size: 44px;
+    line-height: 1;
+}
+
+.my-animal-label {
+    margin: 0;
+    font-size: 12px;
+    color: var(--color-muted);
+}
+
+.my-animal-name {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.my-animal-desc {
+    margin: 2px 0 0;
+    font-size: 14px;
+    color: var(--color-muted);
+}
+
 [hidden] {
     display: none !important;
 }
