@@ -5,6 +5,7 @@ import com.single.snsanimal.auth.MemberRecovery;
 import com.single.snsanimal.auth.MemberRecoveryRepository;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.member.dto.MeResponse;
 import com.single.snsanimal.member.dto.SignupRequest;
 import com.single.snsanimal.member.dto.SignupResponse;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,14 @@ public class MemberService {
     private final EmailVerificationService emailVerificationService;
     private final SignupPolicy signupPolicy;
     private final PasswordEncoder passwordEncoder;
+
+    /** 내 정보. 토큰은 유효한데 회원이 없으면(삭제 등) 다시 로그인하도록 401 */
+    public MeResponse getMe(Long memberId) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_REQUIRED));
+        return new MeResponse(member.getId(), member.getLoginId(), member.getEmail(), member.getNickname(),
+                member.getRole(), member.getStatus());
+    }
 
     /** 실시간 아이디 확인. 예약어면 400, 사용 중(탈퇴 보관 포함)이면 available = false */
     public boolean isLoginIdAvailable(String loginId) {

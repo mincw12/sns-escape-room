@@ -25,7 +25,18 @@ public enum ErrorCode {
     VERIFICATION_EXPIRED(HttpStatus.BAD_REQUEST, "EMAIL_002", "인증번호가 만료되었습니다. 다시 요청해주세요."),
     VERIFICATION_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "EMAIL_003", "인증번호가 일치하지 않습니다."),
     VERIFICATION_ATTEMPTS_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_004", "인증 시도 횟수를 초과했습니다. 인증번호를 다시 요청해주세요."),
-    EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "EMAIL_005", "이메일 인증이 필요합니다.");
+    EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "EMAIL_005", "이메일 인증이 필요합니다."),
+
+    // 로그인 · 토큰
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "AUTH_001", "아이디 또는 비밀번호가 일치하지 않습니다."),
+    EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_002", "로그인이 만료되었습니다."),
+    INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_003", "유효하지 않은 토큰입니다."),
+    LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "AUTH_004", "로그인이 필요합니다."),
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_005", "로그인 정보가 만료되었습니다. 다시 로그인해주세요."),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_006", "접근 권한이 없습니다."),
+
+    // 성향 테스트
+    ANIMAL_TEST_REQUIRED(HttpStatus.FORBIDDEN, "ANIMAL_001", "성향 테스트를 먼저 완료해주세요.");
 
     private final HttpStatus status;
     private final String code;

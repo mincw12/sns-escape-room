@@ -4,6 +4,7 @@ plugins {
     kotlin("plugin.spring") version "2.3.21"
     id("org.springframework.boot") version "4.1.2"
     id("io.spring.dependency-management") version "1.1.7"
+    kotlin("plugin.lombok") version "2.3.21"
 }
 
 group = "com.single"
@@ -42,6 +43,9 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
 
+    // JWT 생성·검증. Spring Security 7.1 이 내부에서 쓰는 것과 같은 버전 (Jackson 의존 없음)
+    implementation("com.nimbusds:nimbus-jose-jwt:10.9.1")
+
     // Swagger UI: http://localhost:8080/swagger-ui/index.html
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
 
@@ -59,6 +63,7 @@ dependencies {
     testCompileOnly("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testAnnotationProcessor("org.projectlombok:lombok")
+    testImplementation(kotlin("test"))
 }
 
 tasks.withType<Test> {
