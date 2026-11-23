@@ -1,21 +1,25 @@
 package com.single.snsanimal.board;
 
-import com.single.snsanimal.animal.Animal;
-import com.single.snsanimal.animal.AnimalRepository;
+import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.member.Member;
-import com.single.snsanimal.member.MemberAnimalRepository;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberRole;
 import com.single.snsanimal.member.MemberStatus;
+import com.single.snsanimal.stage.Stage;
+import com.single.snsanimal.stage.StageProgress;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageProgressStatus;
+import com.single.snsanimal.stage.StageRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Limit;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -30,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
@@ -40,27 +45,33 @@ import static org.mockito.Mockito.verify;
 class BoardServiceTest {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 20, 12, 0);
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 24, 12, 0);
     private static final long ME = 1L;
     private static final long OTHER = 2L;
-    private static final long CAT = 5L;
+    /** 나와 OTHER 가 지금 같이 있는 방 */
+    private static final long RAT_ROOM = 1L;
+    /** 아무도 진행 중이 아닌 방 (탈출했거나 아직 못 간 방) */
+    private static final long OX_ROOM = 2L;
 
     @Mock PostRepository postRepository;
     @Mock PostLikeRepository postLikeRepository;
     @Mock MemberRepository memberRepository;
-    @Mock MemberAnimalRepository memberAnimalRepository;
-    @Mock AnimalRepository animalRepository;
+    @Mock StageRepository stageRepository;
+    @Mock StageProgressRepository stageProgressRepository;
     @Mock BoardViewAssembler assembler;
 
     BoardService boardService;
 
     @BeforeEach
     void setUp() {
-        boardService = new BoardService(postRepository, postLikeRepository, memberRepository, memberAnimalRepository,
-                animalRepository, new BoardAccessPolicy(memberAnimalRepository), assembler,
+        boardService = new BoardService(postRepository, postLikeRepository, memberRepository, stageRepository,
+                stageProgressRepository, new BoardAccessPolicy(stageProgressRepository), assembler,
                 Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
-        // 기본: 나는 고양이 게시판에 들어갈 수 있다
-        lenient().when(memberAnimalRepository.existsByMemberIdAndAnimalId(ME, CAT)).thenReturn(true);
+        // 기본: 나와 OTHER 모두 쥐의 방을 진행 중. 그 밖의 (회원, 방) 은 진행 중이 아니다 (mock 기본값 false)
+        lenient().when(stageProgressRepository.existsByMemberIdAndStageIdAndStatus(ME, RAT_ROOM, StageProgressStatus.IN_PROGRESS))
+                .thenReturn(true);
+        lenient().when(stageProgressRepository.existsByMemberIdAndStageIdAndStatus(OTHER, RAT_ROOM, StageProgressStatus.IN_PROGRESS))
+                .thenReturn(true);
     }
 
     private static Member member(long id) {
@@ -70,14 +81,24 @@ class BoardServiceTest {
         return member;
     }
 
-    private static Animal animal(long id) {
-        Animal animal = (Animal) org.springframework.beans.BeanUtils.instantiateClass(Animal.class);
-        ReflectionTestUtils.setField(animal, "id", id);
-        return animal;
+    private static Stage stage(long id, String animalCode) {
+        Stage stage = BeanUtils.instantiateClass(Stage.class);
+        ReflectionTestUtils.setField(stage, "id", id);
+        ReflectionTestUtils.setField(stage, "stageNo", (int) id);
+        ReflectionTestUtils.setField(stage, "animalCode", animalCode);
+        ReflectionTestUtils.setField(stage, "animalName", animalCode);
+        ReflectionTestUtils.setField(stage, "title", animalCode + " 방");
+        return stage;
     }
 
-    private static Post post(long id, long authorId, long animalId) {
-        Post post = Post.write(animal(animalId), member(authorId), "글 " + id);
+    private static Post post(long id, long authorId, long stageId) {
+        Post post = Post.write(stage(stageId, "ROOM" + stageId), member(authorId), "글 " + id);
+        ReflectionTestUtils.setField(post, "id", id);
+        return post;
+    }
+
+    private static Post allBoardPost(long id, long authorId) {
+        Post post = Post.writeToAllBoard(member(authorId), "전체 글 " + id);
         ReflectionTestUtils.setField(post, "id", id);
         return post;
     }
@@ -88,48 +109,57 @@ class BoardServiceTest {
                 .extracting("errorCode").isEqualTo(expected);
     }
 
-    // ---------- 접근 제어 ----------
+    // ---------- 게시판 목록 ----------
 
     @Test
-    void 가지지_않은_동물의_게시판은_피드도_글쓰기도_막힌다() {
-        given(memberAnimalRepository.existsByMemberIdAndAnimalId(ME, 1L)).willReturn(false);
+    void 게시판_목록은_전체_게시판_다음에_지금_있는_방() {
+        given(stageProgressRepository.findInProgressWithStage(ME))
+                .willReturn(Optional.of(StageProgress.start(member(ME), stage(RAT_ROOM, "RAT"), NOW)));
 
-        assertError(() -> boardService.feed(ME, 1L, null, null), ErrorCode.BOARD_ACCESS_DENIED);
-        assertError(() -> boardService.write(ME, 1L, "안녕"), ErrorCode.BOARD_ACCESS_DENIED);
+        List<BoardResponse> boards = boardService.myBoards(ME);
+
+        assertThat(boards).extracting(BoardResponse::getType).containsExactly("ALL", "STAGE");
+        assertThat(boards.get(0).getStage()).isNull();
+        assertThat(boards.get(1).getStage().getAnimalCode()).isEqualTo("RAT");
+    }
+
+    @Test
+    void 모든_방을_탈출했으면_전체_게시판만_남는다() {
+        given(stageProgressRepository.findInProgressWithStage(ME)).willReturn(Optional.empty());
+
+        assertThat(boardService.myBoards(ME)).extracting(BoardResponse::getType).containsExactly("ALL");
+    }
+
+    // ---------- 방 게시판 접근 제어 ----------
+
+    @Test
+    void 지금_있는_방이_아니면_탈출한_방이든_아직_못_간_방이든_피드도_글쓰기도_막힌다() {
+        assertError(() -> boardService.feed(ME, OX_ROOM, null, null), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.write(ME, OX_ROOM, "안녕"), ErrorCode.BOARD_ACCESS_DENIED);
         verify(postRepository, never()).save(any());
     }
 
     @Test
-    void 남의_동물_게시판_글은_id를_알아도_좋아요할_수_없다() {
-        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, 1L)));
-        given(memberAnimalRepository.existsByMemberIdAndAnimalId(ME, 1L)).willReturn(false);
+    void 다른_방_게시판_글은_id를_알아도_좋아요할_수_없다() {
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, OX_ROOM)));
 
         assertError(() -> boardService.like(ME, 10L), ErrorCode.BOARD_ACCESS_DENIED);
         verify(postLikeRepository, never()).insertIfAbsent(anyLong(), anyLong(), any());
     }
 
+    @Test
+    void 작성자가_탈출해서_숨겨진_글은_같은_방에_있어도_없는_글로_취급한다() {
+        long escapedAuthor = 3L; // 쥐의 방을 이미 탈출 (진행 중 아님)
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, escapedAuthor, RAT_ROOM)));
+
+        assertError(() -> boardService.like(ME, 10L), ErrorCode.POST_NOT_FOUND);
+        verify(postLikeRepository, never()).insertIfAbsent(anyLong(), anyLong(), any());
+    }
+
     // ---------- 전체 게시판 ----------
 
-    private static Post allBoardPost(long id, long authorId) {
-        Post post = Post.writeToAllBoard(member(authorId), "전체 글 " + id);
-        ReflectionTestUtils.setField(post, "id", id);
-        return post;
-    }
-
     @Test
-    void 게시판_목록의_첫_탭은_전체_게시판이고_그다음_내_동물() {
-        given(memberAnimalRepository.findAllWithAnimalByMemberId(ME)).willReturn(List.of(
-                com.single.snsanimal.member.MemberAnimal.main(member(ME), catAnimal(), NOW)));
-
-        var boards = boardService.myBoards(ME);
-
-        assertThat(boards).extracting("type").containsExactly("ALL", "ANIMAL");
-        assertThat(boards.get(0).getAnimal()).isNull();
-        assertThat(boards.get(1).getMain()).isTrue();
-    }
-
-    @Test
-    void 전체_게시판은_동물_보유_검사_없이_읽고_쓸_수_있다() {
+    void 전체_게시판은_방_진행_검사_없이_읽고_쓸_수_있다() {
         given(postRepository.findAllBoardFeed(eq(null), eq(Limit.of(21)))).willReturn(List.of(allBoardPost(1, OTHER)));
         given(postRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
         given(assembler.posts(any(), eq(ME))).willReturn(List.of());
@@ -137,9 +167,9 @@ class BoardServiceTest {
         boardService.feed(ME, null, null, 20);
         boardService.write(ME, null, "모두 안녕");
 
-        verify(memberAnimalRepository, never()).existsByMemberIdAndAnimalId(anyLong(), anyLong());
+        verify(stageProgressRepository, never()).existsByMemberIdAndStageIdAndStatus(anyLong(), anyLong(), any());
         verify(postRepository, never()).findFeed(any(), any(), any());
-        verify(postRepository).save(org.mockito.ArgumentMatchers.argThat(Post::isAllBoard));
+        verify(postRepository).save(argThat(Post::isAllBoard));
     }
 
     @Test
@@ -149,15 +179,7 @@ class BoardServiceTest {
         boardService.like(ME, 10L);
 
         verify(postLikeRepository).insertIfAbsent(10L, ME, NOW);
-        verify(memberAnimalRepository, never()).existsByMemberIdAndAnimalId(anyLong(), anyLong());
-    }
-
-    private static Animal catAnimal() {
-        Animal cat = animal(CAT);
-        ReflectionTestUtils.setField(cat, "code", "CAT");
-        ReflectionTestUtils.setField(cat, "name", "고양이");
-        ReflectionTestUtils.setField(cat, "description", "내 기분과 페이스대로 사는 마이웨이");
-        return cat;
+        verify(stageProgressRepository, never()).existsByMemberIdAndStageIdAndStatus(anyLong(), anyLong(), any());
     }
 
     // ---------- 피드 커서 ----------
@@ -165,11 +187,11 @@ class BoardServiceTest {
     @Test
     void 피드는_size_보다_하나_더_읽어서_다음_묶음_여부를_판단한다() {
         List<Post> found = LongStream.rangeClosed(1, 21).map(i -> 100 - i)
-                .mapToObj(id -> post(id, OTHER, CAT)).toList(); // 99 ~ 79, 21개
-        given(postRepository.findFeed(eq(CAT), eq(null), eq(Limit.of(21)))).willReturn(found);
+                .mapToObj(id -> post(id, OTHER, RAT_ROOM)).toList(); // 99 ~ 79, 21개
+        given(postRepository.findFeed(eq(RAT_ROOM), eq(null), eq(Limit.of(21)))).willReturn(found);
         given(assembler.posts(any(), eq(ME))).willReturn(List.of());
 
-        FeedResponse feed = boardService.feed(ME, CAT, null, 20);
+        FeedResponse feed = boardService.feed(ME, RAT_ROOM, null, 20);
 
         assertThat(feed.getHasNext()).isTrue();
         assertThat(feed.getNextCursor()).isEqualTo(80L); // 20번째 글 id → 다음 요청은 id < 80
@@ -177,10 +199,10 @@ class BoardServiceTest {
 
     @Test
     void 마지막_묶음이면_다음_커서가_없다() {
-        given(postRepository.findFeed(eq(CAT), eq(80L), eq(Limit.of(21)))).willReturn(List.of(post(79, OTHER, CAT)));
+        given(postRepository.findFeed(eq(RAT_ROOM), eq(80L), eq(Limit.of(21)))).willReturn(List.of(post(79, OTHER, RAT_ROOM)));
         given(assembler.posts(any(), eq(ME))).willReturn(List.of());
 
-        FeedResponse feed = boardService.feed(ME, CAT, 80L, 20);
+        FeedResponse feed = boardService.feed(ME, RAT_ROOM, 80L, 20);
 
         assertThat(feed.getHasNext()).isFalse();
         assertThat(feed.getNextCursor()).isNull();
@@ -197,13 +219,13 @@ class BoardServiceTest {
 
     @Test
     void 남의_글은_수정할_수_없다() {
-        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, CAT)));
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, RAT_ROOM)));
         assertError(() -> boardService.edit(ME, 10L, "고침"), ErrorCode.NOT_AUTHOR);
     }
 
     @Test
     void 내_글을_수정하면_수정_시각이_남는다() {
-        Post mine = post(10, ME, CAT);
+        Post mine = post(10, ME, RAT_ROOM);
         given(postRepository.findActiveById(10L)).willReturn(Optional.of(mine));
 
         boardService.edit(ME, 10L, "  고친 내용  ");
@@ -214,9 +236,8 @@ class BoardServiceTest {
 
     @Test
     void 남의_글은_삭제할_수_없지만_관리자는_어느_게시판_글이든_삭제할_수_있다() {
-        Post others = post(10, OTHER, 1L);
+        Post others = post(10, OTHER, RAT_ROOM);
         given(postRepository.findActiveById(10L)).willReturn(Optional.of(others));
-        given(memberAnimalRepository.existsByMemberIdAndAnimalId(ME, 1L)).willReturn(true);
 
         assertError(() -> boardService.delete(new AuthMember(ME, MemberRole.USER, MemberStatus.ACTIVE), 10L),
                 ErrorCode.NOT_AUTHOR);
@@ -235,7 +256,7 @@ class BoardServiceTest {
 
     @Test
     void 좋아요는_DB에서_한_번에_넣고_현재_개수를_돌려준다() {
-        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, CAT)));
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, RAT_ROOM)));
         given(postLikeRepository.countByPostId(10L)).willReturn(3L);
 
         var response = boardService.like(ME, 10L);

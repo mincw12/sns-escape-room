@@ -1,10 +1,10 @@
 package com.single.snsanimal.member.dto
 
-import com.single.snsanimal.animal.dto.AnimalResponse
 import com.single.snsanimal.member.MemberRole
 import com.single.snsanimal.member.MemberStatus
+import com.single.snsanimal.stage.dto.StageResponse
 
-/** 내 정보. mainAnimal 은 member_profile 이 없으면 null (단계 진행 기능으로 바뀔 예정) */
+/** 내 정보. currentStage = 지금 진행 중인 방 (모든 방을 탈출했으면 null) */
 data class MeResponse(
     val memberId: Long,
     val loginId: String,
@@ -12,5 +12,5 @@ data class MeResponse(
     val nickname: String,
     val role: MemberRole,
     val status: MemberStatus,
-    val mainAnimal: AnimalResponse?,
+    val currentStage: StageResponse?,
 )

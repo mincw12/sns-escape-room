@@ -22,7 +22,7 @@ public enum ErrorCode {
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "MEMBER_008", "비밀번호가 일치하지 않습니다."),
 
     // 게시판
-    BOARD_ACCESS_DENIED(HttpStatus.FORBIDDEN, "BOARD_001", "내 동물의 게시판에만 들어갈 수 있어요."),
+    BOARD_ACCESS_DENIED(HttpStatus.FORBIDDEN, "BOARD_001", "지금 있는 방의 게시판에만 들어갈 수 있어요."),
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_002", "글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_003", "댓글을 찾을 수 없습니다."),
     NOT_AUTHOR(HttpStatus.FORBIDDEN, "BOARD_004", "본인이 작성한 글·댓글만 수정하거나 삭제할 수 있습니다."),

@@ -1,7 +1,5 @@
-package com.single.snsanimal.attendance;
+package com.single.snsanimal.stage;
 
-import com.single.snsanimal.global.entity.BaseCreatedEntity;
-import com.single.snsanimal.member.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -14,22 +12,24 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
-
-/** 출석. 하루 1회 (UNIQUE member_id, attend_date). 날짜는 Asia/Seoul 기준 */
+/**
+ * 방의 정답 (한 방에 여러 표기 허용). 정규화(공백 제거·소문자)한 값으로 저장한다.
+ * 공개 저장소에 올리지 않도록 시드가 아니라 관리자 API 로 등록한다 (PLAN.md 5-2).
+ * 이 값은 어떤 API 응답에도 담지 않는다.
+ */
 @Getter
 @Entity
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Attendance extends BaseCreatedEntity {
+public class StageAnswer {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "member_id", nullable = false, updatable = false)
-    private Member member;
+    @JoinColumn(name = "stage_id", nullable = false, updatable = false)
+    private Stage stage;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate attendDate;
+    @Column(nullable = false, length = 100, updatable = false)
+    private String answer;
 }

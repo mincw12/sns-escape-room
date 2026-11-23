@@ -30,10 +30,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 게시판 (전체 게시판 + 동물 게시판). 모두 ACTIVE 회원만 (SecurityConfig: /api/** 기본 규칙),
- * 동물 게시판은 그 동물을 가진 회원만 (BoardAccessPolicy).
+ * 게시판 (전체 게시판 + 방 게시판). 모두 ACTIVE 회원만 (SecurityConfig: /api/** 기본 규칙),
+ * 방 게시판은 지금 그 방을 진행 중인 회원만 (BoardAccessPolicy). 작성자가 탈출한 글은 숨긴다.
  */
-@Tag(name = "Board", description = "전체 게시판 · 동물별 게시판: 피드 · 글 · 댓글 · 좋아요")
+@Tag(name = "Board", description = "전체 게시판 · 방 게시판: 피드 · 글 · 댓글 · 좋아요")
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -44,14 +44,14 @@ public class BoardController {
 
     // ---------- 게시판 ----------
 
-    @Operation(summary = "내 게시판 목록", description = "전체 게시판(type=ALL)이 맨 앞, 그다음 내가 가진 동물의 게시판(메인 먼저)")
+    @Operation(summary = "내 게시판 목록", description = "전체 게시판(type=ALL)이 맨 앞, 그다음 지금 있는 방의 게시판(type=STAGE)")
     @GetMapping("/boards")
     public List<BoardResponse> myBoards(@AuthenticationPrincipal AuthMember me) {
         return boardService.myBoards(me.memberId());
     }
 
     // ---------- 전체 게시판 ----------
-    // "/boards/all/..." 이 "/boards/{animalId}/..." 보다 구체적인 경로라 Spring 이 이쪽을 먼저 고른다
+    // "/boards/all/..." 이 "/boards/{stageId}/..." 보다 구체적인 경로라 Spring 이 이쪽을 먼저 고른다
 
     @Operation(summary = "전체 게시판 피드", description = "ACTIVE 회원 누구나. 최신순, 다음 묶음은 cursor = nextCursor")
     @GetMapping("/boards/all/posts")
@@ -61,7 +61,7 @@ public class BoardController {
         return boardService.feed(me.memberId(), null, cursor, size);
     }
 
-    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 작성자의 메인 동물이 함께 표시된다")
+    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 작성자가 지금 있는 방의 동물이 함께 표시된다")
     @PostMapping("/boards/all/posts")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse writeToAllBoard(@AuthenticationPrincipal AuthMember me,
@@ -69,25 +69,25 @@ public class BoardController {
         return boardService.write(me.memberId(), null, request.getContent());
     }
 
-    // ---------- 동물 게시판 ----------
+    // ---------- 방 게시판 ----------
 
     @Operation(summary = "피드", description = "최신순. 다음 묶음은 cursor = 응답의 nextCursor. size 기본 20, 최대 50")
-    @GetMapping("/boards/{animalId}/posts")
+    @GetMapping("/boards/{stageId}/posts")
     public FeedResponse feed(@AuthenticationPrincipal AuthMember me,
-                             @PathVariable Long animalId,
+                             @PathVariable Long stageId,
                              @RequestParam(required = false) Long cursor,
                              @RequestParam(required = false) Integer size) {
-        return boardService.feed(me.memberId(), animalId, cursor, size);
+        return boardService.feed(me.memberId(), stageId, cursor, size);
     }
 
     // ---------- 글 ----------
 
     @Operation(summary = "글 쓰기", description = "본문만, 500자까지")
-    @PostMapping("/boards/{animalId}/posts")
+    @PostMapping("/boards/{stageId}/posts")
     @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse write(@AuthenticationPrincipal AuthMember me, @PathVariable Long animalId,
+    public PostResponse write(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                               @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), animalId, request.getContent());
+        return boardService.write(me.memberId(), stageId, request.getContent());
     }
 
     @Operation(summary = "글 수정", description = "작성자 본인만")

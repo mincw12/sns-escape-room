@@ -1,7 +1,5 @@
 package com.single.snsanimal.member;
 
-import com.single.snsanimal.animal.Animal;
-import com.single.snsanimal.animal.dto.AnimalResponse;
 import com.single.snsanimal.auth.EmailVerificationService;
 import com.single.snsanimal.auth.MemberRecovery;
 import com.single.snsanimal.auth.MemberRecoveryRepository;
@@ -10,11 +8,19 @@ import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.dto.MeResponse;
 import com.single.snsanimal.member.dto.SignupRequest;
 import com.single.snsanimal.member.dto.SignupResponse;
+import com.single.snsanimal.stage.Stage;
+import com.single.snsanimal.stage.StageProgress;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageRepository;
+import com.single.snsanimal.stage.dto.StageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -22,12 +28,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberService {
 
     private final MemberRepository memberRepository;
-    private final MemberProfileRepository memberProfileRepository;
     private final WithdrawnMemberRepository withdrawnMemberRepository;
     private final MemberRecoveryRepository memberRecoveryRepository;
+    private final StageRepository stageRepository;
+    private final StageProgressRepository stageProgressRepository;
     private final EmailVerificationService emailVerificationService;
     private final SignupPolicy signupPolicy;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     /**
      * 내 정보. 토큰은 아직 유효한데 회원이 없거나 탈퇴했으면 401.
@@ -37,14 +45,11 @@ public class MemberService {
         Member member = memberRepository.findById(memberId)
                 .filter(m -> !m.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_REQUIRED));
-        AnimalResponse mainAnimal = memberProfileRepository.findWithAnimalById(memberId)
-                .map(profile -> {
-                    Animal animal = profile.getMainAnimal();
-                    return new AnimalResponse(animal.getId(), animal.getCode(), animal.getName(), animal.getDescription());
-                })
+        StageResponse currentStage = stageProgressRepository.findInProgressWithStage(memberId)
+                .map(progress -> StageResponse.of(progress.getStage()))
                 .orElse(null);
         return new MeResponse(member.getId(), member.getLoginId(), member.getEmail(), member.getNickname(),
-                member.getRole(), member.getStatus(), mainAnimal);
+                member.getRole(), member.getStatus(), currentStage);
     }
 
     /** 실시간 아이디 확인. 예약어면 400, 사용 중(탈퇴 보관 포함)이면 available = false */
@@ -109,6 +114,11 @@ public class MemberService {
         String answerHash = passwordEncoder.encode(MemberRecovery.normalizeAnswer(request.getRecoveryAnswer()));
         memberRecoveryRepository.save(MemberRecovery.create(member, request.getRecoveryQuestion(), answerHash));
 
+        // 6. 1단계 방 시작 (PLAN.md 4장: 가입하면 바로 ACTIVE + 1단계)
+        Stage firstStage = stageRepository.findFirstByOrderByStageNoAsc()
+                .orElseThrow(() -> new IllegalStateException("방 데이터가 없습니다 (V4__seed_stage.sql 확인)"));
+        stageProgressRepository.save(StageProgress.start(member, firstStage, LocalDateTime.now(clock)));
+
         return new SignupResponse(member.getId(), member.getNickname(), member.getStatus());
     }
 
@@ -136,7 +146,7 @@ public class MemberService {
         return memberRepository.existsByNickname(nickname) || withdrawnMemberRepository.existsByNickname(nickname);
     }
 
-    /** 어떤 UNIQUE 제약(V1__init_schema.sql 의 제약 이름)에 걸렸는지로 에러 코드 결정 */
+    /** 어떤 UNIQUE 제약(V1__create_member.sql 의 제약 이름)에 걸렸는지로 에러 코드 결정 */
     private ErrorCode resolveDuplicateError(DataIntegrityViolationException e) {
         String message = String.valueOf(e.getMostSpecificCause().getMessage());
         if (message.contains("uk_member_nickname")) {

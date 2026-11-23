@@ -1,8 +1,8 @@
 package com.single.snsanimal.board;
 
-import com.single.snsanimal.animal.Animal;
 import com.single.snsanimal.global.entity.BaseTimeEntity;
 import com.single.snsanimal.member.Member;
+import com.single.snsanimal.stage.Stage;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -19,8 +19,9 @@ import java.time.LocalDateTime;
 
 /**
  * 게시판의 글 (본문만 있는 SNS 피드 형태).
- * animal 이 null 이면 전체 게시판, 값이 있으면 그 동물 게시판의 글이다.
- * 좋아요 수·댓글 수는 필드로 두지 않고 조회할 때 집계한다.
+ * stage 가 null 이면 전체 게시판, 값이 있으면 그 방(단계) 게시판의 글이다.
+ * 좋아요 수·댓글 수·숨김 여부는 필드로 두지 않고 조회할 때 계산한다
+ * (방 게시판 글은 작성자가 그 방을 탈출하면 다른 사람에게 숨겨진다 — PostRepository.findFeed).
  */
 @Getter
 @Entity
@@ -33,10 +34,10 @@ public class Post extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** 어느 동물 게시판인지. null = 전체 게시판. 쓴 뒤에는 바꿀 수 없다 */
+    /** 어느 방 게시판인지. null = 전체 게시판. 쓴 뒤에는 바꿀 수 없다 */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "animal_id", updatable = false)
-    private Animal animal;
+    @JoinColumn(name = "stage_id", updatable = false)
+    private Stage stage;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false, updatable = false)
@@ -49,15 +50,15 @@ public class Post extends BaseTimeEntity {
 
     private LocalDateTime deletedAt;
 
-    private Post(Animal animal, Member member, String content) {
-        this.animal = animal;
+    private Post(Stage stage, Member member, String content) {
+        this.stage = stage;
         this.member = member;
         this.content = content;
     }
 
-    /** 동물 게시판에 쓰기 */
-    public static Post write(Animal animal, Member member, String content) {
-        return new Post(animal, member, content);
+    /** 방 게시판에 쓰기 */
+    public static Post write(Stage stage, Member member, String content) {
+        return new Post(stage, member, content);
     }
 
     /** 전체 게시판에 쓰기 */
@@ -66,12 +67,12 @@ public class Post extends BaseTimeEntity {
     }
 
     public boolean isAllBoard() {
-        return animal == null;
+        return stage == null;
     }
 
-    /** 이 글이 있는 게시판의 동물 id. 전체 게시판이면 null (BoardAccessPolicy 가 null 을 전체 게시판으로 본다) */
-    public Long getBoardAnimalId() {
-        return animal == null ? null : animal.getId();
+    /** 이 글이 있는 방 게시판의 방 id. 전체 게시판이면 null (BoardAccessPolicy 가 null 을 전체 게시판으로 본다) */
+    public Long getBoardStageId() {
+        return stage == null ? null : stage.getId();
     }
 
     public void edit(String content, LocalDateTime now) {

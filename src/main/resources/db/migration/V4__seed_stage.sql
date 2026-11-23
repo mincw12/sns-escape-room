@@ -3,7 +3,7 @@
 -- - 퍼즐 본문은 직접 제작해서 채운다 (아래는 자리표시)
 -- - 정답(stage_answer)은 여기에 넣지 않는다.
 --   GitHub 저장소가 공개되면 이 파일을 읽는 것만으로 모든 정답이 드러나기 때문이다.
---   정답을 넣는 방법은 docs/schema-draft/README.md 참고
+--   정답을 넣는 방법은 docs/SCHEMA.md 참고
 -- =====================================================================
 
 INSERT INTO stage (id, stage_no, animal_code, animal_name, title, puzzle) VALUES

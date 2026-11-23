@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 
 /**
  * 계정 (로그인·권한·상태).
- * 게임 정보(메인 동물, 경험치, 자기소개)는 MemberProfile, 비밀 질문은 MemberRecovery 에 있다.
+ * 방 진행 정보는 StageProgress, 비밀 질문은 MemberRecovery 에 있다.
  * 여기에는 그 필드들을 두지 않는다 — 양방향 1:1은 지연 로딩이 안 되는 문제가 있어서 저쪽 → Member 단방향만 둔다.
  */
 @Getter

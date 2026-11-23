@@ -23,10 +23,10 @@
         $('status').textContent = STATUS_TEXT[me.status] || me.status;
         $('status-desc').textContent = '오늘도 같은 방 친구들과 이야기해 봐요.';
 
-        if (me.mainAnimal) {
-            $('animal-emoji').textContent = AnimalEmoji.of(me.mainAnimal.code);
-            $('animal-name').textContent = me.mainAnimal.name;
-            $('animal-desc').textContent = me.mainAnimal.description;
+        if (me.currentStage) {
+            $('animal-emoji').textContent = AnimalEmoji.of(me.currentStage.animalCode);
+            $('animal-name').textContent = `${me.currentStage.stageNo}단계 · ${me.currentStage.animalName}`;
+            $('animal-desc').textContent = me.currentStage.title;
             $('my-animal').hidden = false;
         }
 

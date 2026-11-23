@@ -1,11 +1,9 @@
-package com.single.snsanimal.exp;
+package com.single.snsanimal.stage;
 
 import com.single.snsanimal.global.entity.BaseCreatedEntity;
 import com.single.snsanimal.member.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -16,11 +14,14 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 경험치 증감 기록 (원본). member_profile.exp 는 이 합계의 캐시이며 같은 트랜잭션에서 함께 갱신한다 */
+/**
+ * 정답 제출 기록 (언제, 무엇을, 성공 여부). 한 번 쓰고 수정하지 않는다.
+ * DB 복합 FK (member_id, stage_id) → stage_progress: 들어간 적 없는 방에는 제출할 수 없다.
+ */
 @Getter
 @Entity
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class ExpHistory extends BaseCreatedEntity {
+public class AnswerAttempt extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,15 +31,14 @@ public class ExpHistory extends BaseCreatedEntity {
     @JoinColumn(name = "member_id", nullable = false, updatable = false)
     private Member member;
 
-    /** 증감량 (음수 가능) */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "stage_id", nullable = false, updatable = false)
+    private Stage stage;
+
+    /** 사용자가 낸 값 (정규화 전 원문) */
+    @Column(nullable = false, length = 100, updatable = false)
+    private String submitted;
+
     @Column(nullable = false, updatable = false)
-    private int amount;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30, updatable = false)
-    private ExpReason reason;
-
-    /** 보상의 근거 id (출석이면 attendance.id). 보상에는 항상 채운다 */
-    @Column(updatable = false)
-    private Long refId;
+    private boolean correct;
 }

@@ -16,7 +16,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** 댓글: 목록(오래된 순, 더보기) · 작성 · 삭제. 글이 있는 게시판에 들어갈 수 있어야 한다 */
+/** 댓글: 목록(오래된 순, 더보기) · 작성 · 삭제. 글이 있는 게시판에 들어갈 수 있고 글이 숨겨지지 않아야 한다 */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -56,7 +56,7 @@ public class CommentService {
                 .filter(c -> !c.getPost().isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         if (viewer.role() != MemberRole.ADMIN) {
-            accessPolicy.assertCanAccess(viewer.memberId(), comment.getPost().getBoardAnimalId());
+            accessPolicy.assertCanAccess(viewer.memberId(), comment.getPost().getBoardStageId());
             if (!comment.isWrittenBy(viewer.memberId())) {
                 throw new BusinessException(ErrorCode.NOT_AUTHOR);
             }

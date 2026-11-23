@@ -8,15 +8,26 @@ import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.dto.SignupRequest;
 import com.single.snsanimal.member.dto.SignupResponse;
+import com.single.snsanimal.stage.Stage;
+import com.single.snsanimal.stage.StageProgress;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageProgressStatus;
+import com.single.snsanimal.stage.StageRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,10 +40,14 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class MemberServiceTest {
 
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 24, 12, 0);
+
     @Mock MemberRepository memberRepository;
-    @Mock MemberProfileRepository memberProfileRepository;
     @Mock WithdrawnMemberRepository withdrawnMemberRepository;
     @Mock MemberRecoveryRepository memberRecoveryRepository;
+    @Mock StageRepository stageRepository;
+    @Mock StageProgressRepository stageProgressRepository;
     @Mock EmailVerificationService emailVerificationService;
     @Mock PasswordEncoder passwordEncoder;
 
@@ -41,8 +56,28 @@ class MemberServiceTest {
     @BeforeEach
     void setUp() {
         // SignupPolicy 는 규칙 자체를 검증해야 하므로 mock 이 아닌 실제 객체 사용
-        memberService = new MemberService(memberRepository, memberProfileRepository, withdrawnMemberRepository, memberRecoveryRepository,
-                emailVerificationService, new SignupPolicy(), passwordEncoder);
+        memberService = new MemberService(memberRepository, withdrawnMemberRepository, memberRecoveryRepository,
+                stageRepository, stageProgressRepository, emailVerificationService, new SignupPolicy(), passwordEncoder,
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+    }
+
+    private static Stage firstStage() {
+        Stage stage = BeanUtils.instantiateClass(Stage.class);
+        ReflectionTestUtils.setField(stage, "id", 1L);
+        ReflectionTestUtils.setField(stage, "stageNo", 1);
+        ReflectionTestUtils.setField(stage, "animalCode", "RAT");
+        return stage;
+    }
+
+    /** 가입 성공 경로에 필요한 저장 동작 (id 채우기, 1단계 방) */
+    private void givenSignupSucceeds() {
+        given(passwordEncoder.encode(any())).willAnswer(inv -> "hash(" + inv.getArgument(0) + ")");
+        // 실제 DB처럼 저장 시 AUTO_INCREMENT id 를 채워줌
+        given(memberRepository.saveAndFlush(any())).willAnswer(inv -> {
+            Member member = inv.getArgument(0);
+            ReflectionTestUtils.setField(member, "id", 1L);
+            return member;
+        });
     }
 
     private SignupRequest request(String loginId, String email, String password, String confirm, String nickname) {
@@ -61,13 +96,8 @@ class MemberServiceTest {
 
     @Test
     void 가입_성공시_아이디_이메일은_소문자로_비밀번호와_비밀질문_답은_해시로_저장되고_ACTIVE() {
-        given(passwordEncoder.encode(any())).willAnswer(inv -> "hash(" + inv.getArgument(0) + ")");
-        // 실제 DB처럼 저장 시 AUTO_INCREMENT id 를 채워줌
-        given(memberRepository.saveAndFlush(any())).willAnswer(inv -> {
-            Member member = inv.getArgument(0);
-            ReflectionTestUtils.setField(member, "id", 1L);
-            return member;
-        });
+        givenSignupSucceeds();
+        given(stageRepository.findFirstByOrderByStageNoAsc()).willReturn(Optional.of(firstStage()));
 
         SignupResponse response = memberService.signup(
                 request(" Rabbit01 ", " Rabbit01@Test.com ", "abcd1234!", "abcd1234!", "토끼좋아"));
@@ -88,6 +118,32 @@ class MemberServiceTest {
 
         assertThat(response.getMemberId()).isEqualTo(1L);
         assertThat(response.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+    }
+
+    @Test
+    void 가입하면_1단계_방이_진행_중으로_시작된다() {
+        givenSignupSucceeds();
+        given(stageRepository.findFirstByOrderByStageNoAsc()).willReturn(Optional.of(firstStage()));
+
+        memberService.signup(validRequest());
+
+        ArgumentCaptor<StageProgress> captor = ArgumentCaptor.forClass(StageProgress.class);
+        verify(stageProgressRepository).save(captor.capture());
+        StageProgress progress = captor.getValue();
+        assertThat(progress.getStage().getStageNo()).isEqualTo(1);
+        assertThat(progress.getStatus()).isEqualTo(StageProgressStatus.IN_PROGRESS);
+        assertThat(progress.getStartedAt()).isEqualTo(NOW);
+        assertThat(progress.getMember().getId()).isEqualTo(1L);
+    }
+
+    @Test
+    void 방_데이터가_없으면_가입을_끝내지_못한다() {
+        givenSignupSucceeds();
+        given(stageRepository.findFirstByOrderByStageNoAsc()).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> memberService.signup(validRequest()))
+                .isInstanceOf(IllegalStateException.class);
+        verify(stageProgressRepository, never()).save(any());
     }
 
     @Test

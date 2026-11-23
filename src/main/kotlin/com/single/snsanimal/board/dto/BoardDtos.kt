@@ -1,30 +1,28 @@
 package com.single.snsanimal.board.dto
 
-import com.single.snsanimal.animal.dto.AnimalResponse
+import com.single.snsanimal.stage.dto.StageResponse
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
-/** 내가 들어갈 수 있는 게시판 하나 (전체 게시판 또는 내가 가진 동물의 게시판) */
+/** 내가 들어갈 수 있는 게시판 하나 (전체 게시판 또는 지금 있는 방의 게시판) */
 data class BoardResponse(
-    /** ALL = 전체 게시판, ANIMAL = 동물 게시판 */
+    /** ALL = 전체 게시판, STAGE = 방 게시판 */
     val type: String,
-    /** 전체 게시판이면 null */
-    val animal: AnimalResponse?,
-    /** 메인 동물 게시판이면 true (전체 게시판·서브 동물 게시판은 false) */
-    val main: Boolean,
+    /** 방 게시판이면 그 방. 전체 게시판이면 null */
+    val stage: StageResponse?,
 ) {
     companion object {
         const val ALL = "ALL"
-        const val ANIMAL = "ANIMAL"
+        const val STAGE = "STAGE"
 
         // @JvmStatic → Java 에서 BoardResponse.allBoard() 처럼 static 메서드로 호출할 수 있게 한다
         @JvmStatic
-        fun allBoard() = BoardResponse(ALL, null, false)
+        fun allBoard() = BoardResponse(ALL, null)
 
         @JvmStatic
-        fun animalBoard(animal: AnimalResponse, main: Boolean) = BoardResponse(ANIMAL, animal, main)
+        fun stageBoard(stage: StageResponse) = BoardResponse(STAGE, stage)
     }
 }
 
@@ -34,21 +32,15 @@ data class AuthorResponse(
     val memberId: Long?,
     /** 탈퇴한 회원이면 "탈퇴한 회원" */
     val nickname: String,
-    /** 작성자의 메인 동물 코드 (화면의 동물 아이콘용) */
-    val mainAnimalCode: String?,
+    /** 작성자가 지금 있는 방의 동물 코드 (화면의 동물 아이콘용). 탈퇴한 회원이면 null */
+    val stageAnimalCode: String?,
 )
 
 data class PostResponse(
     val id: Long,
-    /** 글이 있는 동물 게시판. 전체 게시판 글이면 null */
-    val animalId: Long?,
+    /** 글이 있는 방 게시판. 전체 게시판 글이면 null */
+    val stageId: Long?,
     val author: AuthorResponse,
-    /**
-     * MAIN = 작성자의 메인 동물 게시판에 쓴 글, SUB = 해금한 서브 동물 게시판에 쓴 글,
-     * ALL = 전체 게시판 글 (작성자 동물은 author.mainAnimalCode 로 표시).
-     * 저장하지 않고 "글의 게시판 == 작성자의 메인 동물" 로 계산한다.
-     */
-    val badge: String,
     val content: String,
     val createdAt: LocalDateTime,
     /** 수정한 적 없으면 null */

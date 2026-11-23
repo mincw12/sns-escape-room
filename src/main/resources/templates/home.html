@@ -5,19 +5,19 @@
 <div th:replace="~{fragments/layout :: header}"></div>
 
 <!--
-    로그인 후 첫 화면 (임시). 로그인 정보는 서버가 아니라 JS가 /api/members/me 로 받아서 채운다.
-    TODO: 동물 게시판 작업 후 이 화면을 대체
+    내 정보 화면 (임시). 로그인 정보는 서버가 아니라 JS가 /api/members/me 로 받아서 채운다.
+    TODO: 방 화면(MVP 2번)이 생기면 이 화면을 정리
 -->
 <main class="page">
     <section class="card" id="home-card" aria-busy="true">
         <p class="muted" id="loading">로그인 정보를 불러오는 중…</p>
 
         <div id="content" hidden>
-            <!-- 메인 동물 (member_profile 이 있을 때만. 단계 진행 기능으로 바뀔 예정) -->
+            <!-- 지금 있는 방 (모든 방을 탈출했으면 숨김) -->
             <div class="my-animal" id="my-animal" hidden>
                 <span class="my-animal-emoji" id="animal-emoji" aria-hidden="true"></span>
                 <div>
-                    <p class="my-animal-label">나의 동물</p>
+                    <p class="my-animal-label">지금 있는 방</p>
                     <p class="my-animal-name" id="animal-name"></p>
                     <p class="my-animal-desc" id="animal-desc"></p>
                 </div>

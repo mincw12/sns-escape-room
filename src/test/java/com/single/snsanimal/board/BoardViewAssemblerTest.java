@@ -1,11 +1,12 @@
 package com.single.snsanimal.board;
 
-import com.single.snsanimal.animal.Animal;
 import com.single.snsanimal.board.dto.PostResponse;
 import com.single.snsanimal.member.Member;
-import com.single.snsanimal.member.MemberProfile;
-import com.single.snsanimal.member.MemberProfileRepository;
 import com.single.snsanimal.member.MemberStatus;
+import com.single.snsanimal.stage.Stage;
+import com.single.snsanimal.stage.StageProgress;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageProgressStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -13,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,15 +25,22 @@ import static org.mockito.BDDMockito.given;
 @ExtendWith(MockitoExtension.class)
 class BoardViewAssemblerTest {
 
-    @Mock MemberProfileRepository memberProfileRepository;
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 24, 12, 0);
+
+    @Mock StageProgressRepository stageProgressRepository;
     @Mock PostLikeRepository postLikeRepository;
     @Mock CommentRepository commentRepository;
 
-    private static Animal animal(long id, String code) {
-        Animal animal = BeanUtils.instantiateClass(Animal.class);
-        ReflectionTestUtils.setField(animal, "id", id);
-        ReflectionTestUtils.setField(animal, "code", code);
-        return animal;
+    private BoardViewAssembler assembler() {
+        return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository);
+    }
+
+    private static Stage stage(long id, int stageNo, String code) {
+        Stage stage = BeanUtils.instantiateClass(Stage.class);
+        ReflectionTestUtils.setField(stage, "id", id);
+        ReflectionTestUtils.setField(stage, "stageNo", stageNo);
+        ReflectionTestUtils.setField(stage, "animalCode", code);
+        return stage;
     }
 
     private static Member member(long id) {
@@ -41,17 +50,17 @@ class BoardViewAssemblerTest {
         return member;
     }
 
-    private static MemberProfile profile(Member member, Animal main) {
-        MemberProfile profile = MemberProfile.create(member, main);
-        ReflectionTestUtils.setField(profile, "memberId", member.getId());
-        return profile;
+    private static StageProgress progress(Member member, Stage stage, StageProgressStatus status) {
+        StageProgress progress = StageProgress.start(member, stage, NOW);
+        ReflectionTestUtils.setField(progress, "status", status);
+        return progress;
     }
 
-    private static Post post(long id, Member author, Animal board) {
-        Post post = Post.write(board, author, "글");
+    private static Post post(long id, Member author, Stage board) {
+        Post post = board == null ? Post.writeToAllBoard(author, "글") : Post.write(board, author, "글");
         ReflectionTestUtils.setField(post, "id", id);
         // 실제로는 저장할 때 JPA Auditing 이 채우는 값
-        ReflectionTestUtils.setField(post, "createdAt", java.time.LocalDateTime.of(2026, 11, 20, 12, 0));
+        ReflectionTestUtils.setField(post, "createdAt", NOW);
         return post;
     }
 
@@ -63,49 +72,47 @@ class BoardViewAssemblerTest {
     }
 
     @Test
-    void 메인_동물_게시판에_쓴_글은_MAIN_서브_게시판에_쓴_글은_SUB() {
-        Animal cat = animal(5, "CAT");
-        Animal rabbit = animal(6, "RABBIT");
+    void 작성자_아이콘은_지금_있는_방의_동물이다() {
+        Stage rat = stage(1, 1, "RAT");
+        Stage ox = stage(2, 2, "OX");
         Member author = member(1);
-        given(memberProfileRepository.findAllWithAnimalByIds(any())).willReturn(List.of(profile(author, cat)));
+        // 쥐의 방은 탈출, 지금은 소의 방 → 단계 번호가 가장 큰 방이 현재 방
+        given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of(
+                progress(author, rat, StageProgressStatus.ESCAPED),
+                progress(author, ox, StageProgressStatus.IN_PROGRESS)));
 
-        List<PostResponse> responses = new BoardViewAssembler(memberProfileRepository, postLikeRepository, commentRepository)
-                .posts(List.of(post(10, author, cat), post(11, author, rabbit)), 2L);
+        PostResponse response = assembler().post(post(10, author, ox), 2L);
 
-        assertThat(responses).extracting(PostResponse::getBadge).containsExactly("MAIN", "SUB");
-        assertThat(responses.get(0).getAuthor().getMainAnimalCode()).isEqualTo("CAT");
+        assertThat(response.getAuthor().getStageAnimalCode()).isEqualTo("OX");
+        assertThat(response.getStageId()).isEqualTo(2L);
     }
 
     @Test
-    void 전체_게시판_글은_ALL이고_게시판_id는_없지만_작성자_메인_동물은_보인다() {
-        Animal tiger = animal(1, "TIGER");
+    void 전체_게시판_글은_방_id가_없지만_작성자_동물은_보인다() {
+        Stage rat = stage(1, 1, "RAT");
         Member author = member(1);
-        given(memberProfileRepository.findAllWithAnimalByIds(any())).willReturn(List.of(profile(author, tiger)));
-        Post post = Post.writeToAllBoard(author, "모두 안녕");
-        ReflectionTestUtils.setField(post, "id", 10L);
-        ReflectionTestUtils.setField(post, "createdAt", java.time.LocalDateTime.of(2026, 11, 20, 12, 0));
+        given(stageProgressRepository.findAllWithStageByMemberIds(any()))
+                .willReturn(List.of(progress(author, rat, StageProgressStatus.IN_PROGRESS)));
 
-        PostResponse response = new BoardViewAssembler(memberProfileRepository, postLikeRepository, commentRepository)
-                .post(post, 2L);
+        PostResponse response = assembler().post(post(10, author, null), 2L);
 
-        assertThat(response.getBadge()).isEqualTo("ALL");
-        assertThat(response.getAnimalId()).isNull();
-        assertThat(response.getAuthor().getMainAnimalCode()).isEqualTo("TIGER");
+        assertThat(response.getStageId()).isNull();
+        assertThat(response.getAuthor().getStageAnimalCode()).isEqualTo("RAT");
     }
 
     @Test
     void 좋아요_수_댓글_수_내_좋아요_내_글_여부를_한_번에_붙인다() {
-        Animal cat = animal(5, "CAT");
+        Stage rat = stage(1, 1, "RAT");
         Member me = member(1);
         Member other = member(2);
-        given(memberProfileRepository.findAllWithAnimalByIds(any()))
-                .willReturn(List.of(profile(me, cat), profile(other, cat)));
+        given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of(
+                progress(me, rat, StageProgressStatus.IN_PROGRESS),
+                progress(other, rat, StageProgressStatus.IN_PROGRESS)));
         given(postLikeRepository.countByPostIds(any())).willReturn(List.of(count(10, 3)));
         given(commentRepository.countByPostIds(any())).willReturn(List.of(count(11, 2)));
         given(postLikeRepository.findLikedPostIds(anyLong(), any())).willReturn(List.of(10L));
 
-        List<PostResponse> responses = new BoardViewAssembler(memberProfileRepository, postLikeRepository, commentRepository)
-                .posts(List.of(post(10, other, cat), post(11, me, cat)), 1L);
+        List<PostResponse> responses = assembler().posts(List.of(post(10, other, rat), post(11, me, rat)), 1L);
 
         PostResponse first = responses.get(0);
         assertThat(first.getLikeCount()).isEqualTo(3);
@@ -121,16 +128,17 @@ class BoardViewAssemblerTest {
     }
 
     @Test
-    void 탈퇴한_작성자는_탈퇴한_회원으로_표시하고_id를_숨긴다() {
-        Animal cat = animal(5, "CAT");
+    void 탈퇴한_작성자는_탈퇴한_회원으로_표시하고_id와_동물을_숨긴다() {
+        Stage rat = stage(1, 1, "RAT");
         Member author = member(1);
         author.withdraw();
-        given(memberProfileRepository.findAllWithAnimalByIds(any())).willReturn(List.of(profile(author, cat)));
+        given(stageProgressRepository.findAllWithStageByMemberIds(any()))
+                .willReturn(List.of(progress(author, rat, StageProgressStatus.IN_PROGRESS)));
 
-        PostResponse response = new BoardViewAssembler(memberProfileRepository, postLikeRepository, commentRepository)
-                .post(post(10, author, cat), 2L);
+        PostResponse response = assembler().post(post(10, author, null), 2L);
 
         assertThat(response.getAuthor().getNickname()).isEqualTo("탈퇴한 회원");
         assertThat(response.getAuthor().getMemberId()).isNull();
+        assertThat(response.getAuthor().getStageAnimalCode()).isNull();
     }
 }

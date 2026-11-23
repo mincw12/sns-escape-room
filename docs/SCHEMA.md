@@ -1,8 +1,7 @@
-# B안 스키마 초안
+# B안 스키마
 
-> 2026-11-24 작성. **아직 `src/main/resources/db/migration` 에 넣지 않은 초안이다.**
-> 지금 넣으면 다음 앱 실행 때 적용되고, 아직 바뀌지 않은 엔티티와 맞지 않아 앱이 뜨지 않는다.
-> 엔티티를 이 스키마에 맞게 바꿀 때 기존 V1~V4 를 지우고 이 파일들로 교체한 뒤 로컬 DB 를 초기화한다 (`docker compose down -v`).
+> 2026-11-24. 파일은 `src/main/resources/db/migration` 에 있다 (A안 V1~V4 를 대체).
+> A안 스키마로 만들어진 로컬 DB 는 초기화해야 한다 (`docker compose down -v`).
 
 ## 파일
 

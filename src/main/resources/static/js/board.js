@@ -1,7 +1,7 @@
 /**
  * 게시판 (피드).
- * - 탭: 전체 게시판(첫 탭, 로그인 후 첫 화면) + 내가 가진 동물의 게시판 (지금은 메인 하나, 해금하면 서브가 늘어남)
- * - 게시판 키: 전체 = 'all', 동물 게시판 = 동물 id 문자열. API 경로 /api/boards/{키}/posts 에 그대로 들어간다
+ * - 탭: 전체 게시판(첫 탭, 로그인 후 첫 화면) + 지금 있는 방의 게시판. 방을 탈출하면 다음 방 게시판으로 바뀐다
+ * - 게시판 키: 전체 = 'all', 방 게시판 = 방 id 문자열. API 경로 /api/boards/{키}/posts 에 그대로 들어간다
  * - 피드: 커서 방식. 화면 끝에 닿으면 자동으로 다음 묶음, 안 되는 환경을 위해 "더보기" 버튼도 둔다
  * - 사용자 입력(글·댓글·닉네임)은 모두 textContent 로 넣는다 (XSS 방지)
  */
@@ -50,25 +50,26 @@
     }
 
     function renderAuthor(root, author) {
-        role(root, 'avatar').textContent = author.mainAnimalCode ? AnimalEmoji.of(author.mainAnimalCode) : '👤';
+        role(root, 'avatar').textContent = author.stageAnimalCode ? AnimalEmoji.of(author.stageAnimalCode) : '👤';
         role(root, 'author').textContent = author.nickname;
     }
 
     // ---------- 게시판 탭 ----------
     function boardKey(board) {
-        return board.type === 'ALL' ? ALL_BOARD : String(board.animal.id);
+        return board.type === 'ALL' ? ALL_BOARD : String(board.stage.id);
     }
 
     /** 탭·머리말에 쓸 이모지와 이름 */
     function boardLabel(board) {
         if (board.type === 'ALL') {
-            return { emoji: '🐾', name: '전체', title: '전체 게시판', desc: '모든 동물 친구들이 함께 쓰는 게시판이에요.' };
+            return { emoji: '🐾', name: '전체', title: '전체 게시판', desc: '모든 방 사람들이 함께 쓰는 게시판이에요.' };
         }
+        const stage = board.stage;
         return {
-            emoji: AnimalEmoji.of(board.animal.code),
-            name: board.animal.name,
-            title: `${board.animal.name} 게시판`,
-            desc: board.animal.description,
+            emoji: AnimalEmoji.of(stage.animalCode),
+            name: `${stage.stageNo}단계 ${stage.animalName}`,
+            title: `${stage.title} 게시판`,
+            desc: '같은 방에 갇힌 사람들끼리만 보는 게시판이에요. 탈출하면 내가 쓴 글은 숨겨져요.',
         };
     }
 
@@ -83,19 +84,12 @@
             tab.className = 'board-tab';
             tab.dataset.board = boardKey(board);
             tab.textContent = `${label.emoji} ${label.name}`;
-            if (board.main) {
-                const badge = document.createElement('span');
-                badge.className = 'board-tab-badge';
-                badge.textContent = '메인';
-                tab.append(badge);
-            }
             tab.addEventListener('click', () => selectBoard(boardKey(board)));
             tabs.append(tab);
         });
 
-        // ?board=all | ?board=5 (예전 주소 ?animal=5 도 받아준다). 없으면 첫 탭 = 전체 게시판
-        const params = new URLSearchParams(location.search);
-        const fromUrl = params.get('board') || params.get('animal');
+        // ?board=all | ?board={방 id}. 없거나 지금 들어갈 수 없는 방이면 첫 탭 = 전체 게시판
+        const fromUrl = new URLSearchParams(location.search).get('board');
         const initial = state.boards.find((b) => boardKey(b) === fromUrl) || state.boards[0];
         if (initial) await selectBoard(boardKey(initial));
     }
@@ -158,12 +152,6 @@
         const card = $('post-template').content.firstElementChild.cloneNode(true);
         card.dataset.postId = post.id;
         renderAuthor(card, post.author);
-
-        // 메인/서브 표시는 동물 게시판에서만. 전체 게시판은 작성자 아바타(메인 동물 이모지)로 충분하다
-        const badge = role(card, 'badge');
-        badge.hidden = post.badge === 'ALL';
-        badge.textContent = post.badge === 'MAIN' ? '메인' : '서브';
-        badge.classList.toggle('is-sub', post.badge === 'SUB');
 
         role(card, 'time').textContent = timeAgo(post.createdAt) + (post.editedAt ? ' · 수정됨' : '');
         role(card, 'content').textContent = post.content;
