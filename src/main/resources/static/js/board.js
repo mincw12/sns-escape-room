@@ -23,6 +23,7 @@
         location.replace('/login');
         return;
     }
+    SiteNav.show('board');
 
     // ---------- 공통 ----------
     function showError(text) {
@@ -62,7 +63,13 @@
     /** 탭·머리말에 쓸 이모지와 이름 */
     function boardLabel(board) {
         if (board.type === 'ALL') {
-            return { emoji: '🐾', name: '전체', title: '전체 게시판', desc: '모든 방 사람들이 함께 쓰는 게시판이에요.' };
+            return {
+                emoji: '🐾',
+                name: '전체',
+                title: '전체 게시판',
+                desc: '모든 방 사람들이 함께 쓰는 게시판이에요.',
+                placeholder: '모든 방 사람들에게 이야기해 보세요',
+            };
         }
         const stage = board.stage;
         return {
@@ -70,6 +77,7 @@
             name: `${stage.stageNo}단계 ${stage.animalName}`,
             title: `${stage.title} 게시판`,
             desc: '같은 방에 갇힌 사람들끼리만 보는 게시판이에요. 탈출하면 내가 쓴 글은 숨겨져요.',
+            placeholder: '같은 방 사람들에게 이야기해 보세요',
         };
     }
 
@@ -100,7 +108,8 @@
         state.boardKey = key;
         state.cursor = null;
         state.hasNext = false;
-        history.replaceState(null, '', `/boards?board=${key}`);
+        // 전체 게시판은 첫 화면 주소 "/", 방 게시판은 /boards?board={방 id}
+        history.replaceState(null, '', key === ALL_BOARD ? '/' : `/boards?board=${key}`);
 
         document.querySelectorAll('.board-tab').forEach((tab) => {
             const selected = tab.dataset.board === key;
@@ -110,6 +119,7 @@
         $('board-emoji').textContent = label.emoji;
         $('board-title').textContent = label.title;
         $('board-desc').textContent = label.desc;
+        $('composer-text').placeholder = label.placeholder;
         $('board-header').hidden = false;
         $('composer').hidden = false;
         $('feed').replaceChildren();

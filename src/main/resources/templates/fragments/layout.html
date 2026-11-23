@@ -15,6 +15,12 @@
         <span class="logo-mark" aria-hidden="true">🐾</span>
         <span>snsAnimal</span>
     </a>
+    <!-- 로그인한 화면에서만 보인다 (nav.js 의 SiteNav.show). 로그인·가입 화면에서는 숨긴 채로 둔다 -->
+    <nav class="site-nav" id="site-nav" aria-label="주 메뉴" hidden>
+        <a th:href="@{/}" data-nav="board">게시판</a>
+        <a th:href="@{/home}" data-nav="home">내 정보</a>
+        <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
+    </nav>
 </header>
 </body>
 </html>

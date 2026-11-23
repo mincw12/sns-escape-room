@@ -14,10 +14,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class PageController {
 
-    /** 첫 주소: 로그인 화면으로 (로그인 상태면 로그인 화면의 JS 가 /home 으로 다시 보낸다) */
-    @GetMapping("/")
-    public String root() {
-        return "redirect:/login";
+    /**
+     * 첫 화면 = 전체 게시판. 로그인 여부는 화면의 JS 가 판단한다 (로그인 전이면 /login 으로 보낸다).
+     * 방 게시판은 /boards?board={방 id}
+     */
+    @GetMapping({"/", "/boards"})
+    public String board() {
+        return "board";
     }
 
     @GetMapping("/signup")
@@ -35,18 +38,12 @@ public class PageController {
         return "login";
     }
 
-    /** 게시판 (?board=all | ?board={동물 id} 로 탭 선택). 로그인 후 첫 화면 */
-    @GetMapping("/boards")
-    public String boards() {
-        return "board";
-    }
-
     @GetMapping("/account/withdraw")
     public String withdraw() {
         return "withdraw";
     }
 
-    /** 로그인 후 첫 화면 (임시). 로그인 여부는 화면의 JS 가 판단한다 */
+    /** 내 정보. 로그인 여부는 화면의 JS 가 판단한다 */
     @GetMapping("/home")
     public String home() {
         return "home";

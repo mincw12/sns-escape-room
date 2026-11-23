@@ -5,8 +5,8 @@
 <div th:replace="~{fragments/layout :: header}"></div>
 
 <!--
-    내 정보 화면 (임시). 로그인 정보는 서버가 아니라 JS가 /api/members/me 로 받아서 채운다.
-    TODO: 방 화면(MVP 2번)이 생기면 이 화면을 정리
+    내 정보 화면. 로그인 정보는 서버가 아니라 JS가 /api/members/me 로 받아서 채운다.
+    게시판 이동·로그아웃은 헤더 메뉴(nav.js)에 있다.
 -->
 <main class="page">
     <section class="card" id="home-card" aria-busy="true">
@@ -32,8 +32,6 @@
                 <div><dt>상태</dt><dd id="status"></dd></div>
             </dl>
 
-            <a class="btn btn-primary btn-block btn-link-block" id="board-link" href="/boards">게시판 가기</a>
-            <button type="button" id="logout" class="btn btn-secondary btn-block">로그아웃</button>
             <p class="card-links"><a class="link-muted" th:href="@{/account/withdraw}">회원 탈퇴</a></p>
         </div>
 
@@ -42,6 +40,7 @@
 </main>
 
 <script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/animals.js}"></script>
 <script th:src="@{/js/home.js}"></script>
 </body>

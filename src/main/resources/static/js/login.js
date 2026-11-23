@@ -14,7 +14,7 @@
     }
 
     /** 로그인 후 첫 화면 = 게시판 (첫 탭 = 전체 게시판) */
-    const LANDING_PAGE = '/boards';
+    const LANDING_PAGE = '/';
 
     // 이미 로그인된 상태(쿠키가 살아 있음)로 들어오면 바로 이동
     Api.restoreSession().then((tokens) => {

@@ -5,13 +5,13 @@
 <div th:replace="~{fragments/layout :: header}"></div>
 
 <!--
-    동물별 게시판 (피드). 내용은 모두 JS 가 /api 로 받아서 그린다.
+    게시판 (첫 화면 "/" = 전체 게시판). 내용은 모두 JS 가 /api 로 받아서 그린다.
     글·댓글 내용은 textContent 로만 넣는다 (innerHTML 금지 → 글에 <script> 를 써도 실행되지 않음)
 -->
 <main class="page">
     <div class="feed-wrap">
-        <!-- 내 게시판 탭 (메인 + 해금한 서브) -->
-        <nav class="board-tabs" id="board-tabs" aria-label="내 동물 게시판"></nav>
+        <!-- 게시판 탭: 전체 게시판 + 지금 있는 방 -->
+        <nav class="board-tabs" id="board-tabs" aria-label="게시판"></nav>
 
         <section class="board-header" id="board-header" hidden>
             <span class="board-emoji" id="board-emoji" aria-hidden="true"></span>
@@ -19,13 +19,12 @@
                 <h1 class="board-title" id="board-title"></h1>
                 <p class="board-desc" id="board-desc"></p>
             </div>
-            <a class="board-home" th:href="@{/home}">내 정보</a>
         </section>
 
-        <!-- 글쓰기 -->
+        <!-- 글쓰기 (안내 문구는 게시판에 따라 JS 가 바꾼다) -->
         <form class="composer" id="composer" hidden novalidate>
             <label for="composer-text" class="sr-only">새 글</label>
-            <textarea id="composer-text" maxlength="500" rows="3" placeholder="같은 동물 친구들에게 이야기해 보세요"></textarea>
+            <textarea id="composer-text" maxlength="500" rows="3"></textarea>
             <div class="composer-footer">
                 <span class="char-count" id="composer-count">0 / 500</span>
                 <button type="submit" class="btn btn-primary" id="composer-submit" disabled>올리기</button>
@@ -100,6 +99,7 @@
 </template>
 
 <script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/animals.js}"></script>
 <script th:src="@{/js/board.js}"></script>
 </body>

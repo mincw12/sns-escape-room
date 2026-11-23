@@ -61,9 +61,33 @@ a:hover {
 
 /* ---------- 헤더 ---------- */
 .site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     padding: 16px;
     max-width: 960px;
     margin: 0 auto;
+}
+
+/* 로그인한 화면의 공통 메뉴 (nav.js) */
+.site-nav {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 14px;
+}
+
+.site-nav a {
+    color: var(--color-muted);
+}
+
+.site-nav a[aria-current="page"] {
+    color: var(--color-text);
+}
+
+.site-nav .btn-text {
+    font-size: 14px;
 }
 
 .logo {
@@ -526,12 +550,6 @@ input[readonly] {
     margin: 2px 0 0;
     font-size: 14px;
     color: var(--color-muted);
-}
-
-.board-home {
-    margin-left: auto;
-    font-size: 14px;
-    white-space: nowrap;
 }
 
 .composer, .post {

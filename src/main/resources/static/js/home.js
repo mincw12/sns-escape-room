@@ -1,6 +1,6 @@
 /**
- * 홈 (임시): 로그인 상태 복구 → 내 정보 표시 → 로그아웃.
- * 로그인 상태가 아니면 로그인 화면으로 보낸다.
+ * 내 정보: 로그인 상태 복구 → 내 정보·지금 있는 방 표시.
+ * 로그인 상태가 아니면 로그인 화면으로 보낸다. 로그아웃은 헤더 메뉴(nav.js)에 있다.
  */
 (async () => {
     const $ = (id) => document.getElementById(id);
@@ -13,6 +13,7 @@
         location.replace('/login');
         return;
     }
+    SiteNav.show('home');
 
     try {
         const me = await Api.get('/api/members/me');
@@ -39,13 +40,4 @@
     } finally {
         $('home-card').removeAttribute('aria-busy');
     }
-
-    $('logout').addEventListener('click', async () => {
-        $('logout').disabled = true;
-        try {
-            await Api.logout();
-        } finally {
-            location.replace('/login');
-        }
-    });
 })();
