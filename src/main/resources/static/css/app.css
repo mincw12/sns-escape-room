@@ -60,17 +60,27 @@ a:hover {
 }
 
 /* ---------- 헤더 ---------- */
+/* 화면 위에 고정된 메뉴 막대. 배경은 화면 폭 전체, 내용은 가운데 960px */
 .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin-bottom: 16px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.site-header-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 16px;
     max-width: 960px;
+    height: 56px;
     margin: 0 auto;
+    padding: 0 16px;
 }
 
-/* 로그인한 화면의 공통 메뉴 (nav.js) */
 .site-nav {
     display: flex;
     align-items: center;

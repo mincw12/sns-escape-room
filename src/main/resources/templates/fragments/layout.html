@@ -10,17 +10,28 @@
 </head>
 
 <body>
-<header th:fragment="header" class="site-header">
-    <a th:href="@{/}" class="logo">
-        <span class="logo-mark" aria-hidden="true">🐾</span>
-        <span>snsAnimal</span>
-    </a>
-    <!-- 로그인한 화면에서만 보인다 (nav.js 의 SiteNav.show). 로그인·가입 화면에서는 숨긴 채로 둔다 -->
-    <nav class="site-nav" id="site-nav" aria-label="주 메뉴" hidden>
-        <a th:href="@{/}" data-nav="board">게시판</a>
-        <a th:href="@{/home}" data-nav="home">내 정보</a>
-        <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
-    </nav>
+<!--
+    상단 메뉴 막대. active = 지금 화면
+      'board' / 'home' : 로그인한 화면 → 게시판 · 내 정보 · 로그아웃 (지금 화면 메뉴를 강조)
+      'guest'          : 로그인 전 화면 → 로그인 · 회원가입
+    서버가 처음부터 그리므로 JS 를 기다리지 않고 바로 보인다. 로그아웃 버튼 동작만 nav.js 가 붙인다.
+-->
+<header th:fragment="header(active)" class="site-header">
+    <div class="site-header-inner">
+        <a th:href="@{/}" class="logo">
+            <span class="logo-mark" aria-hidden="true">🐾</span>
+            <span>snsAnimal</span>
+        </a>
+        <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
+            <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
+            <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보</a>
+            <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
+        </nav>
+        <nav class="site-nav" aria-label="주 메뉴" th:if="${active == 'guest'}">
+            <a th:href="@{/login}">로그인</a>
+            <a th:href="@{/signup}">회원가입</a>
+        </nav>
+    </div>
 </header>
 </body>
 </html>

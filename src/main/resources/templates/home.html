@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('홈')}"></head>
+<head th:replace="~{fragments/layout :: head('내 정보')}"></head>
 <body>
-<div th:replace="~{fragments/layout :: header}"></div>
+<div th:replace="~{fragments/layout :: header('home')}"></div>
 
 <!--
     내 정보 화면. 로그인 정보는 서버가 아니라 JS가 /api/members/me 로 받아서 채운다.
-    게시판 이동·로그아웃은 헤더 메뉴(nav.js)에 있다.
+    게시판 이동·로그아웃은 상단 메뉴(fragments/layout.html)에 있다.
 -->
 <main class="page">
     <section class="card" id="home-card" aria-busy="true">

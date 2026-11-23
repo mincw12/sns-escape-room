@@ -1,6 +1,6 @@
 /**
  * 내 정보: 로그인 상태 복구 → 내 정보·지금 있는 방 표시.
- * 로그인 상태가 아니면 로그인 화면으로 보낸다. 로그아웃은 헤더 메뉴(nav.js)에 있다.
+ * 로그인 상태가 아니면 로그인 화면으로 보낸다. 로그아웃은 상단 메뉴에 있다.
  */
 (async () => {
     const $ = (id) => document.getElementById(id);
@@ -13,7 +13,6 @@
         location.replace('/login');
         return;
     }
-    SiteNav.show('home');
 
     try {
         const me = await Api.get('/api/members/me');

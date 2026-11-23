@@ -2,7 +2,7 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('게시판')}"></head>
 <body>
-<div th:replace="~{fragments/layout :: header}"></div>
+<div th:replace="~{fragments/layout :: header('board')}"></div>
 
 <!--
     게시판 (첫 화면 "/" = 전체 게시판). 내용은 모두 JS 가 /api 로 받아서 그린다.

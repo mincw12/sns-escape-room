@@ -23,7 +23,6 @@
         location.replace('/login');
         return;
     }
-    SiteNav.show('board');
 
     // ---------- 공통 ----------
     function showError(text) {

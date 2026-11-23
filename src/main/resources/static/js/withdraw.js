@@ -11,7 +11,6 @@
         location.replace('/login');
         return;
     }
-    SiteNav.show('home');
 
     function showError(text) {
         $('form-error').textContent = text;
