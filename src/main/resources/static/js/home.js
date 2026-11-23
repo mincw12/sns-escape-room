@@ -33,6 +33,7 @@
             $('animal-desc').textContent = me.mainAnimal.description;
             $('my-animal').hidden = false;
         }
+        $('board-link').hidden = onboarding;
         $('test-link').textContent = onboarding ? '성향 테스트 시작하기' : '재미로 다시 해보기';
         $('test-link').classList.toggle('btn-secondary', !onboarding);
         $('test-link').classList.toggle('btn-primary', onboarding);

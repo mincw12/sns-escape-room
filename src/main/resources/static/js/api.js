@@ -90,6 +90,8 @@ const Api = (() => {
     return {
         get: (url) => request('GET', url),
         post: (url, body) => request('POST', url, body),
+        /** PUT·PATCH·DELETE 등 그 밖의 메서드 */
+        request: (method, url, body) => request(method, url, body),
 
         /** 로그인 성공 응답을 받으면 호출 */
         setSession(tokens) {

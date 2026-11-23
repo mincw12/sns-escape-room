@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('게시판')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<!--
+    동물별 게시판 (피드). 내용은 모두 JS 가 /api 로 받아서 그린다.
+    글·댓글 내용은 textContent 로만 넣는다 (innerHTML 금지 → 글에 <script> 를 써도 실행되지 않음)
+-->
+<main class="page">
+    <div class="feed-wrap">
+        <!-- 내 게시판 탭 (메인 + 해금한 서브) -->
+        <nav class="board-tabs" id="board-tabs" aria-label="내 동물 게시판"></nav>
+
+        <section class="board-header" id="board-header" hidden>
+            <span class="board-emoji" id="board-emoji" aria-hidden="true"></span>
+            <div>
+                <h1 class="board-title" id="board-title"></h1>
+                <p class="board-desc" id="board-desc"></p>
+            </div>
+            <a class="board-home" th:href="@{/home}">내 정보</a>
+        </section>
+
+        <!-- 글쓰기 -->
+        <form class="composer" id="composer" hidden novalidate>
+            <label for="composer-text" class="sr-only">새 글</label>
+            <textarea id="composer-text" maxlength="500" rows="3" placeholder="같은 동물 친구들에게 이야기해 보세요"></textarea>
+            <div class="composer-footer">
+                <span class="char-count" id="composer-count">0 / 500</span>
+                <button type="submit" class="btn btn-primary" id="composer-submit" disabled>올리기</button>
+            </div>
+        </form>
+
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+
+        <!-- 피드 -->
+        <ul class="feed" id="feed" aria-live="polite"></ul>
+        <p class="feed-empty muted" id="feed-empty" hidden>아직 글이 없어요. 첫 글을 남겨 보세요!</p>
+        <div class="feed-more">
+            <button type="button" class="btn btn-secondary" id="feed-more" hidden>더보기</button>
+            <p class="muted" id="feed-loading" hidden>불러오는 중…</p>
+        </div>
+        <!-- 화면 끝에 닿으면 자동으로 다음 묶음 (무한 스크롤) -->
+        <div id="feed-sentinel" aria-hidden="true"></div>
+    </div>
+</main>
+
+<!-- 글 카드 틀 (JS 가 복사해서 채운다) -->
+<template id="post-template">
+    <li class="post">
+        <header class="post-header">
+            <span class="post-avatar" data-role="avatar" aria-hidden="true"></span>
+            <div class="post-meta">
+                <span class="post-author" data-role="author"></span>
+                <span class="post-badge" data-role="badge"></span>
+                <span class="post-time" data-role="time"></span>
+            </div>
+            <div class="post-owner-actions" data-role="owner-actions" hidden>
+                <button type="button" class="btn-text" data-action="edit">수정</button>
+                <button type="button" class="btn-text btn-text-danger" data-action="delete">삭제</button>
+            </div>
+        </header>
+        <p class="post-content" data-role="content"></p>
+        <div class="post-edit" data-role="edit-box" hidden>
+            <textarea maxlength="500" rows="3" data-role="edit-text"></textarea>
+            <div class="post-edit-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="edit-cancel">취소</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="edit-save">저장</button>
+            </div>
+        </div>
+        <footer class="post-actions">
+            <button type="button" class="post-action" data-action="like" aria-pressed="false">
+                <span data-role="like-icon" aria-hidden="true">♡</span> <span data-role="like-count">0</span>
+            </button>
+            <button type="button" class="post-action" data-action="comments" aria-expanded="false">
+                <span aria-hidden="true">💬</span> <span data-role="comment-count">0</span>
+            </button>
+        </footer>
+        <section class="comments" data-role="comments" hidden>
+            <ul class="comment-list" data-role="comment-list"></ul>
+            <button type="button" class="btn-text" data-action="comments-more" hidden>댓글 더보기</button>
+            <form class="comment-form" data-role="comment-form" novalidate>
+                <input type="text" maxlength="300" placeholder="댓글 달기" data-role="comment-input" aria-label="댓글">
+                <button type="submit" class="btn btn-primary btn-sm">등록</button>
+            </form>
+        </section>
+    </li>
+</template>
+
+<template id="comment-template">
+    <li class="comment">
+        <span class="comment-avatar" data-role="avatar" aria-hidden="true"></span>
+        <div class="comment-body">
+            <span class="comment-author" data-role="author"></span>
+            <span class="comment-time" data-role="time"></span>
+            <p class="comment-content" data-role="content"></p>
+        </div>
+        <button type="button" class="btn-text btn-text-danger" data-action="delete-comment" hidden>삭제</button>
+    </li>
+</template>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/animals.js}"></script>
+<script th:src="@{/js/board.js}"></script>
+</body>
+</html>

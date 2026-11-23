@@ -41,6 +41,12 @@ public class PageController {
         return "onboarding-test";
     }
 
+    /** 동물 게시판 (?animal={id} 로 탭 선택). ACTIVE 회원의 로그인 후 첫 화면 */
+    @GetMapping("/boards")
+    public String boards() {
+        return "board";
+    }
+
     @GetMapping("/account/withdraw")
     public String withdraw() {
         return "withdraw";

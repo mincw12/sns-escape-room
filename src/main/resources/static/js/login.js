@@ -1,6 +1,6 @@
 /**
  * 로그인 화면.
- * 성공하면 Refresh 토큰은 쿠키에 저장되고(서버가 처리), 성향 테스트 전이면 테스트 화면, 아니면 홈으로 이동한다.
+ * 성공하면 Refresh 토큰은 쿠키에 저장되고(서버가 처리), 성향 테스트 전이면 테스트 화면, 아니면 게시판으로 이동한다.
  * 페이지를 옮기면 메모리의 Access 토큰은 사라지지만, 홈 화면이 열릴 때 쿠키로 다시 받는다.
  */
 (() => {
@@ -13,9 +13,9 @@
         formError.hidden = !text;
     }
 
-    /** 성향 테스트 전이면 테스트 화면, 아니면 홈 (설계서 3.2) */
+    /** 성향 테스트 전이면 테스트 화면, 아니면 게시판 (첫 탭 = 전체 게시판) (설계서 3.2) */
     function landingPage(status) {
-        return status === 'ONBOARDING' ? '/onboarding/test' : '/home';
+        return status === 'ONBOARDING' ? '/onboarding/test' : '/boards';
     }
 
     // 이미 로그인된 상태(쿠키가 살아 있음)로 들어오면 바로 이동

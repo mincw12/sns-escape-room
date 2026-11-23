@@ -21,6 +21,12 @@ public enum ErrorCode {
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "MEMBER_007", "이미 사용 중인 이메일입니다."),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "MEMBER_008", "비밀번호가 일치하지 않습니다."),
 
+    // 게시판
+    BOARD_ACCESS_DENIED(HttpStatus.FORBIDDEN, "BOARD_001", "내 동물의 게시판에만 들어갈 수 있어요."),
+    POST_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_002", "글을 찾을 수 없습니다."),
+    COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_003", "댓글을 찾을 수 없습니다."),
+    NOT_AUTHOR(HttpStatus.FORBIDDEN, "BOARD_004", "본인이 작성한 글·댓글만 수정하거나 삭제할 수 있습니다."),
+
     // 관리자
     RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),
 
