@@ -35,7 +35,7 @@ public class MemberController {
     private final WithdrawalService withdrawalService;
     private final RefreshTokenCookie refreshTokenCookie;
 
-    @Operation(summary = "내 정보", description = "로그인 필요 (성향 테스트 전 ONBOARDING 도 호출 가능)")
+    @Operation(summary = "내 정보", description = "로그인 필요")
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal AuthMember authMember) {
         return memberService.getMe(authMember.memberId());

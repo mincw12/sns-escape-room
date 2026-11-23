@@ -1,6 +1,6 @@
 /**
  * 로그인 화면.
- * 성공하면 Refresh 토큰은 쿠키에 저장되고(서버가 처리), 성향 테스트 전이면 테스트 화면, 아니면 게시판으로 이동한다.
+ * 성공하면 Refresh 토큰은 쿠키에 저장되고(서버가 처리), 게시판으로 이동한다.
  * 페이지를 옮기면 메모리의 Access 토큰은 사라지지만, 홈 화면이 열릴 때 쿠키로 다시 받는다.
  */
 (() => {
@@ -13,14 +13,12 @@
         formError.hidden = !text;
     }
 
-    /** 성향 테스트 전이면 테스트 화면, 아니면 게시판 (첫 탭 = 전체 게시판) (설계서 3.2) */
-    function landingPage(status) {
-        return status === 'ONBOARDING' ? '/onboarding/test' : '/boards';
-    }
+    /** 로그인 후 첫 화면 = 게시판 (첫 탭 = 전체 게시판) */
+    const LANDING_PAGE = '/boards';
 
     // 이미 로그인된 상태(쿠키가 살아 있음)로 들어오면 바로 이동
     Api.restoreSession().then((tokens) => {
-        if (tokens) location.replace(landingPage(tokens.status));
+        if (tokens) location.replace(LANDING_PAGE);
     });
 
     form.addEventListener('submit', async (event) => {
@@ -38,7 +36,7 @@
         try {
             const tokens = await Api.post('/api/auth/login', { loginId, password });
             Api.setSession(tokens);
-            location.href = landingPage(tokens.status);
+            location.href = LANDING_PAGE;
         } catch (e) {
             showError(e.message);
             form.password.value = '';

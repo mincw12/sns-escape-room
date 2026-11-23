@@ -6,6 +6,7 @@ import com.single.snsanimal.global.security.JwtProperties;
 import com.single.snsanimal.global.security.JwtProvider;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.member.MemberRole;
 import com.single.snsanimal.member.MemberStatus;
 import com.single.snsanimal.member.SignupPolicy;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,7 @@ class AuthServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 20, 12, 0);
     private static final JwtProperties PROPS = new JwtProperties(
             "test-secret-key-that-is-at-least-32-bytes-long", Duration.ofMinutes(30), Duration.ofDays(14), true);
+    private static final Clock CLOCK = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
 
     @Mock MemberRepository memberRepository;
     @Mock RefreshTokenRepository refreshTokenRepository;
@@ -49,10 +51,9 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         given(passwordEncoder.encode(anyString())).willReturn("dummy-hash");
         authService = new AuthService(memberRepository, refreshTokenRepository, passwordEncoder,
-                new SignupPolicy(), new JwtProvider(PROPS, clock), PROPS, clock);
+                new SignupPolicy(), new JwtProvider(PROPS, CLOCK), PROPS, CLOCK);
 
         member = Member.signup("rabbit01", "rabbit01@test.com", "stored-hash", "토끼좋아");
         ReflectionTestUtils.setField(member, "id", 1L);
@@ -81,7 +82,7 @@ class AuthServiceTest {
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plusDays(14));
         assertThat(tokens.accessToken()).isNotBlank();
         assertThat(tokens.accessTokenExpiresIn()).isEqualTo(1800);
-        assertThat(tokens.status()).isEqualTo(MemberStatus.ONBOARDING);
+        assertThat(tokens.status()).isEqualTo(MemberStatus.ACTIVE);
     }
 
     @Test
@@ -130,12 +131,15 @@ class AuthServiceTest {
     }
 
     @Test
-    void 재발급하면_DB의_최신_상태가_새_Access_토큰에_담긴다() {
-        ReflectionTestUtils.setField(member, "status", MemberStatus.ACTIVE); // 성향 테스트 완료 후
+    void 재발급하면_DB의_최신_권한이_새_Access_토큰에_담긴다() {
+        ReflectionTestUtils.setField(member, "role", MemberRole.ADMIN); // 로그인 이후 관리자로 지정됨
         givenStoredRefresh("old-token", NOW.plusDays(3));
         given(refreshTokenRepository.deleteByTokenHash(anyString())).willReturn(1);
 
-        assertThat(authService.reissue("old-token").status()).isEqualTo(MemberStatus.ACTIVE);
+        AuthTokens tokens = authService.reissue("old-token");
+
+        assertThat(new JwtProvider(PROPS, CLOCK).parse(tokens.accessToken()).role()).isEqualTo(MemberRole.ADMIN);
+        assertThat(tokens.status()).isEqualTo(MemberStatus.ACTIVE);
     }
 
     @Test

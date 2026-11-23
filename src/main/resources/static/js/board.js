@@ -23,10 +23,6 @@
         location.replace('/login');
         return;
     }
-    if (session.status === 'ONBOARDING') {
-        location.replace('/onboarding/test');
-        return;
-    }
 
     // ---------- 공통 ----------
     function showError(text) {

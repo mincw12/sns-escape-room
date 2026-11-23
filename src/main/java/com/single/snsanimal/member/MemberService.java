@@ -1,7 +1,7 @@
 package com.single.snsanimal.member;
 
 import com.single.snsanimal.animal.Animal;
-import com.single.snsanimal.animaltest.dto.AnimalResponse;
+import com.single.snsanimal.animal.dto.AnimalResponse;
 import com.single.snsanimal.auth.EmailVerificationService;
 import com.single.snsanimal.auth.MemberRecovery;
 import com.single.snsanimal.auth.MemberRecoveryRepository;

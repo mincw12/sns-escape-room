@@ -8,7 +8,7 @@
     <section class="card">
         <!-- 가입 직후 /login?joined 로 오면 표시 -->
         <p class="banner banner-success" th:if="${param.joined != null}">
-            가입이 완료됐어요! 로그인 후 성향 테스트를 시작해요.
+            가입이 완료됐어요! 로그인하고 첫 번째 방으로 들어가 보세요.
         </p>
         <p class="banner banner-info" th:if="${param.withdrawn != null}">
             탈퇴가 완료됐어요. 그동안 함께해 주셔서 고마워요.

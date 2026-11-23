@@ -48,7 +48,7 @@ class JwtProviderTest {
 
         assertThat(parsed.memberId()).isEqualTo(7L);
         assertThat(parsed.role()).isEqualTo(MemberRole.USER);
-        assertThat(parsed.status()).isEqualTo(MemberStatus.ONBOARDING);
+        assertThat(parsed.status()).isEqualTo(MemberStatus.ACTIVE);
     }
 
     @Test

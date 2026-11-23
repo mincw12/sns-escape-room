@@ -25,14 +25,4 @@ public interface MemberProfileRepository extends JpaRepository<MemberProfile, Lo
     /** 피드·댓글 작성자들의 메인 동물을 한 번에 (작성자마다 조회하면 N+1) */
     @Query("select p from MemberProfile p join fetch p.mainAnimal where p.memberId in :memberIds")
     List<MemberProfile> findAllWithAnimalByIds(@Param("memberIds") Collection<Long> memberIds);
-
-    /** 메인 동물별 인원 (성향 테스트 동점 처리: 인원이 적은 동물 우선). 저장하지 않고 매번 집계한다 */
-    @Query("select p.mainAnimal.id as animalId, count(p) as memberCount from MemberProfile p group by p.mainAnimal.id")
-    List<AnimalPopulation> countByMainAnimal();
-
-    interface AnimalPopulation {
-        Long getAnimalId();
-
-        long getMemberCount();
-    }
 }

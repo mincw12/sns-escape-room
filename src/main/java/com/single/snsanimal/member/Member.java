@@ -60,24 +60,12 @@ public class Member extends BaseTimeEntity {
         this.password = encodedPassword;
         this.nickname = nickname;
         this.role = MemberRole.USER;
-        this.status = MemberStatus.ONBOARDING;
-    }
-
-    /** 신규 가입: 권한 USER, 상태 ONBOARDING(성향 테스트 전)으로 시작 */
-    public static Member signup(String loginId, String email, String encodedPassword, String nickname) {
-        return new Member(loginId, email, encodedPassword, nickname);
-    }
-
-    /** 성향 테스트에서 메인 동물을 고른 순간 ONBOARDING → ACTIVE */
-    public void activate() {
-        if (status != MemberStatus.ONBOARDING) {
-            throw new IllegalStateException("ONBOARDING 회원만 활성화할 수 있습니다: " + status);
-        }
         this.status = MemberStatus.ACTIVE;
     }
 
-    public boolean isOnboarding() {
-        return status == MemberStatus.ONBOARDING;
+    /** 신규 가입: 권한 USER, 상태 ACTIVE 로 바로 시작 (1단계 방 시작은 단계 진행 기능에서 처리) */
+    public static Member signup(String loginId, String email, String encodedPassword, String nickname) {
+        return new Member(loginId, email, encodedPassword, nickname);
     }
 
     public boolean isWithdrawn() {

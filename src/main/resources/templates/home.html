@@ -13,7 +13,7 @@
         <p class="muted" id="loading">로그인 정보를 불러오는 중…</p>
 
         <div id="content" hidden>
-            <!-- 메인 동물 (ACTIVE) -->
+            <!-- 메인 동물 (member_profile 이 있을 때만. 단계 진행 기능으로 바뀔 예정) -->
             <div class="my-animal" id="my-animal" hidden>
                 <span class="my-animal-emoji" id="animal-emoji" aria-hidden="true"></span>
                 <div>
@@ -32,10 +32,7 @@
                 <div><dt>상태</dt><dd id="status"></dd></div>
             </dl>
 
-            <!-- ACTIVE: 게시판 가기 -->
-            <a class="btn btn-primary btn-block btn-link-block" id="board-link" href="/boards" hidden>게시판 가기</a>
-            <!-- ONBOARDING: 테스트 시작 / ACTIVE: 재미로 다시 해보기 -->
-            <a class="btn btn-primary btn-block btn-link-block" id="test-link" href="/onboarding/test"></a>
+            <a class="btn btn-primary btn-block btn-link-block" id="board-link" href="/boards">게시판 가기</a>
             <button type="button" id="logout" class="btn btn-secondary btn-block">로그아웃</button>
             <p class="card-links"><a class="link-muted" th:href="@{/account/withdraw}">회원 탈퇴</a></p>
         </div>

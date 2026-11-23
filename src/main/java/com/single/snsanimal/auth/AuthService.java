@@ -74,7 +74,7 @@ public class AuthService {
 
     /**
      * Refresh 토큰으로 Access 재발급 + Refresh 교체.
-     * 회원 상태를 DB에서 다시 읽어 토큰에 담으므로, 성향 테스트 완료(ONBOARDING → ACTIVE) 후 재발급하면 새 상태가 반영된다.
+     * 회원 상태·권한을 DB에서 다시 읽어 토큰에 담으므로, 그 사이 바뀐 값(예: 관리자 지정)은 재발급 때 반영된다.
      * noRollbackFor: 만료된 토큰을 지운 뒤 예외를 던지는데, 롤백되면 지운 게 취소된다.
      */
     @Transactional(noRollbackFor = BusinessException.class)

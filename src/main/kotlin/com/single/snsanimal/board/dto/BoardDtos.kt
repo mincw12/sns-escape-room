@@ -1,6 +1,6 @@
 package com.single.snsanimal.board.dto
 
-import com.single.snsanimal.animaltest.dto.AnimalResponse
+import com.single.snsanimal.animal.dto.AnimalResponse
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size

@@ -33,13 +33,6 @@ public class SecurityConfig {
             "/api/members/check-nickname",
     };
 
-    /** 성향 테스트 전(ONBOARDING)에도 호출 가능한 API. 그 밖의 /api/** 는 ACTIVE 만 */
-    private static final String[] ONBOARDING_ALLOWED_API = {
-            "/api/members/me",
-            "/api/members/me/withdraw",
-            "/api/onboarding/**",
-    };
-
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -65,7 +58,7 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_API).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/actuator/**", "/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers(ONBOARDING_ALLOWED_API).authenticated()
+                        // 그 밖의 API 는 ACTIVE 회원만. 탈퇴 직후 아직 만료되지 않은 Access 토큰(STATUS_WITHDRAWN)도 여기서 막힌다
                         .requestMatchers("/api/**").hasAuthority("STATUS_ACTIVE")
                         // 화면(HTML)·정적 파일·Swagger 는 누구나. 화면 안의 데이터는 위 API 규칙으로 보호된다.
                         .anyRequest().permitAll());

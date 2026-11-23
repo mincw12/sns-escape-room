@@ -15,7 +15,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 게임 정보 (메인 동물, 경험치, 자기소개). 성향 테스트에서 동물을 고른 순간 생성된다.
+ * 게임 정보 (메인 동물, 경험치, 자기소개). 성향 테스트 폐기로 지금은 만드는 곳이 없다 → 단계 진행 구조로 교체 예정.
  * PK = member_id (@MapsId 로 Member 의 id 를 그대로 사용, 1:1).
  *
  * 저장 순서: MemberAnimal(step 0) 먼저 → MemberProfile

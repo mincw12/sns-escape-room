@@ -35,13 +35,7 @@ public class PageController {
         return "login";
     }
 
-    /** 성향 테스트. 가입 직후(ONBOARDING) 로그인하면 여기로 온다. ACTIVE 는 "재미로 다시 해보기" */
-    @GetMapping("/onboarding/test")
-    public String onboardingTest() {
-        return "onboarding-test";
-    }
-
-    /** 동물 게시판 (?animal={id} 로 탭 선택). ACTIVE 회원의 로그인 후 첫 화면 */
+    /** 게시판 (?board=all | ?board={동물 id} 로 탭 선택). 로그인 후 첫 화면 */
     @GetMapping("/boards")
     public String boards() {
         return "board";

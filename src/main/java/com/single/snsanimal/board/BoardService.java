@@ -1,7 +1,7 @@
 package com.single.snsanimal.board;
 
 import com.single.snsanimal.animal.AnimalRepository;
-import com.single.snsanimal.animaltest.dto.AnimalResponse;
+import com.single.snsanimal.animal.dto.AnimalResponse;
 import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.board.dto.LikeResponse;

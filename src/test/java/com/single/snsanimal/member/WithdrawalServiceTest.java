@@ -87,7 +87,7 @@ class WithdrawalServiceTest {
         assertThatThrownBy(() -> withdrawalService.withdraw(42L, "wrong"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
-        assertThat(member.getStatus()).isEqualTo(MemberStatus.ONBOARDING);
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.ACTIVE);
         verify(withdrawnMemberRepository, never()).save(any());
         verify(refreshTokenRepository, never()).deleteAllByMemberId(any());
     }

@@ -43,16 +43,7 @@ public enum ErrorCode {
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_003", "유효하지 않은 토큰입니다."),
     LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "AUTH_004", "로그인이 필요합니다."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_005", "로그인 정보가 만료되었습니다. 다시 로그인해주세요."),
-    ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_006", "접근 권한이 없습니다."),
-
-    // 성향 테스트
-    ANIMAL_TEST_REQUIRED(HttpStatus.FORBIDDEN, "ANIMAL_001", "성향 테스트를 먼저 완료해주세요."),
-    TEST_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "ANIMAL_002", "이미 답변을 제출한 테스트입니다."),
-    CHOICE_ALREADY_MADE(HttpStatus.CONFLICT, "ANIMAL_003", "이미 동물을 선택한 테스트입니다."),
-    INVALID_TEST_ANSWERS(HttpStatus.BAD_REQUEST, "ANIMAL_004", "출제된 모든 문항에 한 번씩 답해주세요."),
-    TEST_ATTEMPT_NOT_FOUND(HttpStatus.NOT_FOUND, "ANIMAL_005", "테스트를 찾을 수 없습니다."),
-    TEST_NOT_SUBMITTED(HttpStatus.BAD_REQUEST, "ANIMAL_006", "답변을 먼저 제출해주세요."),
-    NOT_A_CANDIDATE(HttpStatus.BAD_REQUEST, "ANIMAL_007", "결과로 나온 두 동물 중에서 선택해주세요.");
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_006", "접근 권한이 없습니다.");
 
     private final HttpStatus status;
     private final String code;

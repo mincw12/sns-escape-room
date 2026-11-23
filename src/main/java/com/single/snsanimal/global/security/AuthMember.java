@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record AuthMember(Long memberId, MemberRole role, MemberStatus status) {
 
-    /** 권한 판단에 쓰는 값: ROLE_USER / ROLE_ADMIN + STATUS_ONBOARDING / STATUS_ACTIVE */
+    /** 권한 판단에 쓰는 값: ROLE_USER / ROLE_ADMIN + STATUS_ACTIVE / STATUS_WITHDRAWN */
     public List<GrantedAuthority> authorities() {
         return List.of(
                 new SimpleGrantedAuthority("ROLE_" + role.name()),

@@ -17,7 +17,7 @@ data class LoginRequest(
 
 /**
  * 로그인·재발급 응답. Refresh 토큰은 여기 없고 HttpOnly 쿠키(refresh_token)로만 내려간다.
- * 프론트는 status 를 보고 이동할 화면을 정한다 (ONBOARDING → 성향 테스트, ACTIVE → 홈)
+ * status 는 ACTIVE (탈퇴한 회원은 로그인할 수 없다)
  */
 data class TokenResponse(
     val accessToken: String,

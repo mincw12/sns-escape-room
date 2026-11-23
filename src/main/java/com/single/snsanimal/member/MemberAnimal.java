@@ -51,7 +51,7 @@ public class MemberAnimal {
         this.unlockedAt = unlockedAt;
     }
 
-    /** 성향 테스트로 고른 메인 동물 (step 0) */
+    /** 메인 동물 (step 0). 성향 테스트 폐기로 지금은 만드는 곳이 없다 → 단계 진행 테이블로 교체 예정 */
     public static MemberAnimal main(Member member, Animal animal, LocalDateTime now) {
         return new MemberAnimal(member, animal, MAIN_STEP, now);
     }

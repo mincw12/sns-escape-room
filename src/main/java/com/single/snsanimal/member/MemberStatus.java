@@ -1,9 +1,7 @@
 package com.single.snsanimal.member;
 
 public enum MemberStatus {
-    /** 가입만 하고 성향 테스트 전 */
-    ONBOARDING,
-    /** 테스트 완료, 메인 동물 배정됨 */
+    /** 활동 중. 가입하면 바로 이 상태이고 1단계 방이 시작된다 */
     ACTIVE,
     /** 탈퇴 (soft delete) */
     WITHDRAWN

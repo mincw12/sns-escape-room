@@ -100,7 +100,7 @@ public class AuthController {
                 .toList();
     }
 
-    @Operation(summary = "회원가입", description = "이메일 인증 완료가 필요하다. 가입 직후 status = ONBOARDING (성향 테스트 필요)")
+    @Operation(summary = "회원가입", description = "이메일 인증 완료가 필요하다. 가입 직후 status = ACTIVE")
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public SignupResponse signup(@Valid @RequestBody SignupRequest request) {

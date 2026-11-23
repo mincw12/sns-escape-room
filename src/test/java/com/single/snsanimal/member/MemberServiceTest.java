@@ -60,7 +60,7 @@ class MemberServiceTest {
     }
 
     @Test
-    void 가입_성공시_아이디_이메일은_소문자로_비밀번호와_비밀질문_답은_해시로_저장되고_ONBOARDING() {
+    void 가입_성공시_아이디_이메일은_소문자로_비밀번호와_비밀질문_답은_해시로_저장되고_ACTIVE() {
         given(passwordEncoder.encode(any())).willAnswer(inv -> "hash(" + inv.getArgument(0) + ")");
         // 실제 DB처럼 저장 시 AUTO_INCREMENT id 를 채워줌
         given(memberRepository.saveAndFlush(any())).willAnswer(inv -> {
@@ -87,7 +87,7 @@ class MemberServiceTest {
         assertThat(recoveryCaptor.getValue().getAnswerHash()).isEqualTo("hash(초코)"); // 공백 제거 후 해시
 
         assertThat(response.getMemberId()).isEqualTo(1L);
-        assertThat(response.getStatus()).isEqualTo(MemberStatus.ONBOARDING);
+        assertThat(response.getStatus()).isEqualTo(MemberStatus.ACTIVE);
     }
 
     @Test
