@@ -14,13 +14,22 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class PageController {
 
-    /**
-     * 첫 화면 = 전체 게시판. 로그인 여부는 화면의 JS 가 판단한다 (로그인 전이면 /login 으로 보낸다).
-     * 방 게시판은 /boards?board={방 id}
-     */
-    @GetMapping({"/", "/boards"})
+    /** 첫 화면 = 전체 게시판. 로그인 여부는 화면의 JS 가 판단한다 (로그인 전이면 /login 으로 보낸다) */
+    @GetMapping("/")
     public String board() {
         return "board";
+    }
+
+    /** 방탈출: 지금 있는 방의 퍼즐 + 같은 방 게시판 */
+    @GetMapping("/room")
+    public String room() {
+        return "room";
+    }
+
+    /** 예전 게시판 주소 (/boards?board=…). 방 게시판은 방탈출 화면으로 옮겼다 */
+    @GetMapping("/boards")
+    public String oldBoards() {
+        return "redirect:/room";
     }
 
     @GetMapping("/signup")

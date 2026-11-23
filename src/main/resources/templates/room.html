@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('방탈출')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('room')}"></div>
+
+<!--
+    방탈출: 지금 있는 방의 퍼즐(위, 접기) + 같은 방 사람들의 게시판(아래). PLAN.md 5-4-1
+    방 정보·퍼즐은 room.js 가 /api/rooms/current 로 받아서 채운다. 정답은 화면에 절대 내려오지 않는다.
+-->
+<main class="page">
+    <div class="feed-wrap">
+        <p class="muted" id="room-loading">방 정보를 불러오는 중…</p>
+
+        <!-- 퍼즐 -->
+        <section class="room" id="room" hidden>
+            <div class="room-bar">
+                <span class="board-emoji" id="room-emoji" aria-hidden="true"></span>
+                <div class="room-bar-text">
+                    <p class="room-stage" id="room-stage"></p>
+                    <h1 class="board-title" id="room-title"></h1>
+                </div>
+                <button type="button" class="btn-text" id="puzzle-toggle" aria-controls="puzzle" aria-expanded="true">퍼즐 접기 ▲</button>
+            </div>
+            <div class="puzzle" id="puzzle">
+                <p class="puzzle-text" id="puzzle-text"></p>
+                <p class="muted puzzle-note">정답 제출은 곧 열려요.</p>
+            </div>
+        </section>
+
+        <!-- 모든 방을 탈출했을 때 -->
+        <section class="room room-done" id="room-done" hidden>
+            <p class="board-emoji" aria-hidden="true">🎉</p>
+            <h1 class="board-title">모든 방을 탈출했어요!</h1>
+            <p class="board-desc">새 방이 열리면 여기에서 이어서 할 수 있어요.</p>
+        </section>
+
+        <!-- 같은 방 사람들의 게시판 -->
+        <div id="room-board" hidden>
+            <h2 class="section-title">같은 방 사람들의 글</h2>
+            <p class="board-desc section-desc">이 방에 있는 사람들끼리만 보여요. 탈출하면 내가 쓴 글은 숨겨져요.</p>
+            <div th:replace="~{fragments/feed :: feed('같은 방 사람들에게 이야기해 보세요')}"></div>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/animals.js}"></script>
+<script th:src="@{/js/feed.js}"></script>
+<script th:src="@{/js/room.js}"></script>
+</body>
+</html>

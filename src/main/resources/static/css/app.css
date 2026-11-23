@@ -508,34 +508,71 @@ input[readonly] {
     margin: 0 auto;
 }
 
-.board-tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.board-tab {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 38px;
-    padding: 0 14px;
-    font: inherit;
-    font-weight: 700;
-    color: var(--color-muted);
+/* ---------- 방탈출: 퍼즐 (room.html) ---------- */
+.room {
+    margin-bottom: 24px;
+    padding: 16px 18px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
-    cursor: pointer;
+    border-radius: var(--radius);
 }
 
-.board-tab.is-selected {
+.room-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.room-bar-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.room-stage {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--color-primary);
-    border-color: var(--color-primary);
-    background: var(--color-primary-soft);
+}
+
+.room-bar .btn-text {
+    flex: 0 0 auto;
+    font-size: 14px;
+}
+
+.puzzle {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+}
+
+.puzzle-text {
+    margin: 0;
+    white-space: pre-wrap; /* 퍼즐 본문의 줄바꿈을 그대로 보여준다 */
+    overflow-wrap: anywhere;
+}
+
+.puzzle-note {
+    margin: 12px 0 0;
+    font-size: 13px;
+}
+
+.room-done {
+    text-align: center;
+}
+
+.room-done .board-emoji {
+    margin: 0 0 8px;
+}
+
+.section-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.section-desc {
+    margin-bottom: 12px;
 }
 
 .board-header {
