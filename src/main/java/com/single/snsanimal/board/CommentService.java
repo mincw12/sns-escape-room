@@ -27,6 +27,7 @@ public class CommentService {
     private final MemberRepository memberRepository;
     private final BoardService boardService;
     private final BoardAccessPolicy accessPolicy;
+    private final SpoilerRuleFilter spoilerFilter;
     private final BoardViewAssembler assembler;
     private final Clock clock;
 
@@ -44,6 +45,7 @@ public class CommentService {
     @Transactional
     public CommentResponse write(Long memberId, Long postId, String content) {
         Post post = boardService.findAccessiblePost(memberId, postId);
+        spoilerFilter.assertNoSpoiler(post.getBoardStageId(), content);
         Comment comment = commentRepository.save(
                 Comment.write(post, memberRepository.getReferenceById(memberId), content.strip()));
         return assembler.comment(comment, memberId);

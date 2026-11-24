@@ -15,6 +15,10 @@ public interface StageAnswerRepository extends JpaRepository<StageAnswer, Long> 
     @Query("select sa.answer from StageAnswer sa where sa.stage.id = :stageId")
     List<String> findAnswersByStageId(@Param("stageId") Long stageId);
 
+    /** 모든 방의 정답 (전체 게시판 스포 필터용) */
+    @Query("select distinct sa.answer from StageAnswer sa")
+    List<String> findAllAnswers();
+
     /** 관리자 등록 시 중복 확인 (DB UNIQUE 와 같은 정렬 규칙으로 비교) */
     boolean existsByStageIdAndAnswer(Long stageId, String answer);
 

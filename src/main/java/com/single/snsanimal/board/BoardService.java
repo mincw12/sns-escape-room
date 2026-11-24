@@ -42,6 +42,7 @@ public class BoardService {
     private final StageRepository stageRepository;
     private final StageProgressRepository stageProgressRepository;
     private final BoardAccessPolicy accessPolicy;
+    private final SpoilerRuleFilter spoilerFilter;
     private final BoardViewAssembler assembler;
     private final Clock clock;
 
@@ -77,6 +78,7 @@ public class BoardService {
     @Transactional
     public PostResponse write(Long memberId, Long stageId, String content) {
         accessPolicy.assertCanAccess(memberId, stageId);
+        spoilerFilter.assertNoSpoiler(stageId, content);
         Member author = memberRepository.getReferenceById(memberId);
         Post post = postRepository.save(stageId == null
                 ? Post.writeToAllBoard(author, content.strip())
@@ -91,6 +93,7 @@ public class BoardService {
         if (!post.isWrittenBy(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR);
         }
+        spoilerFilter.assertNoSpoiler(post.getBoardStageId(), content); // 고치면서 정답을 넣을 수도 있다
         post.edit(content.strip(), now());
         return assembler.post(post, memberId);
     }

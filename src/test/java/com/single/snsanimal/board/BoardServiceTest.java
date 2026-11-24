@@ -13,6 +13,7 @@ import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageProgressStatus;
+import com.single.snsanimal.stage.StageAnswerRepository;
 import com.single.snsanimal.stage.StageRepository;
 import com.single.snsanimal.stage.StageType;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,13 +61,15 @@ class BoardServiceTest {
     @Mock StageRepository stageRepository;
     @Mock StageProgressRepository stageProgressRepository;
     @Mock BoardViewAssembler assembler;
+    @Mock StageAnswerRepository stageAnswerRepository;
 
     BoardService boardService;
 
     @BeforeEach
     void setUp() {
         boardService = new BoardService(postRepository, postLikeRepository, memberRepository, stageRepository,
-                stageProgressRepository, new BoardAccessPolicy(stageProgressRepository), assembler,
+                stageProgressRepository, new BoardAccessPolicy(stageProgressRepository),
+                new SpoilerRuleFilter(stageAnswerRepository), assembler,
                 Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
         // 기본: 나와 OTHER 모두 쥐의 방을 진행 중. 그 밖의 (회원, 방) 은 진행 중이 아니다 (mock 기본값 false)
         lenient().when(stageProgressRepository.existsByMemberIdAndStageIdAndStatus(ME, RAT_ROOM, StageProgressStatus.IN_PROGRESS))
@@ -76,6 +79,34 @@ class BoardServiceTest {
         // 기본: 둘 다 1단계(튜토리얼)를 깼다 → 게시판이 열려 있다
         lenient().when(stageProgressRepository.hasClearedTutorial(ME)).thenReturn(true);
         lenient().when(stageProgressRepository.hasClearedTutorial(OTHER)).thenReturn(true);
+    }
+
+    // ---------- 스포 규칙 필터 (PLAN.md 7-1) ----------
+
+    @Test
+    void 전체_게시판은_모든_방의_정답으로_막고_저장하지_않는다() {
+        given(stageAnswerRepository.findAllAnswers()).willReturn(List.of("등불", "계단"));
+
+        assertError(() -> boardService.write(ME, null, "계 단 이었어"), ErrorCode.SPOILER_BLOCKED);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void 방_게시판은_그_방의_정답으로_막는다() {
+        given(stageAnswerRepository.findAnswersByStageId(RAT_ROOM)).willReturn(List.of("등불"));
+
+        assertError(() -> boardService.write(ME, RAT_ROOM, "ㄷㅂ 아닐까?"), ErrorCode.SPOILER_BLOCKED);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void 글을_고칠_때도_막는다() {
+        Post post = post(10, ME, RAT_ROOM);
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post));
+        given(stageAnswerRepository.findAnswersByStageId(RAT_ROOM)).willReturn(List.of("등불"));
+
+        assertError(() -> boardService.edit(ME, 10L, "사실 등.불"), ErrorCode.SPOILER_BLOCKED);
+        assertThat(post.getContent()).isEqualTo("글 10");
     }
 
     // ---------- 1단계를 깨기 전 잠금 (PLAN.md 5-4-1) ----------

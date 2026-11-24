@@ -27,6 +27,8 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_003", "댓글을 찾을 수 없습니다."),
     NOT_AUTHOR(HttpStatus.FORBIDDEN, "BOARD_004", "본인이 작성한 글·댓글만 수정하거나 삭제할 수 있습니다."),
     SNS_LOCKED(HttpStatus.FORBIDDEN, "BOARD_005", "1단계(튜토리얼)를 깨면 게시판이 열려요."),
+    // 어떤 단어에 걸렸는지는 알리지 않는다 (전체 게시판에서 다른 방 정답이 드러나므로)
+    SPOILER_BLOCKED(HttpStatus.BAD_REQUEST, "BOARD_006", "정답이 들어 있는 것 같아요. 다른 사람의 재미를 위해 다른 말로 써 주세요."),
 
     // 방탈출
     NO_ROOM_IN_PROGRESS(HttpStatus.NOT_FOUND, "ROOM_001", "지금 진행 중인 방이 없어요."),
