@@ -6,23 +6,33 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
-/** 내가 들어갈 수 있는 게시판 하나 (전체 게시판 또는 지금 있는 방의 게시판) */
+/**
+ * 내가 들어갈 수 있는 게시판 하나 (PLAN.md 6장).
+ * ALL = 전체 게시판, STAGE = 1부 채팅방의 단계별 채팅방, REVIEW = 1부 채팅방의 후기 채팅방
+ */
 data class BoardResponse(
-    /** ALL = 전체 게시판, STAGE = 방 게시판 */
     val type: String,
-    /** 방 게시판이면 그 방. 전체 게시판이면 null */
+    /** 단계별 채팅방이면 그 단계. 아니면 null */
     val stage: StageResponse?,
+    /** 후기 채팅방이면 그 부 번호. 아니면 null */
+    val partNo: Int?,
+    /** 단계별 채팅방에서 내가 그 단계를 깼는지 (깼으면 내 새 글은 스포글이 되고, 스포글이 가려지지 않는다) */
+    val cleared: Boolean,
 ) {
     companion object {
         const val ALL = "ALL"
         const val STAGE = "STAGE"
+        const val REVIEW = "REVIEW"
 
         // @JvmStatic → Java 에서 BoardResponse.allBoard() 처럼 static 메서드로 호출할 수 있게 한다
         @JvmStatic
-        fun allBoard() = BoardResponse(ALL, null)
+        fun allBoard() = BoardResponse(ALL, null, null, false)
 
         @JvmStatic
-        fun stageBoard(stage: StageResponse) = BoardResponse(STAGE, stage)
+        fun stageBoard(stage: StageResponse, cleared: Boolean) = BoardResponse(STAGE, stage, null, cleared)
+
+        @JvmStatic
+        fun reviewBoard(partNo: Int) = BoardResponse(REVIEW, null, partNo, true)
     }
 }
 
@@ -50,6 +60,12 @@ data class PostResponse(
     val likedByMe: Boolean,
     /** 내가 쓴 글이면 true (수정·삭제 버튼 표시용. 실제 권한은 서버가 다시 확인) */
     val mine: Boolean,
+    /** 스포글(그 단계를 깬 뒤에 쓴 글)인지 */
+    val spoiler: Boolean,
+    /** 나에게 가려서 보여 줄지 (스포글이고 내가 그 단계를 아직 못 깸). 화면에서 눌러야 내용이 보인다 */
+    val masked: Boolean,
+    /** 내 글인데 다른 사람에게는 숨겨졌는지 (진행 중에 쓰고 그 단계를 깸, PLAN.md 5-5) */
+    val hiddenFromOthers: Boolean,
 )
 
 /** 피드 한 묶음. 다음 묶음은 cursor = nextCursor 로 요청 */
@@ -72,6 +88,10 @@ data class CommentResponse(
     val content: String,
     val createdAt: LocalDateTime,
     val mine: Boolean,
+    /** 글과 같은 뜻 (PostResponse 참고) */
+    val spoiler: Boolean,
+    val masked: Boolean,
+    val hiddenFromOthers: Boolean,
 )
 
 data class CommentPageResponse(

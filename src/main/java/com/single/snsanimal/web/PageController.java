@@ -26,6 +26,12 @@ public class PageController {
         return "room";
     }
 
+    /** 1부 채팅방: 단계별 채팅방 + 후기 채팅방 (?room=stage-{id} / review-{부}). 로그인·1단계 여부는 JS 가 판단 */
+    @GetMapping("/chat")
+    public String chat() {
+        return "chat";
+    }
+
     /** 예전 게시판 주소 (/boards?board=…). 방 게시판은 방탈출 화면으로 옮겼다 */
     @GetMapping("/boards")
     public String oldBoards() {

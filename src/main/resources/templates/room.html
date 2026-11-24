@@ -89,8 +89,11 @@
         <section class="room room-done" id="room-done" hidden>
             <p class="board-emoji" aria-hidden="true">🎉</p>
             <h1 class="board-title">1부의 모든 방을 탈출했어요!</h1>
-            <p class="board-desc">이야기의 다음 부분은 준비 중이에요.</p>
+            <p class="board-desc">이야기의 다음 부분은 준비 중이에요. 후기 채팅방이 열렸어요.</p>
         </section>
+
+        <!-- 방탈출 밑: 1부 채팅방으로 (1단계를 깬 뒤에만 보인다) -->
+        <a class="btn btn-secondary btn-link-block room-chat-link" th:href="@{/chat}" id="room-chat-link" hidden>🗨️ 1부 채팅방에서 이야기하기</a>
     </div>
 </main>
 

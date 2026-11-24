@@ -8,13 +8,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 게시판 접근 제어 (이력서 포인트: 단계 기준 접근 제어, 스포일러 방지의 핵심).
- * - 모든 게시판: 1단계(튜토리얼)를 깬 회원만 (PLAN.md 5-4-1). 화면에서 메뉴만 숨기면 API 로 들어올 수 있어서 서버에서 막는다
- * - 전체 게시판 (stageId == null): 위 조건 + ACTIVE. ACTIVE 여부는 SecurityConfig 가 이미 막는다
- * - 방 게시판: 지금 그 방을 진행 중(IN_PROGRESS)이어야 한다.
- *   탈출한 방(ESCAPED)에는 다시 들어갈 수 없고, 아직 못 간 방에도 들어갈 수 없다 (PLAN.md 5-4)
- * 남의 방 게시판은 글 목록뿐 아니라 개별 글·댓글·좋아요도 모두 막는다 (글 id 를 알아도 접근 불가).
- * 글쓰기는 DB 복합 FK post(member_id, stage_id) → stage_progress 로도 한 번 더 막힌다 (들어간 적 없는 방).
+ * 게시판 접근 제어 (이력서 포인트: 진행 단계에 따라 열리는 채팅방, 스포일러 방지의 핵심). PLAN.md 5-4-1, 6장
+ * - 모든 게시판: 1단계(튜토리얼)를 깬 회원만. 화면에서 메뉴만 숨기면 API 로 들어올 수 있어서 서버에서 막는다
+ * - 전체 게시판: 위 조건 + ACTIVE (SecurityConfig 가 막는다)
+ * - 단계별 채팅방: 그 단계에 들어간 적이 있어야 한다 (진행 중이든 깼든). 아직 못 간 단계는 볼 수 없다
+ * - 후기 채팅방: 그 부를 다 깬 사람만
+ * 남의 채팅방은 글 목록뿐 아니라 개별 글·댓글·좋아요도 모두 막는다 (글 id 를 알아도 접근 불가).
  */
 @Component
 @RequiredArgsConstructor
@@ -22,13 +21,14 @@ public class BoardAccessPolicy {
 
     private final StageProgressRepository stageProgressRepository;
 
-    /** @param stageId 방 게시판의 방 id. null = 전체 게시판 */
-    public void assertCanAccess(Long memberId, Long stageId) {
+    public void assertCanAccess(Long memberId, BoardRef board) {
         assertSnsUnlocked(memberId);
-        if (stageId == null) {
-            return;
-        }
-        if (!isInProgress(memberId, stageId)) {
+        boolean allowed = switch (board.type()) {
+            case ALL -> true;
+            case STAGE -> stageProgressRepository.hasEnteredStageRoom(memberId, board.stageId());
+            case REVIEW -> stageProgressRepository.hasClearedPart(memberId, board.partNo());
+        };
+        if (!allowed) {
             throw new BusinessException(ErrorCode.BOARD_ACCESS_DENIED);
         }
     }
@@ -40,16 +40,21 @@ public class BoardAccessPolicy {
         }
     }
 
-    /**
-     * 방 게시판 글이 다른 사람에게 보이는지: 작성자가 아직 그 방에 있어야 한다.
-     * 탈출하면 그 방에 쓴 글은 숨겨진다 (PLAN.md 5-5). 전체 게시판 글은 항상 보인다.
-     */
-    public boolean isVisible(Long authorId, Long stageId) {
-        return stageId == null || isInProgress(authorId, stageId);
+    /** 이 단계를 깼는지 (깬 뒤에 쓰는 글은 스포글, 깬 사람에게는 스포글을 가리지 않는다) */
+    public boolean hasCleared(Long memberId, Long stageId) {
+        return stageProgressRepository.existsByMemberIdAndStageIdAndStatus(
+                memberId, stageId, StageProgressStatus.ESCAPED);
     }
 
-    private boolean isInProgress(Long memberId, Long stageId) {
+    /**
+     * 글이 viewer 에게 보이는지 (PLAN.md 5-5). 단계 채팅방에서 진행 중에 쓴 글은 작성자가 그 단계를 깨면
+     * 다른 사람에게 숨겨진다. 스포글(깬 뒤에 쓴 글)과 내 글은 보인다. 다른 게시판 글은 항상 보인다.
+     */
+    public boolean isVisible(Post post, Long viewerId) {
+        if (!post.boardRef().isStage() || post.isSpoiler() || post.isWrittenBy(viewerId)) {
+            return true;
+        }
         return stageProgressRepository.existsByMemberIdAndStageIdAndStatus(
-                memberId, stageId, StageProgressStatus.IN_PROGRESS);
+                post.getMember().getId(), post.getBoardStageId(), StageProgressStatus.IN_PROGRESS);
     }
 }

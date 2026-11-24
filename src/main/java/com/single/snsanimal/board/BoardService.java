@@ -10,8 +10,10 @@ import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberRole;
+import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageRepository;
+import com.single.snsanimal.stage.StageType;
 import com.single.snsanimal.stage.dto.StageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
@@ -22,10 +24,12 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * 게시판: 내 게시판 목록 · 피드 · 글 쓰기/수정/삭제 · 좋아요.
- * stageId == null 은 전체 게시판, 값이 있으면 그 방(단계) 게시판이다.
+ * 게시판은 전체 게시판, 1부 채팅방의 단계별 채팅방, 후기 채팅방 (BoardRef, PLAN.md 6장).
  * 모든 작업 전에 BoardAccessPolicy 로 "그 게시판에 들어갈 수 있는지" 확인한다.
  */
 @Service
@@ -46,27 +50,41 @@ public class BoardService {
     private final BoardViewAssembler assembler;
     private final Clock clock;
 
-    /** 내가 들어갈 수 있는 게시판 = 전체 게시판 + 지금 있는 방. 화면의 첫 탭은 전체 게시판 */
+    /**
+     * 내가 들어갈 수 있는 게시판: 전체 게시판 + 1부 채팅방 (들어간 적 있는 단계의 채팅방, 다 깬 부의 후기 채팅방).
+     * 튜토리얼에는 채팅방이 없다. 화면의 첫 탭은 전체 게시판
+     */
     public List<BoardResponse> myBoards(Long memberId) {
         accessPolicy.assertSnsUnlocked(memberId);
         List<BoardResponse> boards = new ArrayList<>();
         boards.add(BoardResponse.allBoard());
-        stageProgressRepository.findInProgressWithStage(memberId)
-                .ifPresent(progress -> boards.add(BoardResponse.stageBoard(StageResponse.of(progress.getStage()))));
+        List<StageProgress> progresses = stageProgressRepository.findAllWithStageByMemberId(memberId);
+        progresses.stream()
+                .filter(progress -> progress.getStage().getStageType() != StageType.TUTORIAL)
+                .forEach(progress -> boards.add(
+                        BoardResponse.stageBoard(StageResponse.of(progress.getStage()), !progress.isInProgress())));
+        Set<Integer> parts = new TreeSet<>();
+        progresses.forEach(progress -> parts.add(progress.getStage().getPartNo()));
+        parts.stream()
+                .filter(partNo -> stageProgressRepository.hasClearedPart(memberId, partNo))
+                .forEach(partNo -> boards.add(BoardResponse.reviewBoard(partNo)));
         return boards;
     }
 
     /**
      * 피드 (최신순). size + 1 개를 읽어서 다음 묶음이 있는지 판단한다 (전체 개수를 세는 COUNT 쿼리 없이).
-     * 방 게시판에서는 작성자가 이미 탈출한 글이 빠진다 (PostRepository.findFeed).
-     * @param stageId null = 전체 게시판
+     * 단계별 채팅방에서는 진행 중에 쓰고 작성자가 그 단계를 깬 글이 빠진다 (내 글은 숨김 표시로 남는다).
+     * @param hideSpoilers 단계별 채팅방에서 스포글을 아예 뺄지 ('스포글 숨기기' 버튼)
      */
-    public FeedResponse feed(Long memberId, Long stageId, Long cursor, Integer size) {
-        accessPolicy.assertCanAccess(memberId, stageId);
+    public FeedResponse feed(Long memberId, BoardRef board, Long cursor, Integer size, boolean hideSpoilers) {
+        accessPolicy.assertCanAccess(memberId, board);
         int pageSize = pageSize(size);
-        List<Post> found = stageId == null
-                ? postRepository.findAllBoardFeed(cursor, Limit.of(pageSize + 1))
-                : postRepository.findFeed(stageId, cursor, Limit.of(pageSize + 1));
+        Limit limit = Limit.of(pageSize + 1);
+        List<Post> found = switch (board.type()) {
+            case ALL -> postRepository.findAllBoardFeed(cursor, limit);
+            case STAGE -> postRepository.findStageFeed(board.stageId(), memberId, hideSpoilers, cursor, limit);
+            case REVIEW -> postRepository.findReviewFeed(board.partNo(), cursor, limit);
+        };
 
         boolean hasNext = found.size() > pageSize;
         List<Post> page = hasNext ? found.subList(0, pageSize) : found;
@@ -74,27 +92,43 @@ public class BoardService {
         return new FeedResponse(assembler.posts(page, memberId), nextCursor, hasNext);
     }
 
-    /** @param stageId null = 전체 게시판 */
+    /**
+     * 글 쓰기. 단계별 채팅방에서 그 단계를 이미 깬 사람의 글은 자동으로 스포글이 된다 (PLAN.md 6-2).
+     * 스포 규칙 필터: 전체 게시판 = 모든 방 정답, 단계별 채팅방 = 진행 중인 사람의 글에만 그 방 정답,
+     * 후기 채팅방 = 걸지 않음 (다 깬 사람만 들어온다)
+     */
     @Transactional
-    public PostResponse write(Long memberId, Long stageId, String content) {
-        accessPolicy.assertCanAccess(memberId, stageId);
-        spoilerFilter.assertNoSpoiler(stageId, content);
+    public PostResponse write(Long memberId, BoardRef board, String content) {
+        accessPolicy.assertCanAccess(memberId, board);
         Member author = memberRepository.getReferenceById(memberId);
-        Post post = postRepository.save(stageId == null
-                ? Post.writeToAllBoard(author, content.strip())
-                : Post.write(stageRepository.getReferenceById(stageId), author, content.strip()));
-        return assembler.post(post, memberId);
+        String text = content.strip();
+        Post post = switch (board.type()) {
+            case ALL -> {
+                spoilerFilter.assertNoSpoiler(null, text);
+                yield Post.writeToAllBoard(author, text);
+            }
+            case STAGE -> {
+                boolean spoiler = accessPolicy.hasCleared(memberId, board.stageId());
+                if (!spoiler) {
+                    spoilerFilter.assertNoSpoiler(board.stageId(), text);
+                }
+                yield Post.writeToStage(stageRepository.getReferenceById(board.stageId()), author, text, spoiler);
+            }
+            case REVIEW -> Post.writeToReview(board.partNo(), author, text);
+        };
+        return assembler.post(postRepository.save(post), memberId);
     }
 
-    /** 수정은 작성자 본인만. 게시판 접근 권한도 다시 확인한다 (그 사이 방을 탈출했을 수 있음) */
+    /** 수정은 작성자 본인만. 게시판 접근 권한도 다시 확인한다 */
     @Transactional
     public PostResponse edit(Long memberId, Long postId, String content) {
         Post post = findAccessiblePost(memberId, postId);
         if (!post.isWrittenBy(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR);
         }
-        spoilerFilter.assertNoSpoiler(post.getBoardStageId(), content); // 고치면서 정답을 넣을 수도 있다
-        post.edit(content.strip(), now());
+        String text = content.strip();
+        assertNoSpoiler(post, text); // 고치면서 정답을 넣을 수도 있다
+        post.edit(text, now());
         return assembler.post(post, memberId);
     }
 
@@ -104,7 +138,7 @@ public class BoardService {
         Post post = postRepository.findActiveById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         if (viewer.role() != MemberRole.ADMIN) {
-            accessPolicy.assertCanAccess(viewer.memberId(), post.getBoardStageId());
+            accessPolicy.assertCanAccess(viewer.memberId(), post.boardRef());
             if (!post.isWrittenBy(viewer.memberId())) {
                 throw new BusinessException(ErrorCode.NOT_AUTHOR);
             }
@@ -132,17 +166,31 @@ public class BoardService {
     }
 
     /**
-     * 지워지지 않았고, 내가 그 게시판에 들어갈 수 있고, 숨겨지지 않은 글.
-     * 작성자가 탈출해서 숨겨진 글은 id 를 알아도 없는 글로 취급한다 (피드에서 빠진 글에 좋아요·댓글 불가).
+     * 지워지지 않았고, 내가 그 게시판에 들어갈 수 있고, 나에게 숨겨지지 않은 글.
+     * 숨겨진 글은 id 를 알아도 없는 글로 취급한다 (피드에서 빠진 글에 좋아요·댓글 불가).
      */
     Post findAccessiblePost(Long memberId, Long postId) {
         Post post = postRepository.findActiveById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        accessPolicy.assertCanAccess(memberId, post.getBoardStageId());
-        if (!accessPolicy.isVisible(post.getMember().getId(), post.getBoardStageId())) {
+        accessPolicy.assertCanAccess(memberId, post.boardRef());
+        if (!accessPolicy.isVisible(post, memberId)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return post;
+    }
+
+    /** 글 수정·댓글에 거는 스포 규칙 필터: 스포글·후기 채팅방은 걸지 않는다 */
+    void assertNoSpoiler(Post post, String text) {
+        switch (post.boardRef().type()) {
+            case ALL -> spoilerFilter.assertNoSpoiler(null, text);
+            case STAGE -> {
+                if (!post.isSpoiler()) {
+                    spoilerFilter.assertNoSpoiler(post.getBoardStageId(), text);
+                }
+            }
+            case REVIEW -> {
+            }
+        }
     }
 
     static int pageSize(Integer size) {

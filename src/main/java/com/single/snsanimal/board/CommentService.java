@@ -16,7 +16,10 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** 댓글: 목록(오래된 순, 더보기) · 작성 · 삭제. 글이 있는 게시판에 들어갈 수 있고 글이 숨겨지지 않아야 한다 */
+/**
+ * 댓글: 목록(오래된 순, 더보기) · 작성 · 삭제. 글이 있는 게시판에 들어갈 수 있고 글이 숨겨지지 않아야 한다.
+ * 단계별 채팅방 글의 댓글은 글과 같은 규칙 (깬 뒤에 단 댓글은 스포, 진행 중에 단 댓글은 깨면 숨김).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -27,14 +30,13 @@ public class CommentService {
     private final MemberRepository memberRepository;
     private final BoardService boardService;
     private final BoardAccessPolicy accessPolicy;
-    private final SpoilerRuleFilter spoilerFilter;
     private final BoardViewAssembler assembler;
     private final Clock clock;
 
     public CommentPageResponse list(Long memberId, Long postId, Long cursor, Integer size) {
         boardService.findAccessiblePost(memberId, postId);
         int pageSize = BoardService.pageSize(size);
-        List<Comment> found = commentRepository.findPage(postId, cursor, Limit.of(pageSize + 1));
+        List<Comment> found = commentRepository.findPage(postId, memberId, cursor, Limit.of(pageSize + 1));
 
         boolean hasNext = found.size() > pageSize;
         List<Comment> page = hasNext ? found.subList(0, pageSize) : found;
@@ -45,9 +47,13 @@ public class CommentService {
     @Transactional
     public CommentResponse write(Long memberId, Long postId, String content) {
         Post post = boardService.findAccessiblePost(memberId, postId);
-        spoilerFilter.assertNoSpoiler(post.getBoardStageId(), content);
+        String text = content.strip();
+        boolean spoiler = post.boardRef().isStage() && accessPolicy.hasCleared(memberId, post.getBoardStageId());
+        if (!spoiler) {
+            boardService.assertNoSpoiler(post, text);
+        }
         Comment comment = commentRepository.save(
-                Comment.write(post, memberRepository.getReferenceById(memberId), content.strip()));
+                Comment.write(post, memberRepository.getReferenceById(memberId), text, spoiler));
         return assembler.comment(comment, memberId);
     }
 
@@ -58,7 +64,7 @@ public class CommentService {
                 .filter(c -> !c.getPost().isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         if (viewer.role() != MemberRole.ADMIN) {
-            accessPolicy.assertCanAccess(viewer.memberId(), comment.getPost().getBoardStageId());
+            accessPolicy.assertCanAccess(viewer.memberId(), comment.getPost().boardRef());
             if (!comment.isWrittenBy(viewer.memberId())) {
                 throw new BusinessException(ErrorCode.NOT_AUTHOR);
             }

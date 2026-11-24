@@ -2,7 +2,7 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--
-    피드 (글쓰기 + 글 목록 + 댓글). 지금은 전체 게시판(board.html)이 쓰고, 1부 채팅방(MVP 5번)도 쓸 예정.
+    피드 (글쓰기 + 글 목록 + 댓글). 전체 게시판(board.html)과 1부 채팅방(chat.html)이 같이 쓴다.
     내용은 feed.js 가 /api 로 받아서 그린다. 글·댓글은 textContent 로만 넣는다 (XSS 방지)
     placeholder = 글쓰기 칸 안내 문구
 -->
@@ -36,12 +36,16 @@
                     <span class="post-author" data-role="author"></span>
                     <span class="author-stage" data-role="author-stage" hidden></span>
                     <span class="post-time" data-role="time"></span>
+                    <span class="badge badge-spoiler" data-role="spoiler-badge" hidden>스포</span>
+                    <span class="badge badge-hidden" data-role="hidden-badge" hidden>숨김 · 나만 보여요</span>
                 </div>
                 <div class="post-owner-actions" data-role="owner-actions" hidden>
                     <button type="button" class="btn-text" data-action="edit">수정</button>
                     <button type="button" class="btn-text btn-text-danger" data-action="delete">삭제</button>
                 </div>
             </header>
+            <!-- 스포글: 그 단계를 못 깬 사람에게는 가림막. 누르면 내용이 보인다 (PLAN.md 6-2) -->
+            <button type="button" class="spoiler-mask" data-role="spoiler-mask" hidden>스포일러가 있어요 · 눌러서 보기</button>
             <p class="post-content" data-role="content"></p>
             <div class="post-edit" data-role="edit-box" hidden>
                 <textarea maxlength="500" rows="3" data-role="edit-text"></textarea>
@@ -76,6 +80,9 @@
                 <span class="comment-author" data-role="author"></span>
                 <span class="author-stage" data-role="author-stage" hidden></span>
                 <span class="comment-time" data-role="time"></span>
+                <span class="badge badge-spoiler" data-role="spoiler-badge" hidden>스포</span>
+                <span class="badge badge-hidden" data-role="hidden-badge" hidden>숨김 · 나만 보여요</span>
+                <button type="button" class="spoiler-mask spoiler-mask-sm" data-role="spoiler-mask" hidden>스포일러 · 눌러서 보기</button>
                 <p class="comment-content" data-role="content"></p>
             </div>
             <button type="button" class="btn-text btn-text-danger" data-action="delete-comment" hidden>삭제</button>

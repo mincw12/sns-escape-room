@@ -7,11 +7,13 @@ import com.single.snsanimal.member.Member;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageProgressStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,9 +22,9 @@ import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 
 /**
- * 글·댓글 엔티티 → 응답 변환. 화면에 필요한 부가 정보(작성자의 지금 단계, 좋아요 수, 댓글 수, 내가 좋아요했는지)를
- * 글마다 따로 조회하지 않고 "한 페이지 분량을 쿼리 한 번씩" 으로 모아서 붙인다 (N+1 방지).
- * 피드 20개 기준: 글 1번 + 작성자 진행 1번 + 좋아요 수 1번 + 댓글 수 1번 + 내 좋아요 1번 = 쿼리 5번 (글 개수와 무관)
+ * 글·댓글 엔티티 → 응답 변환. 화면에 필요한 부가 정보(작성자의 지금 단계, 스포 가림·숨김 표시, 좋아요 수, 댓글 수,
+ * 내가 좋아요했는지)를 글마다 따로 조회하지 않고 "한 페이지 분량을 쿼리 한 번씩" 으로 모아서 붙인다 (N+1 방지).
+ * 피드 20개 기준: 글 1번 + 작성자·나의 진행 1번 + 좋아요 수 1번 + 댓글 수 1번 + 내 좋아요 1번 = 쿼리 5번 (글 개수와 무관)
  *
  * 싱글톤 Bean 이므로 요청별 값은 필드에 두지 않고 지역 변수로만 다룬다 (동시 요청끼리 섞이지 않게).
  */
@@ -41,24 +43,29 @@ public class BoardViewAssembler {
             return List.of();
         }
         List<Long> postIds = posts.stream().map(Post::getId).toList();
-        Map<Long, Stage> authorStages = currentStages(posts.stream().map(p -> p.getMember().getId()).toList());
+        Progresses progresses = progresses(posts.stream().map(p -> p.getMember().getId()).toList(), viewerId);
         Map<Long, Long> likeCounts = toMap(postLikeRepository.countByPostIds(postIds));
         Map<Long, Long> commentCounts = toMap(commentRepository.countByPostIds(postIds));
         Set<Long> liked = new HashSet<>(postLikeRepository.findLikedPostIds(viewerId, postIds));
 
         return posts.stream().map(post -> {
             Long authorId = post.getMember().getId();
+            Long stageId = post.getBoardStageId();
+            boolean mine = authorId.equals(viewerId);
             return new PostResponse(
                     post.getId(),
-                    post.getBoardStageId(),
-                    author(post.getMember(), authorStages.get(authorId)),
+                    stageId,
+                    author(post.getMember(), progresses.latest.get(authorId)),
                     post.getContent(),
                     post.getCreatedAt(),
                     post.getEditedAt(),
                     likeCounts.getOrDefault(post.getId(), 0L),
                     commentCounts.getOrDefault(post.getId(), 0L),
                     liked.contains(post.getId()),
-                    authorId.equals(viewerId));
+                    mine,
+                    post.isSpoiler(),
+                    progresses.masked(post.isSpoiler(), stageId, viewerId),
+                    mine && progresses.hidden(post.isSpoiler(), stageId, authorId));
         }).toList();
     }
 
@@ -70,13 +77,21 @@ public class BoardViewAssembler {
         if (comments.isEmpty()) {
             return List.of();
         }
-        Map<Long, Stage> authorStages = currentStages(comments.stream().map(c -> c.getMember().getId()).toList());
-        return comments.stream().map(comment -> new CommentResponse(
-                comment.getId(),
-                author(comment.getMember(), authorStages.get(comment.getMember().getId())),
-                comment.getContent(),
-                comment.getCreatedAt(),
-                comment.getMember().getId().equals(viewerId))).toList();
+        Progresses progresses = progresses(comments.stream().map(c -> c.getMember().getId()).toList(), viewerId);
+        return comments.stream().map(comment -> {
+            Long authorId = comment.getMember().getId();
+            Long stageId = comment.getPost().getBoardStageId();
+            boolean mine = authorId.equals(viewerId);
+            return new CommentResponse(
+                    comment.getId(),
+                    author(comment.getMember(), progresses.latest.get(authorId)),
+                    comment.getContent(),
+                    comment.getCreatedAt(),
+                    mine,
+                    comment.isSpoiler(),
+                    progresses.masked(comment.isSpoiler(), stageId, viewerId),
+                    mine && progresses.hidden(comment.isSpoiler(), stageId, authorId));
+        }).toList();
     }
 
     public CommentResponse comment(Comment comment, Long viewerId) {
@@ -95,14 +110,40 @@ public class BoardViewAssembler {
     }
 
     /**
-     * 회원 id → 지금 있는 방. 방은 앞으로만 진행하므로 (부, 단계) 순서가 가장 뒤인 방이 "지금 있는 방"이다
+     * 작성자들과 보는 사람의 진행 기록 (쿼리 한 번).
+     * latest = 회원 id → 지금 있는 방. 방은 앞으로만 진행하므로 (부, 단계) 순서가 가장 뒤인 방
      * (모든 방을 탈출했으면 마지막으로 탈출한 방).
      */
-    private Map<Long, Stage> currentStages(Collection<Long> memberIds) {
+    private Progresses progresses(Collection<Long> authorIds, Long viewerId) {
+        Set<Long> memberIds = new HashSet<>(authorIds);
+        memberIds.add(viewerId);
+        List<StageProgress> all = stageProgressRepository.findAllWithStageByMemberIds(memberIds);
+
         BinaryOperator<Stage> later = BinaryOperator.maxBy(
                 Comparator.comparingInt(Stage::getPartNo).thenComparingInt(Stage::getStageNo));
-        return stageProgressRepository.findAllWithStageByMemberIds(new HashSet<>(memberIds)).stream()
+        Map<Long, Stage> latest = all.stream()
                 .collect(Collectors.toMap(sp -> sp.getMember().getId(), StageProgress::getStage, later));
+        Map<Long, Map<Long, StageProgressStatus>> statuses = new HashMap<>();
+        all.forEach(sp -> statuses.computeIfAbsent(sp.getMember().getId(), id -> new HashMap<>())
+                .put(sp.getStage().getId(), sp.getStatus()));
+        return new Progresses(latest, statuses);
+    }
+
+    private record Progresses(Map<Long, Stage> latest, Map<Long, Map<Long, StageProgressStatus>> statuses) {
+
+        boolean escaped(Long memberId, Long stageId) {
+            return statuses.getOrDefault(memberId, Map.of()).get(stageId) == StageProgressStatus.ESCAPED;
+        }
+
+        /** 스포글이고 보는 사람이 그 단계를 아직 못 깸 → 가린다 */
+        boolean masked(boolean spoiler, Long stageId, Long viewerId) {
+            return spoiler && stageId != null && !escaped(viewerId, stageId);
+        }
+
+        /** 진행 중에 쓴 글인데 작성자가 그 단계를 깸 → 다른 사람에게 숨김 */
+        boolean hidden(boolean spoiler, Long stageId, Long authorId) {
+            return !spoiler && stageId != null && escaped(authorId, stageId);
+        }
     }
 
     private static Map<Long, Long> toMap(List<PostCount> counts) {

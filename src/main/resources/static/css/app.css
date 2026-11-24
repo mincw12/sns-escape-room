@@ -14,6 +14,7 @@
     --color-success: #2f8f5b;
     --color-error: #d14343;
     --color-info: #3a6ea5;
+    --color-spoiler: #2f6fd6;
     --radius: 12px;
     --shadow: 0 4px 24px rgba(60, 40, 20, 0.08);
     --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
@@ -36,6 +37,7 @@
     --color-success: #5cc48a;
     --color-error: #f07474;
     --color-info: #7fb0e3;
+    --color-spoiler: #4f8ef0;
     --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
 }
 
@@ -53,6 +55,7 @@
         --color-success: #5cc48a;
         --color-error: #f07474;
         --color-info: #7fb0e3;
+    --color-spoiler: #4f8ef0;
         --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
     }
 }
@@ -508,6 +511,103 @@ input[readonly] {
 .my-stage-go {
     font-size: 20px;
     color: var(--color-primary);
+}
+
+.room-chat-link {
+    margin-top: 4px;
+}
+
+/* ---------- 1부 채팅방 ---------- */
+.chat-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.chat-tab {
+    padding: 6px 12px;
+    font-size: 14px;
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+}
+
+.chat-tab:hover {
+    text-decoration: none;
+    color: var(--color-text);
+}
+
+.chat-tab[aria-current="page"] {
+    color: #fff;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.chat-room-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+
+.chat-room-head .board-desc {
+    margin: 0;
+}
+
+.chat-spoiler-toggle {
+    margin: 0;
+}
+
+.chat-spoiler-toggle input {
+    accent-color: var(--color-spoiler);
+}
+
+/* 스포글 가림막 (파란색, PLAN.md 6-2) */
+.spoiler-mask {
+    display: block;
+    width: 100%;
+    margin: 12px 0 0;
+    padding: 18px 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--color-spoiler);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.spoiler-mask:hover {
+    filter: brightness(1.08);
+}
+
+.spoiler-mask-sm {
+    margin: 4px 0 0;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+
+.badge {
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 999px;
+}
+
+.badge-spoiler {
+    color: var(--color-spoiler);
+    background: color-mix(in srgb, var(--color-spoiler) 14%, transparent);
+}
+
+.badge-hidden {
+    color: var(--color-muted);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
 }
 
 /* 글·댓글 작성자 옆 'N단계' */

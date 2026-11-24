@@ -42,16 +42,26 @@ public class Comment extends BaseTimeEntity {
     @Column(nullable = false, length = MAX_LENGTH, updatable = false)
     private String content;
 
+    /** 깬 뒤에 단 댓글인지 (Post.spoiler 와 같은 뜻, 단계 채팅방 글에서만 true 가 될 수 있다) */
+    @Column(nullable = false, updatable = false)
+    private boolean spoiler;
+
     private LocalDateTime deletedAt;
 
-    private Comment(Post post, Member member, String content) {
+    private Comment(Post post, Member member, String content, boolean spoiler) {
         this.post = post;
         this.member = member;
         this.content = content;
+        this.spoiler = spoiler;
     }
 
     public static Comment write(Post post, Member member, String content) {
-        return new Comment(post, member, content);
+        return new Comment(post, member, content, false);
+    }
+
+    /** spoiler = 작성자가 글이 있는 단계를 이미 깼는지 */
+    public static Comment write(Post post, Member member, String content, boolean spoiler) {
+        return new Comment(post, member, content, spoiler);
     }
 
     public void delete(LocalDateTime now) {

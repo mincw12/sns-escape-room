@@ -1,7 +1,10 @@
 /**
- * 피드 (글쓰기 · 글 목록 · 좋아요 · 수정/삭제 · 댓글). 전체 게시판과 방탈출 화면이 같이 쓴다.
- * 화면에 templates/fragments/feed.html 조각이 있어야 하고, 각 화면의 JS 가 Feed.start(게시판 키) 를 호출한다.
- * - 게시판 키: 전체 게시판 = 'all', 방 게시판 = 방 id. API 경로 /api/boards/{키}/posts 에 그대로 들어간다
+ * 피드 (글쓰기 · 글 목록 · 좋아요 · 수정/삭제 · 댓글). 전체 게시판과 1부 채팅방이 같이 쓴다.
+ * 화면에 templates/fragments/feed.html 조각이 있어야 하고, 각 화면의 JS 가 Feed.start(게시판 키, 옵션) 를 호출한다.
+ * - 게시판 키: 전체 게시판 = 'all', 단계별 채팅방 = 단계 id, 후기 채팅방 = 'review/{부}'.
+ *   API 경로 /api/boards/{키}/posts 에 그대로 들어간다
+ * - 스포글(깬 사람이 쓴 글)은 서버가 masked 로 알려 주면 파랗게 가리고, 누르면 보여 준다 (PLAN.md 6-2)
+ * - 내 글이 다른 사람에게 숨겨졌으면(hiddenFromOthers) '숨김 · 나만 보여요' 표시
  * - 커서 방식. 화면 끝에 닿으면 자동으로 다음 묶음, 안 되는 환경을 위해 "더보기" 버튼도 둔다
  * - 사용자 입력(글·댓글·닉네임)은 모두 textContent 로 넣는다 (XSS 방지)
  */
@@ -10,6 +13,7 @@ const Feed = (() => {
 
     const state = {
         boardKey: null,
+        hideSpoilers: false,
         cursor: null,
         hasNext: false,
         loading: false,
@@ -49,6 +53,25 @@ const Feed = (() => {
         stage.hidden = !author.stageNo;
     }
 
+    /**
+     * 스포글 가림 · 숨김 표시 (글과 댓글 공통).
+     * masked 면 내용 대신 파란 가림막을 보여 주고, 누르면 내용이 보인다.
+     */
+    function renderSpoiler(root, item) {
+        const content = role(root, 'content');
+        const mask = role(root, 'spoiler-mask');
+        role(root, 'spoiler-badge').hidden = !item.spoiler || item.masked;
+        role(root, 'hidden-badge').hidden = !item.hiddenFromOthers;
+        mask.hidden = !item.masked;
+        content.hidden = item.masked;
+        if (item.masked) {
+            mask.addEventListener('click', () => {
+                mask.hidden = true;
+                content.hidden = false;
+            }, { once: true });
+        }
+    }
+
     // ---------- 피드 ----------
     async function loadMore() {
         if (state.loading || state.boardKey === null) return;
@@ -57,7 +80,10 @@ const Feed = (() => {
         $('feed-more').hidden = true;
         const key = state.boardKey;
         try {
-            const query = state.cursor ? `?cursor=${state.cursor}` : '';
+            const params = new URLSearchParams();
+            if (state.cursor) params.set('cursor', state.cursor);
+            if (state.hideSpoilers) params.set('hideSpoilers', 'true');
+            const query = params.toString() ? `?${params}` : '';
             const res = await Api.get(`/api/boards/${key}/posts${query}`);
             if (key !== state.boardKey) return; // 그 사이 다른 게시판으로 바뀜
             res.posts.forEach((post) => $('feed').append(renderPost(post)));
@@ -87,6 +113,7 @@ const Feed = (() => {
 
         role(card, 'time').textContent = timeAgo(post.createdAt) + (post.editedAt ? ' · 수정됨' : '');
         role(card, 'content').textContent = post.content;
+        renderSpoiler(card, post);
         role(card, 'owner-actions').hidden = !post.mine;
         renderLike(card, post.likedByMe, post.likeCount);
         role(card, 'comment-count').textContent = post.commentCount;
@@ -211,6 +238,7 @@ const Feed = (() => {
         renderAuthor(item, comment.author);
         role(item, 'time').textContent = timeAgo(comment.createdAt);
         role(item, 'content').textContent = comment.content;
+        renderSpoiler(item, comment);
         const deleteButton = action(item, 'delete-comment');
         deleteButton.hidden = !comment.mine;
         deleteButton.addEventListener('click', async () => {
@@ -253,9 +281,13 @@ const Feed = (() => {
         }
     });
 
-    /** 이 화면의 게시판을 시작한다 (한 화면에 한 번) */
-    async function start(boardKey) {
+    /**
+     * 이 화면의 게시판을 시작한다 (한 화면에 한 번)
+     * @param options.hideSpoilers 단계별 채팅방에서 스포글을 아예 뺄지
+     */
+    async function start(boardKey, options = {}) {
         state.boardKey = String(boardKey);
+        state.hideSpoilers = Boolean(options.hideSpoilers);
         await loadMore();
     }
 

@@ -9,10 +9,12 @@
 |---|---|
 | `V1__create_member.sql` | 회원·인증 (A안 그대로, `status` 에서 ONBOARDING 만 제거) |
 | `V2__create_stage.sql` | 방(`stage`: 부·단계·종류, 문제 글, 맞혀야 할 것, 뮤즈의 말, 바다거북 스프 진상), 정답(`stage_answer`), 힌트(`stage_hint`), 예상 질문표(`stage_expected_question`), 뮤즈 대화 대본(`stage_dialogue`), 진행 상태(`stage_progress`: 시도 구간·대화 위치·연 힌트 수), 정답 제출 기록(`answer_attempt`), 바다거북 스프 질문 기록(`turtle_soup_question`) |
-| `V3__create_board.sql` | 게시판 (`post.stage_id`, NULL = 전체 게시판, 값 = 1부 채팅방의 그 단계 채팅방. `post.spoiler` = 깬 뒤에 쓴 글) |
+| `V3__create_board.sql` | 게시판: 전체 게시판(`stage_id`·`review_part_no` 모두 NULL), 단계별 채팅방(`post.stage_id`), 후기 채팅방(`post.review_part_no`). `post.spoiler`·`comment.spoiler` = 깬 뒤에 쓴 글 |
 | `V4__seed_stage.sql` | 1부 방 7개 (1 튜토리얼, 2·4·6 바다거북 스프, 3·5 퍼즐, 7 마무리), 퍼즐은 자리표시 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
+> 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신
+> 같은 ALTER 를 직접 적용하고 `flyway_schema_history` 의 V3 checksum 을 새 값으로 바꿨다. 새로 만드는 DB 는 V3 그대로 적용된다.
 
 ## A안에서 없어지는 테이블
 
@@ -28,8 +30,10 @@
 - **시도 구간:** `stage_progress.window_started_at` (첫 시도 시각) 만 저장하고, 구간 안 시도 횟수는 `answer_attempt` 를 센다.
   동시 제출은 `stage_progress` 행 잠금으로 막는다.
 - **방 순서:** 부 안에서 `stage_no` 순서 (UNIQUE `(part_no, stage_no)`). 부의 마지막 방을 탈출하면 다음 방이 없다.
-- **탈출 후 글 숨김 (PLAN 5-5):** 숨김 컬럼을 두지 않고 계산한다 — `spoiler = FALSE` 이고 작성자의 그 단계 진행 상태가 ESCAPED 인 글.
-  깬 뒤에 쓴 글은 작성 순간에 정해지므로 `post.spoiler` 로 저장한다 (값을 쓰는 동작은 MVP 5번).
+- **탈출 후 글 숨김 (PLAN 5-5):** 숨김 컬럼을 두지 않고 계산한다 — `spoiler = FALSE` 이고 작성자의 그 단계 진행 상태가 ESCAPED 인 글
+  (작성자 본인에게는 '숨김' 표시로 보인다). 깬 뒤에 쓴 글은 작성 순간에 정해지므로 `post.spoiler` 로 저장한다.
+- **스포글 가림 (PLAN 6-2):** `spoiler = TRUE` 인 글·댓글은 그 단계를 아직 못 깬 사람에게 가려서 내려준다 (`masked`, 화면에서 눌러서 보기).
+- **한 글은 게시판 하나:** `CHECK (stage_id IS NULL OR review_part_no IS NULL)`.
 
 초안을 확인용 MySQL 8.4 에 적용해서 위 제약이 의도대로 막고 허용하는지 확인했다 (2026-11-24).
 

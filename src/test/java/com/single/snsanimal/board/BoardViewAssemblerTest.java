@@ -143,6 +143,47 @@ class BoardViewAssemblerTest {
         assertThat(second.getMine()).isTrue();
     }
 
+    // ---------- 스포글 가림 · 숨김 표시 (PLAN.md 6-2, 5-5) ----------
+
+    private static Post spoilerPost(long id, Member author, Stage board) {
+        Post post = Post.writeToStage(board, author, "깬 사람의 글", true);
+        ReflectionTestUtils.setField(post, "id", id);
+        ReflectionTestUtils.setField(post, "createdAt", NOW);
+        return post;
+    }
+
+    @Test
+    void 스포글은_그_단계를_못_깬_사람에게만_가린다() {
+        Stage room = stage(3, 3);
+        Member author = member(1);   // 깬 사람
+        Member playing = member(2);  // 진행 중
+        Member cleared = member(3);  // 깬 사람
+        given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of(
+                progress(author, room, StageProgressStatus.ESCAPED),
+                progress(playing, room, StageProgressStatus.IN_PROGRESS),
+                progress(cleared, room, StageProgressStatus.ESCAPED)));
+
+        PostResponse toPlaying = assembler().post(spoilerPost(10, author, room), 2L);
+        PostResponse toCleared = assembler().post(spoilerPost(10, author, room), 3L);
+
+        assertThat(toPlaying.getSpoiler()).isTrue();
+        assertThat(toPlaying.getMasked()).isTrue();
+        assertThat(toCleared.getMasked()).isFalse();
+    }
+
+    @Test
+    void 진행_중에_쓰고_깬_내_글에는_숨김_표시를_붙인다() {
+        Stage room = stage(3, 3);
+        Member me = member(1);
+        given(stageProgressRepository.findAllWithStageByMemberIds(any()))
+                .willReturn(List.of(progress(me, room, StageProgressStatus.ESCAPED)));
+
+        PostResponse response = assembler().post(post(10, me, room), 1L);
+
+        assertThat(response.getHiddenFromOthers()).isTrue();
+        assertThat(response.getMasked()).isFalse();
+    }
+
     @Test
     void 탈퇴한_작성자는_탈퇴한_회원으로_표시하고_id와_단계를_숨긴다() {
         Stage rat = stage(1, 1);

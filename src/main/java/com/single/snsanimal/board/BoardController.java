@@ -30,10 +30,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 게시판 (전체 게시판 + 방 게시판). 모두 ACTIVE 회원만 (SecurityConfig: /api/** 기본 규칙),
- * 방 게시판은 지금 그 방을 진행 중인 회원만 (BoardAccessPolicy). 작성자가 탈출한 글은 숨긴다.
+ * 게시판 (전체 게시판 + 1부 채팅방). 모두 ACTIVE 회원만 (SecurityConfig: /api/** 기본 규칙),
+ * 1단계를 깬 회원만, 채팅방은 진행 단계에 따라 열린다 (BoardAccessPolicy, PLAN.md 6장).
  */
-@Tag(name = "Board", description = "전체 게시판 · 방 게시판: 피드 · 글 · 댓글 · 좋아요")
+@Tag(name = "Board", description = "전체 게시판 · 1부 채팅방: 피드 · 글 · 댓글 · 좋아요")
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -44,7 +44,9 @@ public class BoardController {
 
     // ---------- 게시판 ----------
 
-    @Operation(summary = "내 게시판 목록", description = "전체 게시판(type=ALL)이 맨 앞, 그다음 지금 있는 방의 게시판(type=STAGE)")
+    @Operation(summary = "내 게시판 목록", description = """
+            전체 게시판(ALL)이 맨 앞, 그다음 1부 채팅방: 들어간 적 있는 단계의 채팅방(STAGE, cleared = 내가 깼는지),
+            다 깬 부의 후기 채팅방(REVIEW). 튜토리얼에는 채팅방이 없다. BOARD_005 1단계 전""")
     @GetMapping("/boards")
     public List<BoardResponse> myBoards(@AuthenticationPrincipal AuthMember me) {
         return boardService.myBoards(me.memberId());
@@ -53,41 +55,65 @@ public class BoardController {
     // ---------- 전체 게시판 ----------
     // "/boards/all/..." 이 "/boards/{stageId}/..." 보다 구체적인 경로라 Spring 이 이쪽을 먼저 고른다
 
-    @Operation(summary = "전체 게시판 피드", description = "ACTIVE 회원 누구나. 최신순, 다음 묶음은 cursor = nextCursor")
+    @Operation(summary = "전체 게시판 피드", description = "1단계를 깬 회원 누구나. 최신순, 다음 묶음은 cursor = nextCursor")
     @GetMapping("/boards/all/posts")
     public FeedResponse allBoardFeed(@AuthenticationPrincipal AuthMember me,
                                      @RequestParam(required = false) Long cursor,
                                      @RequestParam(required = false) Integer size) {
-        return boardService.feed(me.memberId(), null, cursor, size);
+        return boardService.feed(me.memberId(), BoardRef.all(), cursor, size, false);
     }
 
-    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 작성자가 지금 있는 단계(N단계)가 함께 표시된다")
+    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 모든 방의 정답으로 스포 필터 (BOARD_006)")
     @PostMapping("/boards/all/posts")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse writeToAllBoard(@AuthenticationPrincipal AuthMember me,
                                         @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), null, request.getContent());
+        return boardService.write(me.memberId(), BoardRef.all(), request.getContent());
     }
 
-    // ---------- 방 게시판 ----------
+    // ---------- 1부 채팅방: 후기 채팅방 ----------
 
-    @Operation(summary = "피드", description = "최신순. 다음 묶음은 cursor = 응답의 nextCursor. size 기본 20, 최대 50")
+    @Operation(summary = "후기 채팅방 피드", description = "그 부를 다 깬 사람만. 가리지 않는다")
+    @GetMapping("/boards/review/{partNo}/posts")
+    public FeedResponse reviewFeed(@AuthenticationPrincipal AuthMember me, @PathVariable Integer partNo,
+                                   @RequestParam(required = false) Long cursor,
+                                   @RequestParam(required = false) Integer size) {
+        return boardService.feed(me.memberId(), BoardRef.review(partNo), cursor, size, false);
+    }
+
+    @Operation(summary = "후기 채팅방 글 쓰기", description = "본문만, 500자까지. 스포 필터 없음")
+    @PostMapping("/boards/review/{partNo}/posts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PostResponse writeToReview(@AuthenticationPrincipal AuthMember me, @PathVariable Integer partNo,
+                                      @Valid @RequestBody PostRequest request) {
+        return boardService.write(me.memberId(), BoardRef.review(partNo), request.getContent());
+    }
+
+    // ---------- 1부 채팅방: 단계별 채팅방 ----------
+
+    @Operation(summary = "단계별 채팅방 피드", description = """
+            그 단계에 들어간 사람만 (진행 중이든 깼든). 최신순, 다음 묶음은 cursor = nextCursor. size 기본 20, 최대 50.
+            진행 중에 쓰고 그 단계를 깬 사람의 글은 숨긴다 (본인에게만 hiddenFromOthers 로 보인다).
+            스포글(깬 뒤에 쓴 글)은 그 단계를 못 깬 사람에게 masked = true. hideSpoilers = true 면 스포글을 뺀다""")
     @GetMapping("/boards/{stageId}/posts")
     public FeedResponse feed(@AuthenticationPrincipal AuthMember me,
                              @PathVariable Long stageId,
                              @RequestParam(required = false) Long cursor,
-                             @RequestParam(required = false) Integer size) {
-        return boardService.feed(me.memberId(), stageId, cursor, size);
+                             @RequestParam(required = false) Integer size,
+                             @RequestParam(defaultValue = "false") boolean hideSpoilers) {
+        return boardService.feed(me.memberId(), BoardRef.stage(stageId), cursor, size, hideSpoilers);
     }
 
     // ---------- 글 ----------
 
-    @Operation(summary = "글 쓰기", description = "본문만, 500자까지")
+    @Operation(summary = "단계별 채팅방 글 쓰기", description = """
+            본문만, 500자까지. 그 단계를 이미 깼으면 자동으로 스포글이 된다.
+            진행 중인 사람의 글에는 그 방 정답으로 스포 필터 (BOARD_006)""")
     @PostMapping("/boards/{stageId}/posts")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse write(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                               @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), stageId, request.getContent());
+        return boardService.write(me.memberId(), BoardRef.stage(stageId), request.getContent());
     }
 
     @Operation(summary = "글 수정", description = "작성자 본인만")

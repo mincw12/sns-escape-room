@@ -24,6 +24,32 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
             """)
     boolean hasClearedTutorial(@Param("memberId") Long memberId);
 
+    /** 단계별 채팅방에 들어갈 수 있는지 = 그 단계에 들어간 적이 있다 (진행 중이든 깼든). 튜토리얼에는 채팅방이 없다 */
+    @Query("""
+            select count(sp) > 0 from StageProgress sp
+            where sp.member.id = :memberId and sp.stage.id = :stageId
+              and sp.stage.stageType <> com.single.snsanimal.stage.StageType.TUTORIAL
+            """)
+    boolean hasEnteredStageRoom(@Param("memberId") Long memberId, @Param("stageId") Long stageId);
+
+    /** 그 부를 다 깼는지 = 부의 마지막 단계를 탈출했다 (후기 채팅방 입장 조건, PLAN.md 6-2) */
+    @Query("""
+            select count(sp) > 0 from StageProgress sp
+            where sp.member.id = :memberId
+              and sp.status = com.single.snsanimal.stage.StageProgressStatus.ESCAPED
+              and sp.stage.partNo = :partNo
+              and sp.stage.stageNo = (select max(s.stageNo) from Stage s where s.partNo = :partNo)
+            """)
+    boolean hasClearedPart(@Param("memberId") Long memberId, @Param("partNo") int partNo);
+
+    /** 내 진행 기록 전부 (부, 단계 순). 1부 채팅방 목록용 */
+    @Query("""
+            select sp from StageProgress sp join fetch sp.stage s
+            where sp.member.id = :memberId
+            order by s.partNo, s.stageNo
+            """)
+    List<StageProgress> findAllWithStageByMemberId(@Param("memberId") Long memberId);
+
     /** 지금 진행 중인 방 (회원당 최대 하나) */
     @Query("""
             select sp from StageProgress sp join fetch sp.stage

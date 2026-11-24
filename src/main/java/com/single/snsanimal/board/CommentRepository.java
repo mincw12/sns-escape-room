@@ -10,23 +10,25 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 댓글. 방 게시판 글의 댓글은 글과 같은 규칙으로 숨긴다: 댓글 작성자가 그 방을 탈출했으면 보이지 않는다.
- * (전체 게시판 글의 댓글은 항상 보인다)
+ * 댓글. 단계 채팅방 글의 댓글은 글과 같은 규칙으로 숨긴다:
+ * 진행 중에 단 댓글(spoiler = false)은 작성자가 그 단계를 깨면 다른 사람에게 보이지 않는다 (본인에게는 보인다).
+ * 깬 뒤에 단 댓글(spoiler = true)은 보이되, 화면이 못 깬 사람에게 가린다. 다른 게시판 글의 댓글은 항상 보인다.
  */
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
-    /** 댓글 목록 (오래된 순, 커서 = 이전 페이지 마지막 댓글 id). 탈출한 사람의 댓글은 제외 */
+    /** 댓글 목록 (오래된 순, 커서 = 이전 페이지 마지막 댓글 id) */
     @Query("""
             select c from Comment c join fetch c.member join c.post p
             where p.id = :postId and c.deletedAt is null
               and (:cursor is null or c.id > :cursor)
-              and (p.stage is null or exists (
+              and (p.stage is null or c.spoiler = true or c.member.id = :viewerId or exists (
                     select 1 from StageProgress sp
                     where sp.member = c.member and sp.stage = p.stage
                       and sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS))
             order by c.id asc
             """)
-    List<Comment> findPage(@Param("postId") Long postId, @Param("cursor") Long cursor, Limit limit);
+    List<Comment> findPage(@Param("postId") Long postId, @Param("viewerId") Long viewerId,
+                           @Param("cursor") Long cursor, Limit limit);
 
     @Query("select c from Comment c join fetch c.post where c.id = :id and c.deletedAt is null")
     Optional<Comment> findActiveById(@Param("id") Long id);
@@ -35,7 +37,7 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("""
             select p.id as postId, count(c) as total from Comment c join c.post p
             where p.id in :postIds and c.deletedAt is null
-              and (p.stage is null or exists (
+              and (p.stage is null or c.spoiler = true or exists (
                     select 1 from StageProgress sp
                     where sp.member = c.member and sp.stage = p.stage
                       and sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS))

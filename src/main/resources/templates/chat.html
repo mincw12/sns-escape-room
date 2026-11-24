@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('1부 채팅방')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('chat')}"></div>
+
+<!--
+    1부 채팅방 (PLAN.md 6-2). 방탈출 화면과 따로 있다.
+    - 단계별 채팅방(2~7단계): 그 단계에 들어가면 열린다. 1단계(튜토리얼)에는 채팅방이 없다
+    - 후기 채팅방: 1부를 다 깨면 열린다
+    - 깬 사람이 쓴 글은 스포글 → 못 깬 사람에게 파랗게 가려진다 (눌러서 보기). '스포글 숨기기'로 아예 뺄 수 있다
+    목록·규칙은 서버가 정한다 (/api/boards). 화면은 chat.js + feed.js
+-->
+<main class="page">
+    <div class="feed-wrap">
+        <section class="board-header">
+            <span class="board-emoji" aria-hidden="true">🗨️</span>
+            <div>
+                <h1 class="board-title">1부 채팅방</h1>
+                <p class="board-desc">같은 단계를 지나는 사람들과 이야기해요.</p>
+            </div>
+        </section>
+
+        <p class="muted" id="chat-loading">채팅방을 불러오는 중…</p>
+        <p class="form-error" id="chat-error" role="alert" hidden></p>
+
+        <div id="chat-body" hidden>
+            <nav class="chat-tabs" id="chat-tabs" aria-label="채팅방"></nav>
+
+            <div class="chat-room-head">
+                <p class="board-desc" id="chat-room-desc"></p>
+                <label class="checkbox chat-spoiler-toggle" id="spoiler-toggle-wrap" hidden>
+                    <input type="checkbox" id="spoiler-toggle">
+                    <span>스포글 숨기기</span>
+                </label>
+            </div>
+
+            <div th:replace="~{fragments/feed :: feed('이 방 사람들에게 이야기해 보세요')}"></div>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/stages.js}"></script>
+<script th:src="@{/js/feed.js}"></script>
+<script th:src="@{/js/chat.js}"></script>
+</body>
+</html>

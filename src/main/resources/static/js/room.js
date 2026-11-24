@@ -23,6 +23,10 @@
     }
     $('room-loading').hidden = true;
 
+    Api.me().then((me) => {
+        $('room-chat-link').hidden = !me || !me.snsUnlocked;
+    });
+
     // 부의 마지막 방까지 탈출한 경우
     if (!room.stage) {
         $('room-done').hidden = false;
@@ -39,7 +43,7 @@
 
     Api.me().then((me) => {
         $('sns-locked').hidden = !me || me.snsUnlocked;
-    });
+    }); // 같은 요청을 공유한다 (Api.me)
 
     function showText(id, text) {
         $(id).textContent = text || '';
