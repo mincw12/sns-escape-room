@@ -6,8 +6,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * 바다거북 스프 판정 (PLAN.md 5-6). 판정관은 이 값 중 하나로만 답한다 — 자유 문장을 돌려주지 않으므로
  * 질문으로 정답을 캐낼 수 없다.
- * UNANSWERABLE("그건 답할 수 없어요")은 story 원고의 [제안]이다: 도시 시스템·뮤즈 자신에 관한 질문용.
- * PLAN.md 5-6 은 세 값만 허용하므로, 쓸지 정하기 전까지는 예상 질문표에만 등장한다.
+ * UNANSWERABLE("그건 답할 수 없어요")은 도시 시스템·뮤즈 자신에 관한 질문에만 쓴다 —
+ * 거짓말은 하지 않지만 숨기는 뮤즈 (PLAN.md 5-6, 2026-11-25 결정).
  */
 @Getter
 @RequiredArgsConstructor

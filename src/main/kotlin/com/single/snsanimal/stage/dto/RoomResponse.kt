@@ -108,3 +108,21 @@ data class TurtleSoupAnswerResponse(
     val verdictText: String,
     val askedAt: LocalDateTime,
 )
+
+/** 오늘 남은 질문 (PLAN.md 5-6: 단계마다 하루 30번, 자정에 초기화) */
+data class QuestionLimitResponse(
+    val max: Int,
+    val remaining: Int,
+)
+
+/** 이 방에서 한 질문 목록 + 오늘 남은 질문 */
+data class TurtleSoupHistoryResponse(
+    val questions: List<TurtleSoupAnswerResponse>,
+    val limit: QuestionLimitResponse,
+)
+
+/** 질문 결과 + 오늘 남은 질문 */
+data class TurtleSoupAskResponse(
+    val answer: TurtleSoupAnswerResponse,
+    val limit: QuestionLimitResponse,
+)

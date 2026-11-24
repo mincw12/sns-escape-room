@@ -7,8 +7,9 @@ import com.single.snsanimal.stage.dto.DialogueReplyRequest;
 import com.single.snsanimal.stage.dto.DialogueResponse;
 import com.single.snsanimal.stage.dto.HintsResponse;
 import com.single.snsanimal.stage.dto.RoomResponse;
-import com.single.snsanimal.stage.dto.TurtleSoupAnswerResponse;
 import com.single.snsanimal.stage.dto.TurtleSoupAskRequest;
+import com.single.snsanimal.stage.dto.TurtleSoupAskResponse;
+import com.single.snsanimal.stage.dto.TurtleSoupHistoryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -19,8 +20,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /** 방탈출. 모든 API 는 "지금 진행 중인 방"에만 쓴다 — 다른 방은 열 수 없다 (PLAN.md 5-4) */
 @Tag(name = "Room", description = "방탈출")
@@ -68,18 +67,19 @@ public class RoomController {
         return dialogueService.reply(me.memberId(), request.getReplyIndex());
     }
 
-    @Operation(summary = "바다거북 스프: 내 질문 목록", description = "2·4·6단계에서만. ROOM_004 바다거북 스프 방이 아님")
+    @Operation(summary = "바다거북 스프: 내 질문 목록", description = "2·4·6단계에서만. 오늘 남은 질문(하루 30번)도 함께. ROOM_004 바다거북 스프 방이 아님")
     @GetMapping("/questions")
-    public List<TurtleSoupAnswerResponse> questions(@AuthenticationPrincipal AuthMember me) {
+    public TurtleSoupHistoryResponse questions(@AuthenticationPrincipal AuthMember me) {
         return turtleSoupService.history(me.memberId());
     }
 
     @Operation(summary = "바다거북 스프: 질문하기", description = """
-            뮤즈가 예 / 아니오 / 상관없음 (/ 그건 답할 수 없어요) 중 하나로만 답한다.
-            지금은 예상 질문표에 있는 질문만 판정한다 (AI 판정관은 MVP 5-1). ROOM_005 판정하지 못함 (기록되지 않음)""")
+            뮤즈가 예 / 아니오 / 상관없음 / 그건 답할 수 없어요 중 하나로만 답한다.
+            지금은 예상 질문표에 있는 질문만 판정한다 (AI 판정관은 MVP 5-1).
+            단계마다 하루 30번 (ROOM_010). ROOM_005 판정하지 못함 (기록되지 않고 횟수에도 안 셈)""")
     @PostMapping("/questions")
-    public TurtleSoupAnswerResponse ask(@AuthenticationPrincipal AuthMember me,
-                                        @Valid @RequestBody TurtleSoupAskRequest request) {
+    public TurtleSoupAskResponse ask(@AuthenticationPrincipal AuthMember me,
+                                     @Valid @RequestBody TurtleSoupAskRequest request) {
         return turtleSoupService.ask(me.memberId(), request.getQuestion());
     }
 }

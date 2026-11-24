@@ -36,6 +36,7 @@ public enum ErrorCode {
     ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_003", "시도 횟수를 모두 썼어요. 초기화 시각 이후에 다시 제출해주세요."),
     NOT_TURTLE_SOUP(HttpStatus.BAD_REQUEST, "ROOM_004", "이 방에서는 질문할 수 없어요."),
     JUDGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "ROOM_005", "뮤즈가 이 질문은 판단하지 못했어요. 예나 아니오로 답할 수 있게 다른 말로 물어봐 주세요."),
+    QUESTION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_010", "오늘은 이 방에서 질문을 모두 썼어요. 내일 다시 물어봐 주세요."),
     NO_MORE_HINTS(HttpStatus.CONFLICT, "ROOM_006", "더 열 수 있는 힌트가 없어요."),
     NO_DIALOGUE(HttpStatus.NOT_FOUND, "ROOM_007", "이 방에는 뮤즈와의 대화가 없어요."),
     DIALOGUE_FINISHED(HttpStatus.CONFLICT, "ROOM_008", "대화가 이미 끝났어요."),
