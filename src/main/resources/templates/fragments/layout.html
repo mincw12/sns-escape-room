@@ -7,6 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title} + ' · snsAnimal'">snsAnimal</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <!-- 화면을 그리기 전에 다크/라이트를 정하려고 defer 없이 head 에서 부른다 -->
+    <script th:src="@{/js/theme.js}"></script>
 </head>
 
 <body>
@@ -22,16 +24,20 @@
             <span class="logo-mark" aria-hidden="true">🐾</span>
             <span>snsAnimal</span>
         </a>
-        <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
-            <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
-            <a th:href="@{/room}" th:attr="aria-current=${active == 'room'} ? 'page' : null">방탈출</a>
-            <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보</a>
-            <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
-        </nav>
-        <nav class="site-nav" aria-label="주 메뉴" th:if="${active == 'guest'}">
-            <a th:href="@{/login}">로그인</a>
-            <a th:href="@{/signup}">회원가입</a>
-        </nav>
+        <div class="site-header-actions">
+            <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
+                <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
+                <a th:href="@{/room}" th:attr="aria-current=${active == 'room'} ? 'page' : null">방탈출</a>
+                <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보</a>
+                <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
+            </nav>
+            <nav class="site-nav" aria-label="주 메뉴" th:if="${active == 'guest'}">
+                <a th:href="@{/login}">로그인</a>
+                <a th:href="@{/signup}">회원가입</a>
+            </nav>
+            <!-- 다크모드 버튼. 아이콘과 동작은 theme.js 가 붙인다 -->
+            <button type="button" class="theme-toggle" id="theme-toggle" aria-label="어두운 화면으로 바꾸기">🌙</button>
+        </div>
     </div>
 </header>
 </body>

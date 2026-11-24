@@ -19,8 +19,29 @@
     --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
 }
 
+/*
+   다크모드. theme.js 가 <html data-theme="dark|light"> 를 정한다 (상단 🌙/☀️ 버튼).
+   JS 가 안 돌 때만 아래 @media 가 OS 설정을 따른다. 두 블록의 색은 같게 유지한다.
+*/
+:root[data-theme="dark"] {
+    color-scheme: dark; /* 스크롤바·체크박스 같은 브라우저 기본 부품도 어둡게 */
+    --color-bg: #1c1916;
+    --color-surface: #262220;
+    --color-text: #f1ebe5;
+    --color-muted: #a99f97;
+    --color-border: #3b3532;
+    --color-primary: #ef8f65;
+    --color-primary-hover: #f6a582;
+    --color-primary-soft: #3a2a22;
+    --color-success: #5cc48a;
+    --color-error: #f07474;
+    --color-info: #7fb0e3;
+    --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+}
+
 @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme]) {
+        color-scheme: dark;
         --color-bg: #1c1916;
         --color-surface: #262220;
         --color-text: #f1ebe5;
@@ -98,6 +119,41 @@ a:hover {
 
 .site-nav .btn-text {
     font-size: 14px;
+}
+
+.site-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: var(--color-bg);
+}
+
+@media (max-width: 400px) {
+    .site-nav {
+        gap: 10px;
+    }
+
+    .site-header-actions {
+        gap: 8px;
+    }
 }
 
 .logo {
