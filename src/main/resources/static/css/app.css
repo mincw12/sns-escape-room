@@ -608,9 +608,37 @@ input[readonly] {
     overflow-wrap: anywhere;
 }
 
-.puzzle-note {
-    margin: 12px 0 0;
-    font-size: 13px;
+.answer-form {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+}
+
+.answer-form .row input {
+    min-width: 0;
+}
+
+.answer-form input:disabled {
+    background: var(--color-bg);
+    cursor: not-allowed;
+}
+
+.answer-success {
+    margin-top: 14px;
+    padding: 16px;
+    text-align: center;
+    background: var(--color-primary-soft);
+    border-radius: 8px;
+}
+
+.answer-success-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.answer-success .board-desc {
+    margin-bottom: 12px;
 }
 
 .room-done {

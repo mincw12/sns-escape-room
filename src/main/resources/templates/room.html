@@ -24,7 +24,25 @@
             </div>
             <div class="puzzle" id="puzzle">
                 <p class="puzzle-text" id="puzzle-text"></p>
-                <p class="muted puzzle-note">정답 제출은 곧 열려요.</p>
+            </div>
+
+            <!-- 정답 제출. 퍼즐 밖에 두어서 퍼즐을 접어도 낼 수 있다. 맞았는지는 서버만 판단한다 -->
+            <form class="answer-form" id="answer-form" novalidate>
+                <label class="sr-only" for="answer-input">정답</label>
+                <div class="row">
+                    <input id="answer-input" name="answer" maxlength="100" autocomplete="off"
+                           placeholder="정답을 입력하세요" aria-describedby="attempt-status answer-message">
+                    <button type="submit" class="btn btn-primary" id="answer-submit">정답 제출</button>
+                </div>
+                <p class="hint" id="attempt-status"></p>
+                <p class="message" id="answer-message" role="status"></p>
+            </form>
+
+            <!-- 맞혔을 때 -->
+            <div class="answer-success" id="answer-success" hidden>
+                <p class="answer-success-title" id="answer-success-title"></p>
+                <p class="board-desc" id="answer-success-desc"></p>
+                <button type="button" class="btn btn-primary" id="answer-next">다음 방으로</button>
             </div>
         </section>
 

@@ -32,4 +32,14 @@ public class StageAnswer {
 
     @Column(nullable = false, length = 100, updatable = false)
     private String answer;
+
+    private StageAnswer(Stage stage, String normalizedAnswer) {
+        this.stage = stage;
+        this.answer = normalizedAnswer;
+    }
+
+    /** normalizedAnswer 는 AnswerNormalizer 를 거친 값 */
+    public static StageAnswer of(Stage stage, String normalizedAnswer) {
+        return new StageAnswer(stage, normalizedAnswer);
+    }
 }

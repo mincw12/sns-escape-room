@@ -41,4 +41,15 @@ public class AnswerAttempt extends BaseCreatedEntity {
 
     @Column(nullable = false, updatable = false)
     private boolean correct;
+
+    private AnswerAttempt(Member member, Stage stage, String submitted, boolean correct) {
+        this.member = member;
+        this.stage = stage;
+        this.submitted = submitted;
+        this.correct = correct;
+    }
+
+    public static AnswerAttempt of(Member member, Stage stage, String submitted, boolean correct) {
+        return new AnswerAttempt(member, stage, submitted, correct);
+    }
 }

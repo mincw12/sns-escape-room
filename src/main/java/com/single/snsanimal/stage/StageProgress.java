@@ -16,6 +16,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
@@ -68,5 +69,38 @@ public class StageProgress extends BaseTimeEntity {
 
     public boolean isInProgress() {
         return status == StageProgressStatus.IN_PROGRESS;
+    }
+
+    // ---------- 정답 시도 구간 (PLAN.md 5-3) ----------
+
+    /** 한 구간에서 낼 수 있는 횟수 */
+    public static final int MAX_ATTEMPTS = 10;
+    /** 첫 시도부터 이 시간이 한 구간 */
+    public static final Duration ATTEMPT_WINDOW = Duration.ofHours(1);
+
+    /** now 가 지금 구간 안인지. 아직 시도한 적 없거나 구간이 끝났으면 false */
+    public boolean isWindowOpen(LocalDateTime now) {
+        return windowStartedAt != null && now.isBefore(windowResetAt());
+    }
+
+    /** 구간이 끝나는(횟수가 다시 10번이 되는) 시각. 시도한 적 없으면 null */
+    public LocalDateTime windowResetAt() {
+        return windowStartedAt == null ? null : windowStartedAt.plus(ATTEMPT_WINDOW);
+    }
+
+    /** 제출 직전에 부른다: 열린 구간이 없으면 지금부터 새 구간을 시작한다 */
+    public void startWindowIfClosed(LocalDateTime now) {
+        if (!isWindowOpen(now)) {
+            this.windowStartedAt = now;
+        }
+    }
+
+    /** 정답을 맞혀 방을 나간다. 다음 방 진행 행은 서비스가 만든다 */
+    public void escape(LocalDateTime now) {
+        if (!isInProgress()) {
+            throw new IllegalStateException("진행 중인 방만 탈출할 수 있습니다.");
+        }
+        this.status = StageProgressStatus.ESCAPED;
+        this.escapedAt = now;
     }
 }

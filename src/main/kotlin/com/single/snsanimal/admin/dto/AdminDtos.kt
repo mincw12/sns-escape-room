@@ -1,6 +1,7 @@
 package com.single.snsanimal.admin.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
@@ -36,4 +37,18 @@ data class DeleteWithdrawnMembersRequest(
 
 data class DeleteResultResponse(
     val deletedCount: Int,
+)
+
+data class StageAnswerRequest(
+    @field:Schema(example = "달빛")
+    @field:NotBlank(message = "정답을 입력해주세요.")
+    @field:Size(max = 100, message = "정답은 100자까지 등록할 수 있습니다.")
+    val answer: String?,
+)
+
+/** 등록된 정답. answer 는 정규화(공백 제거·소문자)된 저장값 — 관리자 전용 응답 */
+data class StageAnswerResponse(
+    val id: Long,
+    val stageId: Long,
+    val answer: String,
 )

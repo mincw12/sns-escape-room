@@ -27,8 +27,15 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_003", "댓글을 찾을 수 없습니다."),
     NOT_AUTHOR(HttpStatus.FORBIDDEN, "BOARD_004", "본인이 작성한 글·댓글만 수정하거나 삭제할 수 있습니다."),
 
+    // 방탈출
+    NO_ROOM_IN_PROGRESS(HttpStatus.NOT_FOUND, "ROOM_001", "지금 진행 중인 방이 없어요."),
+    ANSWER_NOT_READY(HttpStatus.CONFLICT, "ROOM_002", "아직 이 방의 정답이 준비되지 않았어요. 나중에 다시 시도해주세요."),
+    ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_003", "시도 횟수를 모두 썼어요. 초기화 시각 이후에 다시 제출해주세요."),
+
     // 관리자
     RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),
+    STAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_002", "방을 찾을 수 없습니다."),
+    DUPLICATE_STAGE_ANSWER(HttpStatus.CONFLICT, "ADMIN_003", "이미 등록된 정답입니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),
