@@ -48,7 +48,7 @@ data class AuthorResponse(
 
 data class PostResponse(
     val id: Long,
-    /** 글이 있는 방 게시판. 전체 게시판 글이면 null */
+    /** 글이 있는 단계별 채팅방의 단계 id. 전체 게시판·후기 채팅방 글이면 null */
     val stageId: Long?,
     val author: AuthorResponse,
     val content: String,

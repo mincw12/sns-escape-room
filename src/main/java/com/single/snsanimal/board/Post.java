@@ -74,11 +74,6 @@ public class Post extends BaseTimeEntity {
         return new Post(stage, null, member, content, spoiler);
     }
 
-    /** 단계별 채팅방에 쓰기 (진행 중인 사람: 스포글 아님) */
-    public static Post write(Stage stage, Member member, String content) {
-        return writeToStage(stage, member, content, false);
-    }
-
     /** 후기 채팅방에 쓰기 */
     public static Post writeToReview(int partNo, Member member, String content) {
         return new Post(null, partNo, member, content, false);

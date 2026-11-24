@@ -32,12 +32,6 @@ public class PageController {
         return "chat";
     }
 
-    /** 예전 게시판 주소 (/boards?board=…). 방 게시판은 방탈출 화면으로 옮겼다 */
-    @GetMapping("/boards")
-    public String oldBoards() {
-        return "redirect:/room";
-    }
-
     @GetMapping("/signup")
     public String signup(Model model) {
         model.addAttribute("questions", RecoveryQuestion.values());

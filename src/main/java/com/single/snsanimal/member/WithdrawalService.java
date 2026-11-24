@@ -14,10 +14,10 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 /**
- * 회원 탈퇴 (설계서 3.4).
- * member 행은 지우지 않는다: 게시글·경험치 기록·응시 기록이 member 를 FK 로 참조하고 있어서
+ * 회원 탈퇴 (PLAN.md 4장).
+ * member 행은 지우지 않는다: 글·댓글·단계 진행·정답 제출 기록이 member 를 FK 로 참조하고 있어서
  * 지우면 그 기록들이 함께 사라지거나 FK 오류가 난다. 대신 식별 정보만 바꾸고 원래 값은 보관한다.
- * member_profile · member_animal 도 남긴다 (랭킹 등에서는 WITHDRAWN 회원을 제외하고 집계해야 함).
+ * 단계 진행 기록(stage_progress)도 남긴다 (글쓴이 표시는 "탈퇴한 회원"으로 바뀐다).
  */
 @Service
 @RequiredArgsConstructor

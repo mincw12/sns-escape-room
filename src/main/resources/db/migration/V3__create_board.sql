@@ -37,7 +37,7 @@ CREATE TABLE post (
     -- 피드: WHERE stage_id = ? (전체: IS NULL) AND id < :cursor ORDER BY id DESC LIMIT n
     INDEX idx_post_feed (stage_id, id),
     INDEX idx_post_review_feed (review_part_no, id),
-    -- 위 복합 FK 용 + 내 보관함(작성자별 조회)
+    -- 위 복합 FK 용 (작성자별 조회)
     INDEX idx_post_member_stage (member_id, stage_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
