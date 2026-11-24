@@ -61,7 +61,7 @@ public class BoardController {
         return boardService.feed(me.memberId(), null, cursor, size);
     }
 
-    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 작성자가 지금 있는 방의 동물이 함께 표시된다")
+    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 작성자가 지금 있는 단계(N단계)가 함께 표시된다")
     @PostMapping("/boards/all/posts")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse writeToAllBoard(@AuthenticationPrincipal AuthMember me,

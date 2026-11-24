@@ -20,7 +20,7 @@ import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 
 /**
- * 글·댓글 엔티티 → 응답 변환. 화면에 필요한 부가 정보(작성자의 현재 동물, 좋아요 수, 댓글 수, 내가 좋아요했는지)를
+ * 글·댓글 엔티티 → 응답 변환. 화면에 필요한 부가 정보(작성자의 지금 단계, 좋아요 수, 댓글 수, 내가 좋아요했는지)를
  * 글마다 따로 조회하지 않고 "한 페이지 분량을 쿼리 한 번씩" 으로 모아서 붙인다 (N+1 방지).
  * 피드 20개 기준: 글 1번 + 작성자 진행 1번 + 좋아요 수 1번 + 댓글 수 1번 + 내 좋아요 1번 = 쿼리 5번 (글 개수와 무관)
  *
@@ -91,15 +91,16 @@ public class BoardViewAssembler {
             return new AuthorResponse(null, WITHDRAWN_NICKNAME, null);
         }
         return new AuthorResponse(member.getId(), member.getNickname(),
-                currentStage != null ? currentStage.getAnimalCode() : null);
+                currentStage != null ? currentStage.getStageNo() : null);
     }
 
     /**
-     * 회원 id → 현재 동물(방). 방은 앞으로만 진행하므로 단계 번호가 가장 큰 방이 "지금 있는 방"이다
+     * 회원 id → 지금 있는 방. 방은 앞으로만 진행하므로 (부, 단계) 순서가 가장 뒤인 방이 "지금 있는 방"이다
      * (모든 방을 탈출했으면 마지막으로 탈출한 방).
      */
     private Map<Long, Stage> currentStages(Collection<Long> memberIds) {
-        BinaryOperator<Stage> later = BinaryOperator.maxBy(Comparator.comparingInt(Stage::getStageNo));
+        BinaryOperator<Stage> later = BinaryOperator.maxBy(
+                Comparator.comparingInt(Stage::getPartNo).thenComparingInt(Stage::getStageNo));
         return stageProgressRepository.findAllWithStageByMemberIds(new HashSet<>(memberIds)).stream()
                 .collect(Collectors.toMap(sp -> sp.getMember().getId(), StageProgress::getStage, later));
     }

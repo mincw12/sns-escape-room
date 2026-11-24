@@ -4,11 +4,11 @@
 <body>
 <div th:replace="~{fragments/layout :: header('board')}"></div>
 
-<!-- 전체 게시판 (첫 화면 "/"). 방 게시판은 방탈출 화면(/room)에 있다 -->
+<!-- 전체 게시판 (첫 화면 "/"). 단계별 대화는 1부 채팅방(MVP 5번)에서 한다 -->
 <main class="page">
     <div class="feed-wrap">
         <section class="board-header">
-            <span class="board-emoji" aria-hidden="true">🐾</span>
+            <span class="board-emoji" aria-hidden="true">💬</span>
             <div>
                 <h1 class="board-title">전체 게시판</h1>
                 <p class="board-desc">모든 방 사람들이 함께 쓰는 게시판이에요.</p>
@@ -21,7 +21,6 @@
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
-<script th:src="@{/js/animals.js}"></script>
 <script th:src="@{/js/feed.js}"></script>
 <script th:src="@{/js/board.js}"></script>
 </body>

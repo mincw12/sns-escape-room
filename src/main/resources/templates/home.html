@@ -13,15 +13,15 @@
         <p class="muted" id="loading">로그인 정보를 불러오는 중…</p>
 
         <div id="content" hidden>
-            <!-- 지금 있는 방 (모든 방을 탈출했으면 숨김) -->
-            <div class="my-animal" id="my-animal" hidden>
-                <span class="my-animal-emoji" id="animal-emoji" aria-hidden="true"></span>
+            <!-- 지금 있는 방 (모든 방을 탈출했으면 숨김). 'N단계'로만 부른다 -->
+            <a class="my-stage" id="my-stage" th:href="@{/room}" hidden>
                 <div>
-                    <p class="my-animal-label">지금 있는 방</p>
-                    <p class="my-animal-name" id="animal-name"></p>
-                    <p class="my-animal-desc" id="animal-desc"></p>
+                    <p class="my-stage-label">지금 있는 방</p>
+                    <p class="my-stage-name" id="stage-name"></p>
+                    <p class="my-stage-desc" id="stage-desc"></p>
                 </div>
-            </div>
+                <span class="my-stage-go" aria-hidden="true">→</span>
+            </a>
 
             <h1 class="card-title"><span id="nickname"></span>님, 반가워요!</h1>
             <p class="card-desc" id="status-desc"></p>
@@ -41,7 +41,7 @@
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
-<script th:src="@{/js/animals.js}"></script>
+<script th:src="@{/js/stages.js}"></script>
 <script th:src="@{/js/home.js}"></script>
 </body>
 </html>

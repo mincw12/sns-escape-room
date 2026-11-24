@@ -41,8 +41,12 @@ const Feed = (() => {
     }
 
     function renderAuthor(root, author) {
-        role(root, 'avatar').textContent = author.stageAnimalCode ? AnimalEmoji.of(author.stageAnimalCode) : '👤';
+        // 아바타 = 닉네임 첫 글자 (탈퇴한 회원은 👤). 동물은 쓰지 않는다 (PLAN.md 5-1)
+        role(root, 'avatar').textContent = author.memberId ? Array.from(author.nickname)[0] : '👤';
         role(root, 'author').textContent = author.nickname;
+        const stage = role(root, 'author-stage');
+        stage.textContent = author.stageNo ? `${author.stageNo}단계` : '';
+        stage.hidden = !author.stageNo;
     }
 
     // ---------- 피드 ----------

@@ -2,7 +2,7 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--
-    피드 (글쓰기 + 글 목록 + 댓글). 전체 게시판(board.html)과 방탈출(room.html)이 같이 쓴다.
+    피드 (글쓰기 + 글 목록 + 댓글). 지금은 전체 게시판(board.html)이 쓰고, 1부 채팅방(MVP 5번)도 쓸 예정.
     내용은 feed.js 가 /api 로 받아서 그린다. 글·댓글은 textContent 로만 넣는다 (XSS 방지)
     placeholder = 글쓰기 칸 안내 문구
 -->
@@ -34,6 +34,7 @@
                 <span class="post-avatar" data-role="avatar" aria-hidden="true"></span>
                 <div class="post-meta">
                     <span class="post-author" data-role="author"></span>
+                    <span class="author-stage" data-role="author-stage" hidden></span>
                     <span class="post-time" data-role="time"></span>
                 </div>
                 <div class="post-owner-actions" data-role="owner-actions" hidden>
@@ -73,6 +74,7 @@
             <span class="comment-avatar" data-role="avatar" aria-hidden="true"></span>
             <div class="comment-body">
                 <span class="comment-author" data-role="author"></span>
+                <span class="author-stage" data-role="author-stage" hidden></span>
                 <span class="comment-time" data-role="time"></span>
                 <p class="comment-content" data-role="content"></p>
             </div>

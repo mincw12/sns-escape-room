@@ -44,8 +44,8 @@ class RoomServiceTest {
 
     RoomService roomService;
     Member member;
-    Stage rat;
-    Stage ox;
+    Stage first;
+    Stage second;
 
     @BeforeEach
     void setUp() {
@@ -54,24 +54,23 @@ class RoomServiceTest {
                 answerAttemptRepository, clock);
         member = Member.signup("user1", "user1@test.com", "hash", "user1");
         ReflectionTestUtils.setField(member, "id", 1L);
-        rat = stage(1L, 1, "RAT", "쥐");
-        ox = stage(2L, 2, "OX", "소");
+        first = stage(1L, 1, StageType.TUTORIAL);
+        second = stage(2L, 2, StageType.TURTLE_SOUP);
     }
 
-    private static Stage stage(Long id, int no, String code, String name) {
+    private static Stage stage(Long id, int no, StageType type) {
         Stage stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", id);
         ReflectionTestUtils.setField(stage, "stageNo", no);
-        ReflectionTestUtils.setField(stage, "animalCode", code);
-        ReflectionTestUtils.setField(stage, "animalName", name);
-        ReflectionTestUtils.setField(stage, "title", name + "의 방");
+        ReflectionTestUtils.setField(stage, "partNo", 1);
+        ReflectionTestUtils.setField(stage, "stageType", type);
         ReflectionTestUtils.setField(stage, "puzzle", "퍼즐 본문");
         return stage;
     }
 
-    /** 쥐 방 진행 중. windowStartedAt = null 이면 아직 시도한 적 없음 */
+    /** 1단계 진행 중. windowStartedAt = null 이면 아직 시도한 적 없음 */
     private StageProgress progress(LocalDateTime windowStartedAt) {
-        StageProgress progress = StageProgress.start(member, rat, NOW.minusDays(1));
+        StageProgress progress = StageProgress.start(member, first, NOW.minusDays(1));
         ReflectionTestUtils.setField(progress, "windowStartedAt", windowStartedAt);
         return progress;
     }
@@ -96,7 +95,7 @@ class RoomServiceTest {
 
         RoomResponse room = roomService.currentRoom(1L);
 
-        assertThat(room.getStage().getAnimalCode()).isEqualTo("RAT");
+        assertThat(room.getStage().getStageNo()).isEqualTo(1);
         assertThat(room.getPuzzle()).isEqualTo("퍼즐 본문");
         assertThat(room.getAttempts().getRemaining()).isEqualTo(7);
         assertThat(room.getAttempts().getResetAt()).isEqualTo(windowStart.plusHours(1));
@@ -196,7 +195,7 @@ class RoomServiceTest {
     @Test
     void 공백과_대소문자를_무시하고_비교하고_원문을_기록한다() {
         givenLocked(progress(null));
-        given(stageRepository.findFirstByStageNoGreaterThanOrderByStageNoAsc(1)).willReturn(Optional.of(ox));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
 
         AnswerResultResponse result = roomService.submit(1L, " Moon Light ");
 
@@ -252,13 +251,13 @@ class RoomServiceTest {
     void 맞히면_지금_방을_탈출하고_다음_방에_들어간다() {
         StageProgress progress = progress(null);
         givenLocked(progress);
-        given(stageRepository.findFirstByStageNoGreaterThanOrderByStageNoAsc(1)).willReturn(Optional.of(ox));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
 
         AnswerResultResponse result = roomService.submit(1L, "달빛");
 
         assertThat(result.getCorrect()).isTrue();
         assertThat(result.getAttempts()).isNull();
-        assertThat(result.getNextStage().getAnimalCode()).isEqualTo("OX");
+        assertThat(result.getNextStage().getStageNo()).isEqualTo(2);
         assertThat(progress.getStatus()).isEqualTo(StageProgressStatus.ESCAPED);
         assertThat(progress.getEscapedAt()).isEqualTo(NOW);
 
@@ -267,7 +266,7 @@ class RoomServiceTest {
         InOrder order = inOrder(stageProgressRepository);
         order.verify(stageProgressRepository).flush();
         order.verify(stageProgressRepository).save(next.capture());
-        assertThat(next.getValue().getStage()).isSameAs(ox);
+        assertThat(next.getValue().getStage()).isSameAs(second);
         assertThat(next.getValue().isInProgress()).isTrue();
         assertThat(next.getValue().getStartedAt()).isEqualTo(NOW);
     }
@@ -276,7 +275,7 @@ class RoomServiceTest {
     void 마지막_방을_맞히면_다음_방_없이_탈출만_한다() {
         StageProgress progress = progress(null);
         givenLocked(progress);
-        given(stageRepository.findFirstByStageNoGreaterThanOrderByStageNoAsc(1)).willReturn(Optional.empty());
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.empty());
 
         AnswerResultResponse result = roomService.submit(1L, "달빛");
 

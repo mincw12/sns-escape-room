@@ -24,7 +24,7 @@ public class AdminStageController {
     private final AdminStageService adminStageService;
 
     @Operation(summary = "방 정답 등록", description = """
-            공백 제거·소문자로 정규화해서 저장한다 (응답의 answer 가 저장된 값).
+            공백 제거·소문자로 정규화해서 저장한다. 응답에는 정답 값 없이 그 방의 정답 개수만 담는다.
             한 방에 여러 표기를 등록할 수 있다. ADMIN_002 방 없음 · ADMIN_003 이미 등록됨""")
     @PostMapping("/{stageId}/answers")
     @ResponseStatus(HttpStatus.CREATED)

@@ -1,19 +1,21 @@
 -- =====================================================================
 -- 스키마 3/4: 게시판 (글 · 댓글 · 좋아요)  (PLAN.md 5-5, 6장)
--- - post.stage_id IS NULL  → 전체 게시판 (모든 회원)
--- - post.stage_id = 단계 id → 그 단계 게시판 (지금 그 단계를 진행 중인 회원만)
--- - 탈출하면 그 단계에 쓴 내 글은 다른 사람에게 숨김. 숨김 여부는 저장하지 않고 계산한다:
---     보이는 글 = 작성자의 그 단계 stage_progress.status 가 IN_PROGRESS 인 글
---     내 보관함 = 내 글 중 그 단계 stage_progress.status 가 ESCAPED 인 글
---   (A안 원칙 유지: 좋아요 수·댓글 수·숨김 여부 같은 파생 값은 저장하지 않는다)
+-- - post.stage_id IS NULL  → 전체 게시판
+-- - post.stage_id = 단계 id → 1부 채팅방의 그 단계 채팅방 (MVP 5번)
+-- - 그 단계를 깨면, 진행 중에 쓴 내 글은 다른 사람에게 숨김 (본인만 보임). 숨김 여부는 저장하지 않고 계산한다:
+--     숨김 = spoiler = FALSE 이고 작성자의 그 단계 stage_progress.status 가 ESCAPED 인 글
+-- - 깬 뒤에 그 채팅방에 쓴 글은 숨기지 않고 스포글로 보여 준다 → 쓰는 순간 정해지므로 spoiler 로 저장한다
+--   (그 밖의 파생 값 — 좋아요 수·댓글 수·숨김 여부 — 은 저장하지 않는다)
 -- - 스포 판정으로 숨기는 기능(MVP 8번)은 그때 마이그레이션을 추가한다
 -- =====================================================================
 
 CREATE TABLE post (
     id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    stage_id   BIGINT       NULL,                 -- 어느 단계 게시판. NULL = 전체 게시판
+    stage_id   BIGINT       NULL,                 -- 어느 단계 채팅방. NULL = 전체 게시판
     member_id  BIGINT       NOT NULL,             -- 작성자
     content    VARCHAR(500) NOT NULL,
+    -- 깬 뒤에 쓴 글(스포글)인지. 작성할 때 작성자가 그 단계를 이미 깼으면 TRUE (PLAN.md 6-2). 전체 게시판 글은 FALSE
+    spoiler    BOOLEAN      NOT NULL DEFAULT FALSE,
     edited_at  DATETIME(6)  NULL,                 -- 마지막 수정 시각 (화면에 "수정됨" 표시)
     deleted_at DATETIME(6)  NULL,
     created_at DATETIME(6)  NOT NULL,

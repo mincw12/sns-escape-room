@@ -36,7 +36,7 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
             """)
     Optional<StageProgress> findInProgressForUpdate(@Param("memberId") Long memberId);
 
-    /** 여러 회원의 진행 기록 전부 (글·댓글 작성자의 현재 동물 표시용. 작성자마다 조회하면 N+1) */
+    /** 여러 회원의 진행 기록 전부 (글·댓글 작성자의 지금 단계 표시용. 작성자마다 조회하면 N+1) */
     @Query("select sp from StageProgress sp join fetch sp.stage where sp.member.id in :memberIds")
     List<StageProgress> findAllWithStageByMemberIds(@Param("memberIds") Collection<Long> memberIds);
 }

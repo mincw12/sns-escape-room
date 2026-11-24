@@ -21,13 +21,12 @@
         $('loginId').textContent = me.loginId;
         $('email').textContent = me.email;
         $('status').textContent = STATUS_TEXT[me.status] || me.status;
-        $('status-desc').textContent = '오늘도 같은 방 친구들과 이야기해 봐요.';
+        $('status-desc').textContent = '오늘도 방을 하나 풀어 볼까요?';
 
         if (me.currentStage) {
-            $('animal-emoji').textContent = AnimalEmoji.of(me.currentStage.animalCode);
-            $('animal-name').textContent = `${me.currentStage.stageNo}단계 · ${me.currentStage.animalName}`;
-            $('animal-desc').textContent = me.currentStage.title;
-            $('my-animal').hidden = false;
+            $('stage-name').textContent = Stages.name(me.currentStage);
+            $('stage-desc').textContent = Stages.caption(me.currentStage);
+            $('my-stage').hidden = false;
         }
 
         $('loading').hidden = true;

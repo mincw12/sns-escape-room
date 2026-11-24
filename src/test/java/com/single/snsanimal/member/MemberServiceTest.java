@@ -65,7 +65,7 @@ class MemberServiceTest {
         Stage stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", 1L);
         ReflectionTestUtils.setField(stage, "stageNo", 1);
-        ReflectionTestUtils.setField(stage, "animalCode", "RAT");
+        ReflectionTestUtils.setField(stage, "partNo", 1);
         return stage;
     }
 
@@ -97,7 +97,7 @@ class MemberServiceTest {
     @Test
     void 가입_성공시_아이디_이메일은_소문자로_비밀번호와_비밀질문_답은_해시로_저장되고_ACTIVE() {
         givenSignupSucceeds();
-        given(stageRepository.findFirstByOrderByStageNoAsc()).willReturn(Optional.of(firstStage()));
+        given(stageRepository.findFirstByOrderByPartNoAscStageNoAsc()).willReturn(Optional.of(firstStage()));
 
         SignupResponse response = memberService.signup(
                 request(" Rabbit01 ", " Rabbit01@Test.com ", "abcd1234!", "abcd1234!", "토끼좋아"));
@@ -123,7 +123,7 @@ class MemberServiceTest {
     @Test
     void 가입하면_1단계_방이_진행_중으로_시작된다() {
         givenSignupSucceeds();
-        given(stageRepository.findFirstByOrderByStageNoAsc()).willReturn(Optional.of(firstStage()));
+        given(stageRepository.findFirstByOrderByPartNoAscStageNoAsc()).willReturn(Optional.of(firstStage()));
 
         memberService.signup(validRequest());
 
@@ -139,7 +139,7 @@ class MemberServiceTest {
     @Test
     void 방_데이터가_없으면_가입을_끝내지_못한다() {
         givenSignupSucceeds();
-        given(stageRepository.findFirstByOrderByStageNoAsc()).willReturn(Optional.empty());
+        given(stageRepository.findFirstByOrderByPartNoAscStageNoAsc()).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> memberService.signup(validRequest()))
                 .isInstanceOf(IllegalStateException.class);

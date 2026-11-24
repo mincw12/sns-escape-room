@@ -32,8 +32,8 @@ data class AuthorResponse(
     val memberId: Long?,
     /** 탈퇴한 회원이면 "탈퇴한 회원" */
     val nickname: String,
-    /** 작성자가 지금 있는 방의 동물 코드 (화면의 동물 아이콘용). 탈퇴한 회원이면 null */
-    val stageAnimalCode: String?,
+    /** 작성자가 지금 있는 단계 번호 (닉네임 옆 'N단계' 표시용, PLAN.md 6-1). 탈퇴한 회원이면 null */
+    val stageNo: Int?,
 )
 
 data class PostResponse(

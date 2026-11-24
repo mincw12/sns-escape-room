@@ -39,21 +39,17 @@ class AdminStageServiceTest {
     }
 
     @Test
-    void 정규화한_값으로_저장한다() {
+    void 정규화한_값으로_저장하고_응답에는_개수만_담는다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
-        given(stageAnswerRepository.save(any())).willAnswer(invocation -> {
-            StageAnswer saved = invocation.getArgument(0);
-            ReflectionTestUtils.setField(saved, "id", 5L);
-            return saved;
-        });
+        given(stageAnswerRepository.countByStageId(1L)).willReturn(2L);
 
         StageAnswerResponse response = adminStageService.addAnswer(1L, " Moon Light ");
 
         ArgumentCaptor<StageAnswer> saved = ArgumentCaptor.forClass(StageAnswer.class);
         verify(stageAnswerRepository).save(saved.capture());
         assertThat(saved.getValue().getAnswer()).isEqualTo("moonlight");
-        assertThat(response.getAnswer()).isEqualTo("moonlight");
-        assertThat(response.getId()).isEqualTo(5L);
+        assertThat(response.getStageId()).isEqualTo(1L);
+        assertThat(response.getAnswerCount()).isEqualTo(2L);
     }
 
     @Test

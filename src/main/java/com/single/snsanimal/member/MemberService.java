@@ -115,7 +115,7 @@ public class MemberService {
         memberRecoveryRepository.save(MemberRecovery.create(member, request.getRecoveryQuestion(), answerHash));
 
         // 6. 1단계 방 시작 (PLAN.md 4장: 가입하면 바로 ACTIVE + 1단계)
-        Stage firstStage = stageRepository.findFirstByOrderByStageNoAsc()
+        Stage firstStage = stageRepository.findFirstByOrderByPartNoAscStageNoAsc()
                 .orElseThrow(() -> new IllegalStateException("방 데이터가 없습니다 (V4__seed_stage.sql 확인)"));
         stageProgressRepository.save(StageProgress.start(member, firstStage, LocalDateTime.now(clock)));
 

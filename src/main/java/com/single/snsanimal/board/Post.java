@@ -46,6 +46,13 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false, length = MAX_LENGTH)
     private String content;
 
+    /**
+     * 깬 뒤에 쓴 글(스포글)인지. 작성할 때 정해지고 바뀌지 않는다 (PLAN.md 5-5, 6-2).
+     * 지금은 진행 중인 사람만 방 글을 쓸 수 있어서 항상 false. 깬 사람의 글쓰기는 MVP 5번(1부 채팅방)에서 연다
+     */
+    @Column(nullable = false, updatable = false)
+    private boolean spoiler;
+
     private LocalDateTime editedAt;
 
     private LocalDateTime deletedAt;

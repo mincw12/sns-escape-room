@@ -38,7 +38,7 @@ public class AdminStageService {
             throw new BusinessException(ErrorCode.DUPLICATE_STAGE_ANSWER);
         }
 
-        StageAnswer saved = stageAnswerRepository.save(StageAnswer.of(stage, normalized));
-        return new StageAnswerResponse(saved.getId(), stageId, normalized);
+        stageAnswerRepository.save(StageAnswer.of(stage, normalized));
+        return new StageAnswerResponse(stageId, stageAnswerRepository.countByStageId(stageId));
     }
 }

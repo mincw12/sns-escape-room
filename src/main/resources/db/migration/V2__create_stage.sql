@@ -1,20 +1,20 @@
 -- =====================================================================
 -- 스키마 2/4: 방(단계) · 정답 · 진행 상태 · 정답 제출 기록  (PLAN.md 5장)
--- - 단계 = 12간지 동물. 동물은 이름표일 뿐이고 순서는 stage_no
+-- - 방은 부(部)에 속하고, 부 안에서 stage_no 순서로 진행한다. 화면에는 'N단계'로만 보인다 (이름·동물 없음)
 -- - 정답은 서버에서만 비교한다. 이 테이블들의 정답 값은 어떤 API 응답에도 담지 않는다
 -- - 파생 값은 저장하지 않는다: "현재 구간에서 쓴 시도 횟수"는 answer_attempt 를 세서 구한다
 -- =====================================================================
 
--- 방. 데이터 추가만으로 단계가 늘어난다 (V4 에서 첫 4개 시드)
+-- 방. 데이터 추가만으로 단계가 늘어난다 (V4 에서 1부 7개 시드)
 CREATE TABLE stage (
     id          BIGINT       NOT NULL PRIMARY KEY,
-    stage_no    INT          NOT NULL,             -- 1, 2, 3 ... (진행 순서)
-    animal_code VARCHAR(20)  NOT NULL,             -- RAT / OX / TIGER / RABBIT ...
-    animal_name VARCHAR(20)  NOT NULL,             -- 쥐 / 소 / 호랑이 / 토끼 ...
-    title       VARCHAR(100) NOT NULL,             -- 방 이름
+    part_no     INT          NOT NULL,             -- 부 번호 (1부, 2부 ...)
+    stage_no    INT          NOT NULL,             -- 부 안에서의 진행 순서 1, 2, 3 ...
+    -- 단계 종류. 화면이 이 값에 따라 달라진다 (PLAN.md 5-1)
+    -- TUTORIAL 튜토리얼 / TURTLE_SOUP 바다거북 스프 / PUZZLE 방탈출 퍼즐 / FINALE 마무리
+    stage_type  VARCHAR(20)  NOT NULL,
     puzzle      TEXT         NOT NULL,             -- 퍼즐 본문 (직접 제작)
-    CONSTRAINT uk_stage_no          UNIQUE (stage_no),
-    CONSTRAINT uk_stage_animal_code UNIQUE (animal_code)
+    CONSTRAINT uk_stage_part_no UNIQUE (part_no, stage_no)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- 방의 정답. 한 방에 여러 표기를 허용할 수 있게 행으로 둔다 (예: "달빛", "moonlight")

@@ -469,38 +469,55 @@ input[readonly] {
     color: var(--color-text);
 }
 
-/* ---------- 홈: 나의 동물 ---------- */
-.my-animal {
+/* ---------- 홈: 지금 있는 방 (누르면 방탈출로) ---------- */
+.my-stage {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 14px;
     margin-bottom: 20px;
     padding: 16px;
+    color: var(--color-text);
+    font-weight: 400;
     background: var(--color-primary-soft);
     border-radius: var(--radius);
 }
 
-.my-animal-emoji {
-    font-size: 44px;
-    line-height: 1;
+.my-stage:hover {
+    text-decoration: none;
 }
 
-.my-animal-label {
+.my-stage-label {
     margin: 0;
     font-size: 12px;
     color: var(--color-muted);
 }
 
-.my-animal-name {
+.my-stage-name {
     margin: 0;
     font-size: 18px;
     font-weight: 800;
 }
 
-.my-animal-desc {
+.my-stage-desc {
     margin: 2px 0 0;
     font-size: 14px;
     color: var(--color-muted);
+}
+
+.my-stage-go {
+    font-size: 20px;
+    color: var(--color-primary);
+}
+
+/* 글·댓글 작성자 옆 'N단계' */
+.author-stage {
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border-radius: 999px;
 }
 
 /* ---------- 탈퇴 ---------- */

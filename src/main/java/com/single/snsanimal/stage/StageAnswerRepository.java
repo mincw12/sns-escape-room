@@ -17,4 +17,7 @@ public interface StageAnswerRepository extends JpaRepository<StageAnswer, Long> 
 
     /** 관리자 등록 시 중복 확인 (DB UNIQUE 와 같은 정렬 규칙으로 비교) */
     boolean existsByStageIdAndAnswer(Long stageId, String answer);
+
+    /** 관리자 등록 결과로 돌려줄 개수 (정답 값 대신) */
+    long countByStageId(Long stageId);
 }

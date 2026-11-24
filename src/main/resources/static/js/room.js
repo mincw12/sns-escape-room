@@ -1,5 +1,6 @@
 /**
- * 방탈출 (/room): 지금 있는 방의 퍼즐(위, 접기) + 같은 방 사람들의 게시판(아래). PLAN.md 5-4-1
+ * 방탈출 (/room): 지금 있는 방의 퍼즐(접기) + 정답 입력. PLAN.md 5-4-1
+ * - 방 화면에는 게시판이 없다 (대화는 1부 채팅방). 방은 'N단계'로만 부른다 (stages.js)
  * - 퍼즐 접기 상태는 방마다 브라우저에 기억한다 (새 방에 들어가면 펼친 채로 시작)
  * - 정답 제출: 퍼즐 아래 (접혀 있어도 제출 가능). 맞았는지는 서버만 판단하고, 화면은 정답을 모른다
  * - 남은 시도: "남은 시도 7/10 · 11:05에 초기화". 초기화 시각이 되면 화면에서 다시 10번으로 바꾼다
@@ -16,7 +17,7 @@
     try {
         room = await Api.get('/api/rooms/current');
     } catch (e) {
-        $('room-loading').textContent = e.message; // 게시판 영역은 숨긴 채라 불러오기 문구 자리에 에러를 보여준다
+        $('room-loading').textContent = e.message; // 방 영역은 숨긴 채라 불러오기 문구 자리에 에러를 보여준다
         return;
     }
     $('room-loading').hidden = true;
@@ -28,12 +29,10 @@
     }
 
     const stage = room.stage;
-    $('room-emoji').textContent = AnimalEmoji.of(stage.animalCode);
-    $('room-stage').textContent = `${stage.stageNo}단계 · ${stage.animalName}`;
-    $('room-title').textContent = stage.title;
+    $('room-stage').textContent = Stages.caption(stage);
+    $('room-title').textContent = Stages.name(stage);
     $('puzzle-text').textContent = room.puzzle; // 줄바꿈은 CSS(pre-wrap)로 살린다
     $('room').hidden = false;
-    $('room-board').hidden = false;
 
     // ---------- 퍼즐 접기 (방마다 기억) ----------
     const storageKey = `puzzle-collapsed:${stage.id}`;
@@ -108,14 +107,12 @@
     function showSuccess(result) {
         clearTimeout(resetTimer);
         form.hidden = true;
-        $('answer-success-title').textContent = `🎉 정답! ${stage.animalName}의 방을 탈출했어요.`;
+        $('answer-success-title').textContent = `🎉 정답! ${Stages.name(stage)}를 탈출했어요.`;
         if (result.nextStage) {
-            const next = result.nextStage;
-            $('answer-success-desc').textContent =
-                `다음은 ${next.stageNo}단계 ${AnimalEmoji.of(next.animalCode)} ${next.animalName}의 방이에요.`;
+            $('answer-success-desc').textContent = `다음은 ${Stages.name(result.nextStage)}예요.`;
             $('answer-next').textContent = '다음 방으로';
         } else {
-            $('answer-success-desc').textContent = '마지막 방까지 모두 탈출했어요!';
+            $('answer-success-desc').textContent = `${stage.partNo}부의 마지막 방까지 모두 탈출했어요!`;
             $('answer-next').textContent = '확인';
         }
         $('answer-success').hidden = false;
@@ -168,7 +165,4 @@
             }
         }
     });
-
-    // ---------- 같은 방 게시판 ----------
-    await Feed.start(stage.id);
 })();

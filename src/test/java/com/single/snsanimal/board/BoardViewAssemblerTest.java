@@ -35,11 +35,11 @@ class BoardViewAssemblerTest {
         return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository);
     }
 
-    private static Stage stage(long id, int stageNo, String code) {
+    private static Stage stage(long id, int stageNo) {
         Stage stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", id);
         ReflectionTestUtils.setField(stage, "stageNo", stageNo);
-        ReflectionTestUtils.setField(stage, "animalCode", code);
+        ReflectionTestUtils.setField(stage, "partNo", 1);
         return stage;
     }
 
@@ -72,24 +72,40 @@ class BoardViewAssemblerTest {
     }
 
     @Test
-    void 작성자_아이콘은_지금_있는_방의_동물이다() {
-        Stage rat = stage(1, 1, "RAT");
-        Stage ox = stage(2, 2, "OX");
+    void 작성자_옆에는_지금_있는_단계를_보여준다() {
+        Stage rat = stage(1, 1);
+        Stage ox = stage(2, 2);
         Member author = member(1);
-        // 쥐의 방은 탈출, 지금은 소의 방 → 단계 번호가 가장 큰 방이 현재 방
+        // 1단계는 탈출, 지금은 2단계 → 순서가 가장 뒤인 방이 현재 방
         given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of(
                 progress(author, rat, StageProgressStatus.ESCAPED),
                 progress(author, ox, StageProgressStatus.IN_PROGRESS)));
 
         PostResponse response = assembler().post(post(10, author, ox), 2L);
 
-        assertThat(response.getAuthor().getStageAnimalCode()).isEqualTo("OX");
+        assertThat(response.getAuthor().getStageNo()).isEqualTo(2);
         assertThat(response.getStageId()).isEqualTo(2L);
     }
 
     @Test
-    void 전체_게시판_글은_방_id가_없지만_작성자_동물은_보인다() {
-        Stage rat = stage(1, 1, "RAT");
+    void 부가_다르면_뒤_부의_방이_지금_방이다() {
+        Stage part1Last = stage(7, 7);
+        Stage part2First = stage(8, 1);
+        ReflectionTestUtils.setField(part2First, "partNo", 2);
+        Member author = member(1);
+        // 1부 7단계는 탈출, 지금은 2부 1단계 → 단계 번호만 보면 7이 크지만 부가 먼저
+        given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of(
+                progress(author, part1Last, StageProgressStatus.ESCAPED),
+                progress(author, part2First, StageProgressStatus.IN_PROGRESS)));
+
+        PostResponse response = assembler().post(post(10, author, null), 2L);
+
+        assertThat(response.getAuthor().getStageNo()).isEqualTo(1);
+    }
+
+    @Test
+    void 전체_게시판_글은_방_id가_없지만_작성자_단계는_보인다() {
+        Stage rat = stage(1, 1);
         Member author = member(1);
         given(stageProgressRepository.findAllWithStageByMemberIds(any()))
                 .willReturn(List.of(progress(author, rat, StageProgressStatus.IN_PROGRESS)));
@@ -97,12 +113,12 @@ class BoardViewAssemblerTest {
         PostResponse response = assembler().post(post(10, author, null), 2L);
 
         assertThat(response.getStageId()).isNull();
-        assertThat(response.getAuthor().getStageAnimalCode()).isEqualTo("RAT");
+        assertThat(response.getAuthor().getStageNo()).isEqualTo(1);
     }
 
     @Test
     void 좋아요_수_댓글_수_내_좋아요_내_글_여부를_한_번에_붙인다() {
-        Stage rat = stage(1, 1, "RAT");
+        Stage rat = stage(1, 1);
         Member me = member(1);
         Member other = member(2);
         given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of(
@@ -128,8 +144,8 @@ class BoardViewAssemblerTest {
     }
 
     @Test
-    void 탈퇴한_작성자는_탈퇴한_회원으로_표시하고_id와_동물을_숨긴다() {
-        Stage rat = stage(1, 1, "RAT");
+    void 탈퇴한_작성자는_탈퇴한_회원으로_표시하고_id와_단계를_숨긴다() {
+        Stage rat = stage(1, 1);
         Member author = member(1);
         author.withdraw();
         given(stageProgressRepository.findAllWithStageByMemberIds(any()))
@@ -139,6 +155,6 @@ class BoardViewAssemblerTest {
 
         assertThat(response.getAuthor().getNickname()).isEqualTo("탈퇴한 회원");
         assertThat(response.getAuthor().getMemberId()).isNull();
-        assertThat(response.getAuthor().getStageAnimalCode()).isNull();
+        assertThat(response.getAuthor().getStageNo()).isNull();
     }
 }

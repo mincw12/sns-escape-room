@@ -14,6 +14,7 @@ import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageProgressStatus;
 import com.single.snsanimal.stage.StageRepository;
+import com.single.snsanimal.stage.StageType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -81,18 +82,17 @@ class BoardServiceTest {
         return member;
     }
 
-    private static Stage stage(long id, String animalCode) {
+    private static Stage stage(long id) {
         Stage stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", id);
         ReflectionTestUtils.setField(stage, "stageNo", (int) id);
-        ReflectionTestUtils.setField(stage, "animalCode", animalCode);
-        ReflectionTestUtils.setField(stage, "animalName", animalCode);
-        ReflectionTestUtils.setField(stage, "title", animalCode + " 방");
+        ReflectionTestUtils.setField(stage, "partNo", 1);
+        ReflectionTestUtils.setField(stage, "stageType", StageType.PUZZLE);
         return stage;
     }
 
     private static Post post(long id, long authorId, long stageId) {
-        Post post = Post.write(stage(stageId, "ROOM" + stageId), member(authorId), "글 " + id);
+        Post post = Post.write(stage(stageId), member(authorId), "글 " + id);
         ReflectionTestUtils.setField(post, "id", id);
         return post;
     }
@@ -114,13 +114,13 @@ class BoardServiceTest {
     @Test
     void 게시판_목록은_전체_게시판_다음에_지금_있는_방() {
         given(stageProgressRepository.findInProgressWithStage(ME))
-                .willReturn(Optional.of(StageProgress.start(member(ME), stage(RAT_ROOM, "RAT"), NOW)));
+                .willReturn(Optional.of(StageProgress.start(member(ME), stage(RAT_ROOM), NOW)));
 
         List<BoardResponse> boards = boardService.myBoards(ME);
 
         assertThat(boards).extracting(BoardResponse::getType).containsExactly("ALL", "STAGE");
         assertThat(boards.get(0).getStage()).isNull();
-        assertThat(boards.get(1).getStage().getAnimalCode()).isEqualTo("RAT");
+        assertThat(boards.get(1).getStage().getStageNo()).isEqualTo(1);
     }
 
     @Test

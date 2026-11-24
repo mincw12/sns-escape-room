@@ -79,14 +79,14 @@ public class RoomService {
         return new AnswerResultResponse(true, null, escape(progress, stage, now));
     }
 
-    /** 지금 방을 탈출하고 다음 방에 들어간다. 들어간 방을 돌려주고, 마지막 방이었으면 null */
+    /** 지금 방을 탈출하고 같은 부의 다음 방에 들어간다. 들어간 방을 돌려주고, 부의 마지막 방이었으면 null */
     private StageResponse escape(StageProgress progress, Stage stage, LocalDateTime now) {
         progress.escape(now);
         // 회원당 진행 중인 방은 하나(DB UNIQUE). Hibernate 는 flush 때 INSERT 를 UPDATE 보다 먼저 보내므로,
         // 탈출(UPDATE)을 먼저 DB 에 반영한 뒤 다음 방(INSERT)을 저장해야 UNIQUE 에 걸리지 않는다.
         stageProgressRepository.flush();
 
-        return stageRepository.findFirstByStageNoGreaterThanOrderByStageNoAsc(stage.getStageNo())
+        return stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(stage.getPartNo(), stage.getStageNo())
                 .map(next -> {
                     stageProgressRepository.save(StageProgress.start(progress.getMember(), next, now));
                     return StageResponse.of(next);

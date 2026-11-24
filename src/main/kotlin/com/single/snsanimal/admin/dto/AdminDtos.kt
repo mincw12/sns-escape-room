@@ -46,9 +46,9 @@ data class StageAnswerRequest(
     val answer: String?,
 )
 
-/** 등록된 정답. answer 는 정규화(공백 제거·소문자)된 저장값 — 관리자 전용 응답 */
+/** 정답 등록 결과. 관리자 응답에도 정답 값은 담지 않는다 (docs/SCHEMA.md) — 개수만 */
 data class StageAnswerResponse(
-    val id: Long,
     val stageId: Long,
-    val answer: String,
+    /** 이 방에 등록된 정답(표기) 개수 */
+    val answerCount: Long,
 )
