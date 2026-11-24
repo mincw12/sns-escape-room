@@ -13,12 +13,15 @@
         formError.hidden = !text;
     }
 
-    /** 로그인 후 첫 화면 = 게시판 (첫 탭 = 전체 게시판) */
-    const LANDING_PAGE = '/';
+    /** 로그인 후 첫 화면: 1단계(튜토리얼)를 깼으면 전체 게시판, 아니면 방탈출 (PLAN.md 5-4-1) */
+    async function landingPage() {
+        const me = await Api.me();
+        return me && me.snsUnlocked ? '/' : '/room';
+    }
 
     // 이미 로그인된 상태(쿠키가 살아 있음)로 들어오면 바로 이동
-    Api.restoreSession().then((tokens) => {
-        if (tokens) location.replace(LANDING_PAGE);
+    Api.restoreSession().then(async (tokens) => {
+        if (tokens) location.replace(await landingPage());
     });
 
     form.addEventListener('submit', async (event) => {
@@ -36,7 +39,7 @@
         try {
             const tokens = await Api.post('/api/auth/login', { loginId, password });
             Api.setSession(tokens);
-            location.href = LANDING_PAGE;
+            location.href = await landingPage();
         } catch (e) {
             showError(e.message);
             form.password.value = '';

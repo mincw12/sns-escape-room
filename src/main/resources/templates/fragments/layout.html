@@ -15,6 +15,7 @@
 <!--
     상단 메뉴 막대. active = 지금 화면
       'board' / 'room' / 'home' : 로그인한 화면 → 게시판 · 방탈출 · 내 정보 · 로그아웃 (지금 화면 메뉴를 강조)
+                                  게시판은 1단계를 깬 뒤에만 보인다 (nav.js)
       'guest'          : 로그인 전 화면 → 로그인 · 회원가입
     서버가 처음부터 그리므로 JS 를 기다리지 않고 바로 보인다. 로그아웃 버튼 동작만 nav.js 가 붙인다.
 -->
@@ -26,7 +27,8 @@
         </a>
         <div class="site-header-actions">
             <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
-                <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
+                <!-- 1단계(튜토리얼)를 깨기 전에는 숨긴다. nav.js 가 /api/members/me 의 snsUnlocked 를 보고 보여 준다 -->
+                <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null" data-requires-sns hidden>게시판</a>
                 <a th:href="@{/room}" th:attr="aria-current=${active == 'room'} ? 'page' : null">방탈출</a>
                 <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보</a>
                 <button type="button" class="btn-text" id="nav-logout">로그아웃</button>

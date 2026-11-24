@@ -73,6 +73,19 @@ class BoardServiceTest {
                 .thenReturn(true);
         lenient().when(stageProgressRepository.existsByMemberIdAndStageIdAndStatus(OTHER, RAT_ROOM, StageProgressStatus.IN_PROGRESS))
                 .thenReturn(true);
+        // 기본: 둘 다 1단계(튜토리얼)를 깼다 → 게시판이 열려 있다
+        lenient().when(stageProgressRepository.hasClearedTutorial(ME)).thenReturn(true);
+        lenient().when(stageProgressRepository.hasClearedTutorial(OTHER)).thenReturn(true);
+    }
+
+    // ---------- 1단계를 깨기 전 잠금 (PLAN.md 5-4-1) ----------
+
+    @Test
+    void 튜토리얼을_깨기_전에는_전체_게시판도_막는다() {
+        given(stageProgressRepository.hasClearedTutorial(ME)).willReturn(false);
+
+        assertError(() -> boardService.feed(ME, null, null, null), ErrorCode.SNS_LOCKED);
+        assertError(() -> boardService.myBoards(ME), ErrorCode.SNS_LOCKED);
     }
 
     private static Member member(long id) {

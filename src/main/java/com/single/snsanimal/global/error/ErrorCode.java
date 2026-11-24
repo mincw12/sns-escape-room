@@ -26,16 +26,24 @@ public enum ErrorCode {
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_002", "글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "BOARD_003", "댓글을 찾을 수 없습니다."),
     NOT_AUTHOR(HttpStatus.FORBIDDEN, "BOARD_004", "본인이 작성한 글·댓글만 수정하거나 삭제할 수 있습니다."),
+    SNS_LOCKED(HttpStatus.FORBIDDEN, "BOARD_005", "1단계(튜토리얼)를 깨면 게시판이 열려요."),
 
     // 방탈출
     NO_ROOM_IN_PROGRESS(HttpStatus.NOT_FOUND, "ROOM_001", "지금 진행 중인 방이 없어요."),
     ANSWER_NOT_READY(HttpStatus.CONFLICT, "ROOM_002", "아직 이 방의 정답이 준비되지 않았어요. 나중에 다시 시도해주세요."),
     ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_003", "시도 횟수를 모두 썼어요. 초기화 시각 이후에 다시 제출해주세요."),
+    NOT_TURTLE_SOUP(HttpStatus.BAD_REQUEST, "ROOM_004", "이 방에서는 질문할 수 없어요."),
+    JUDGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "ROOM_005", "뮤즈가 이 질문은 판단하지 못했어요. 예나 아니오로 답할 수 있게 다른 말로 물어봐 주세요."),
+    NO_MORE_HINTS(HttpStatus.CONFLICT, "ROOM_006", "더 열 수 있는 힌트가 없어요."),
+    NO_DIALOGUE(HttpStatus.NOT_FOUND, "ROOM_007", "이 방에는 뮤즈와의 대화가 없어요."),
+    DIALOGUE_FINISHED(HttpStatus.CONFLICT, "ROOM_008", "대화가 이미 끝났어요."),
+    TUTORIAL_NOT_FINISHED(HttpStatus.CONFLICT, "ROOM_009", "뮤즈와의 대화를 먼저 끝까지 나눠 주세요."),
 
     // 관리자
     RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),
     STAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_002", "방을 찾을 수 없습니다."),
     DUPLICATE_STAGE_ANSWER(HttpStatus.CONFLICT, "ADMIN_003", "이미 등록된 정답입니다."),
+    INVALID_DIALOGUE(HttpStatus.BAD_REQUEST, "ADMIN_004", "대본 형식이 올바르지 않습니다. 마지막 단계만 선택지가 없어야 하고, 모든 단계에 뮤즈 대사가 있어야 합니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

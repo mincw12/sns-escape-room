@@ -3,7 +3,12 @@ package com.single.snsanimal.stage;
 import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.stage.dto.AnswerResultResponse;
 import com.single.snsanimal.stage.dto.AnswerSubmitRequest;
+import com.single.snsanimal.stage.dto.DialogueReplyRequest;
+import com.single.snsanimal.stage.dto.DialogueResponse;
+import com.single.snsanimal.stage.dto.HintsResponse;
 import com.single.snsanimal.stage.dto.RoomResponse;
+import com.single.snsanimal.stage.dto.TurtleSoupAnswerResponse;
+import com.single.snsanimal.stage.dto.TurtleSoupAskRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -15,27 +20,66 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
+/** 방탈출. 모든 API 는 "지금 진행 중인 방"에만 쓴다 — 다른 방은 열 수 없다 (PLAN.md 5-4) */
 @Tag(name = "Room", description = "방탈출")
 @RestController
-@RequestMapping("/api/rooms")
+@RequestMapping("/api/rooms/current")
 @RequiredArgsConstructor
 public class RoomController {
 
     private final RoomService roomService;
+    private final DialogueService dialogueService;
+    private final TurtleSoupService turtleSoupService;
 
-    @Operation(summary = "지금 있는 방", description = "방 정보, 퍼즐 본문, 남은 시도 횟수. 정답은 내려주지 않는다. 모든 방을 탈출했으면 stage = null")
-    @GetMapping("/current")
+    @Operation(summary = "지금 있는 방", description = "문제, 맞혀야 할 것, 뮤즈의 말(시작), 남은 시도, 연 힌트. 정답·진상은 내려주지 않는다. 모든 방을 탈출했으면 stage = null")
+    @GetMapping
     public RoomResponse currentRoom(@AuthenticationPrincipal AuthMember me) {
         return roomService.currentRoom(me.memberId());
     }
 
     @Operation(summary = "정답 제출", description = """
             공백 제거·소문자로 맞춰 비교한다. 첫 시도부터 1시간 동안 10번까지.
-            맞히면 지금 방을 탈출하고 다음 방에 들어간다 (nextStage, 마지막 방이면 null).
-            ROOM_001 진행 중인 방 없음 · ROOM_002 정답 미등록 · ROOM_003 횟수 초과 (기록되지 않음)""")
-    @PostMapping("/current/answers")
+            맞히면 뮤즈의 말(풀었을 때)과 함께 지금 방을 탈출하고 다음 방에 들어간다 (nextStage, 부의 마지막 방이면 null).
+            ROOM_001 진행 중인 방 없음 · ROOM_002 정답 미등록 · ROOM_003 횟수 초과 · ROOM_009 튜토리얼 대화 미완료 (모두 기록되지 않음)""")
+    @PostMapping("/answers")
     public AnswerResultResponse submit(@AuthenticationPrincipal AuthMember me,
                                        @Valid @RequestBody AnswerSubmitRequest request) {
         return roomService.submit(me.memberId(), request.getAnswer());
+    }
+
+    @Operation(summary = "힌트 하나 더 열기", description = "앞에서부터 하나씩. 연 힌트 전부를 돌려준다. ROOM_006 더 없음")
+    @PostMapping("/hints")
+    public HintsResponse openHint(@AuthenticationPrincipal AuthMember me) {
+        return roomService.openHint(me.memberId());
+    }
+
+    @Operation(summary = "뮤즈와의 대화", description = "지금 단계까지의 뮤즈 대사와 지금 고를 수 있는 문장(자동완성 후보). 대본 뒷부분은 내려주지 않는다")
+    @GetMapping("/dialogue")
+    public DialogueResponse dialogue(@AuthenticationPrincipal AuthMember me) {
+        return dialogueService.current(me.memberId());
+    }
+
+    @Operation(summary = "대화에서 문장 고르기", description = "replies 중 replyIndex 번째를 골라 다음 단계로. ROOM_007 대화 없음 · ROOM_008 이미 끝남")
+    @PostMapping("/dialogue")
+    public DialogueResponse reply(@AuthenticationPrincipal AuthMember me,
+                                  @Valid @RequestBody DialogueReplyRequest request) {
+        return dialogueService.reply(me.memberId(), request.getReplyIndex());
+    }
+
+    @Operation(summary = "바다거북 스프: 내 질문 목록", description = "2·4·6단계에서만. ROOM_004 바다거북 스프 방이 아님")
+    @GetMapping("/questions")
+    public List<TurtleSoupAnswerResponse> questions(@AuthenticationPrincipal AuthMember me) {
+        return turtleSoupService.history(me.memberId());
+    }
+
+    @Operation(summary = "바다거북 스프: 질문하기", description = """
+            뮤즈가 예 / 아니오 / 상관없음 (/ 그건 답할 수 없어요) 중 하나로만 답한다.
+            지금은 예상 질문표에 있는 질문만 판정한다 (AI 판정관은 MVP 5-1). ROOM_005 판정하지 못함 (기록되지 않음)""")
+    @PostMapping("/questions")
+    public TurtleSoupAnswerResponse ask(@AuthenticationPrincipal AuthMember me,
+                                        @Valid @RequestBody TurtleSoupAskRequest request) {
+        return turtleSoupService.ask(me.memberId(), request.getQuestion());
     }
 }

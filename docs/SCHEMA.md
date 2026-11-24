@@ -8,7 +8,7 @@
 | 파일 | 내용 |
 |---|---|
 | `V1__create_member.sql` | 회원·인증 (A안 그대로, `status` 에서 ONBOARDING 만 제거) |
-| `V2__create_stage.sql` | 방(`stage`: 부 번호 `part_no`, 단계 `stage_no`, 종류 `stage_type`, 퍼즐), 정답(`stage_answer`), 진행 상태(`stage_progress`), 정답 제출 기록(`answer_attempt`) |
+| `V2__create_stage.sql` | 방(`stage`: 부·단계·종류, 문제 글, 맞혀야 할 것, 뮤즈의 말, 바다거북 스프 진상), 정답(`stage_answer`), 힌트(`stage_hint`), 예상 질문표(`stage_expected_question`), 뮤즈 대화 대본(`stage_dialogue`), 진행 상태(`stage_progress`: 시도 구간·대화 위치·연 힌트 수), 정답 제출 기록(`answer_attempt`), 바다거북 스프 질문 기록(`turtle_soup_question`) |
 | `V3__create_board.sql` | 게시판 (`post.stage_id`, NULL = 전체 게시판, 값 = 1부 채팅방의 그 단계 채팅방. `post.spoiler` = 깬 뒤에 쓴 글) |
 | `V4__seed_stage.sql` | 1부 방 7개 (1 튜토리얼, 2·4·6 바다거북 스프, 3·5 퍼즐, 7 마무리), 퍼즐은 자리표시 |
 
@@ -32,6 +32,23 @@
   깬 뒤에 쓴 글은 작성 순간에 정해지므로 `post.spoiler` 로 저장한다 (값을 쓰는 동작은 MVP 5번).
 
 초안을 확인용 MySQL 8.4 에 적용해서 위 제약이 의도대로 막고 허용하는지 확인했다 (2026-11-24).
+
+## 방 콘텐츠를 넣는 방법 — 관리자 API (2026-11-25)
+
+원고(`story/`, git 제외)는 공개 저장소에 없다. V4 시드는 방의 틀(부·단계·종류)만 만든다.
+배포 서버에서 관리자 계정으로 Swagger 를 열고, 방마다 아래 순서로 넣는다. 응답에는 원고 내용을 다시 담지 않는다 (개수만).
+
+| 순서 | API | 내용 |
+|---|---|---|
+| 1 | `PUT /api/admin/stages/{id}/content` | 문제 글, 맞혀야 할 것, 뮤즈의 말(시작·풀었을 때), 힌트 (통째로 바꿈) |
+| 2 | `POST /api/admin/stages/{id}/answers` | 정답 (표기마다 한 번씩: 등불, 무인등불, 작은등불) |
+| 3 | `PUT /api/admin/stages/{id}/turtle-soup` | 2·4·6단계만: 진상, 예상 질문표 (판정 `YES`/`NO`/`IRRELEVANT`/`UNANSWERABLE`) |
+| 4 | `PUT /api/admin/stages/{id}/dialogue` | 대화가 있는 방: 대본 `steps: [{muse: [...], replies: [...]}]`. 마지막 단계만 replies 가 비어 있다. `{nickname}` 치환 |
+
+- **진상(`stage.truth`)** 은 판정관에게만 넘기고 어떤 응답에도 담지 않는다. 뮤즈의 '풀었을 때' 말은 탈출 응답에만 담는다.
+- **대화 진행:** `stage_progress.dialogue_step` 만 저장한다. 서버는 지금 단계까지의 대사만 내려주므로 대본 뒷부분(튜토리얼은 정답 포함)이 미리 노출되지 않는다.
+  플레이어가 고른 문장은 저장하지 않고 화면이 브라우저에 기억한다.
+- **판정관:** `TurtleSoupJudge` 인터페이스. 지금 구현은 `ExpectedQuestionJudge` (예상 질문표와 공백·문장부호 무시 비교). AI 판정관은 MVP 5-1.
 
 ## 정답을 넣는 방법 — [결정] 관리자 API
 

@@ -625,6 +625,161 @@ input[readonly] {
     overflow-wrap: anywhere;
 }
 
+/* 뮤즈의 말 */
+.muse-say {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    color: var(--color-text);
+    background: var(--color-primary-soft);
+    border-left: 3px solid var(--color-primary);
+    border-radius: 4px;
+    white-space: pre-wrap;
+}
+
+.puzzle-question {
+    margin: 12px 0 0;
+    font-weight: 700;
+}
+
+.room-locked {
+    margin: 12px 0 0;
+}
+
+/* 힌트 */
+.hints {
+    margin-top: 12px;
+}
+
+.hint-list {
+    margin: 0 0 4px;
+    padding-left: 20px;
+    font-size: 14px;
+    color: var(--color-muted);
+}
+
+/* 뮤즈와의 대화 (채팅 말풍선 + 자동완성) */
+.dialogue {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+}
+
+.chat {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 420px;
+    margin: 0 0 12px;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.chat-line {
+    max-width: 85%;
+    padding: 8px 12px;
+    font-size: 14px;
+    border-radius: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-muse {
+    align-self: flex-start;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+}
+
+.chat-me {
+    align-self: flex-end;
+    color: #fff;
+    background: var(--color-primary);
+}
+
+.chat-system {
+    align-self: center;
+    font-size: 13px;
+    color: var(--color-error);
+}
+
+.chat-form {
+    position: relative;
+}
+
+.chat-suggest {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    left: 0;
+    z-index: 5;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+}
+
+.chat-suggest-item {
+    padding: 8px 10px;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.chat-suggest-item:hover, .chat-suggest-item[aria-selected="true"] {
+    background: var(--color-primary-soft);
+}
+
+/* 바다거북 스프 질문 */
+.soup {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+}
+
+.soup-list {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.soup-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    font-size: 14px;
+    background: var(--color-bg);
+    border-radius: 8px;
+}
+
+.soup-question {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.soup-verdict {
+    flex: 0 0 auto;
+    font-weight: 700;
+}
+
+.soup-verdict-yes {
+    color: var(--color-success);
+}
+
+.soup-verdict-no {
+    color: var(--color-error);
+}
+
+.soup-verdict-irrelevant, .soup-verdict-unanswerable {
+    color: var(--color-muted);
+}
+
 .answer-form {
     margin-top: 14px;
     padding-top: 14px;

@@ -47,6 +47,7 @@ public class BoardService {
 
     /** 내가 들어갈 수 있는 게시판 = 전체 게시판 + 지금 있는 방. 화면의 첫 탭은 전체 게시판 */
     public List<BoardResponse> myBoards(Long memberId) {
+        accessPolicy.assertSnsUnlocked(memberId);
         List<BoardResponse> boards = new ArrayList<>();
         boards.add(BoardResponse.allBoard());
         stageProgressRepository.findInProgressWithStage(memberId)

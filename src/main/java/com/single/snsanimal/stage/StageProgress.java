@@ -55,6 +55,14 @@ public class StageProgress extends BaseTimeEntity {
      */
     private LocalDateTime windowStartedAt;
 
+    /** 뮤즈와의 대화를 어디까지 진행했는지 (DialogueScript 의 단계 번호, PLAN.md 5-7) */
+    @Column(nullable = false)
+    private int dialogueStep;
+
+    /** 연 힌트 개수 (앞에서부터) */
+    @Column(nullable = false)
+    private int hintsOpened;
+
     private StageProgress(Member member, Stage stage, LocalDateTime now) {
         this.member = member;
         this.stage = stage;
@@ -93,6 +101,16 @@ public class StageProgress extends BaseTimeEntity {
         if (!isWindowOpen(now)) {
             this.windowStartedAt = now;
         }
+    }
+
+    /** 뮤즈와의 대화에서 한 단계 나아간다 */
+    public void advanceDialogue() {
+        this.dialogueStep++;
+    }
+
+    /** 힌트를 하나 더 연다 */
+    public void openHint() {
+        this.hintsOpened++;
     }
 
     /** 정답을 맞혀 방을 나간다. 다음 방 진행 행은 서비스가 만든다 */

@@ -49,7 +49,8 @@ public class MemberService {
                 .map(progress -> StageResponse.of(progress.getStage()))
                 .orElse(null);
         return new MeResponse(member.getId(), member.getLoginId(), member.getEmail(), member.getNickname(),
-                member.getRole(), member.getStatus(), currentStage);
+                member.getRole(), member.getStatus(), currentStage,
+                stageProgressRepository.hasClearedTutorial(memberId));
     }
 
     /** 실시간 아이디 확인. 예약어면 400, 사용 중(탈퇴 보관 포함)이면 available = false */

@@ -19,6 +19,7 @@ class ApiError extends Error {
 const Api = (() => {
     let accessToken = null;
     let refreshing = null; // 재발급 요청이 동시에 여러 번 나가지 않게 공유하는 Promise
+    let meRequest = null;  // Api.me() 결과를 페이지 안에서 공유
 
     async function send(method, url, body) {
         const headers = {};
@@ -100,6 +101,23 @@ const Api = (() => {
 
         /** 페이지가 열릴 때 호출: 쿠키가 살아 있으면 로그인 상태 복구 (TokenResponse), 아니면 null */
         restoreSession: refresh,
+
+        /**
+         * 내 정보 (/api/members/me). 한 페이지에서 여러 곳(상단 메뉴, 화면 JS)이 불러도 요청은 한 번만 보낸다.
+         * 로그인 상태가 아니면 null.
+         */
+        me() {
+            if (!meRequest) {
+                meRequest = (accessToken ? Promise.resolve(true) : refresh())
+                    .then((ok) => (ok ? request('GET', '/api/members/me') : null))
+                    .catch(() => null)
+                    .then((me) => {
+                        if (!me) meRequest = null; // 로그인 전 결과는 기억하지 않는다 (로그인 직후 다시 물을 수 있게)
+                        return me;
+                    });
+            }
+            return meRequest;
+        },
 
         async logout() {
             try {

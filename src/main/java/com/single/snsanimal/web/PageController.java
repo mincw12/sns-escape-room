@@ -20,7 +20,7 @@ public class PageController {
         return "board";
     }
 
-    /** 방탈출: 지금 있는 방의 퍼즐 + 같은 방 게시판 */
+    /** 방탈출: 지금 있는 방 (문제, 뮤즈와의 대화 / 바다거북 스프 질문, 정답 제출). 1단계를 깨기 전 첫 화면 */
     @GetMapping("/room")
     public String room() {
         return "room";

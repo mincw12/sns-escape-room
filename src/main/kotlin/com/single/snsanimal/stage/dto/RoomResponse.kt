@@ -1,19 +1,35 @@
 package com.single.snsanimal.stage.dto
 
+import com.single.snsanimal.stage.Verdict
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
 /**
- * 지금 있는 방 (방탈출 화면용). 퍼즐 본문은 그 방에 있는 사람에게만 내려준다. 정답은 절대 담지 않는다.
- * 모든 방을 탈출했으면 stage, puzzle, attempts 모두 null.
+ * 지금 있는 방 (방탈출 화면용). 그 방에 있는 사람에게만 내려준다. 정답·진상·풀었을 때 대사는 담지 않는다.
+ * 모든 방을 탈출했으면 stage 를 비롯한 값이 모두 null.
  */
 data class RoomResponse(
     val stage: StageResponse?,
+    /** 문제 글 */
     val puzzle: String?,
+    /** 맞혀야 할 것 (없으면 null) */
+    val question: String?,
+    /** 뮤즈의 말: 방에 들어왔을 때 (없으면 null) */
+    val museIntro: String?,
     val attempts: AttemptStatusResponse?,
-)
+    val hints: HintsResponse?,
+    /** 이 방에 뮤즈와의 대화가 있는지 (있으면 /api/rooms/current/dialogue) */
+    val hasDialogue: Boolean,
+) {
+    companion object {
+        @JvmStatic
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false)
+    }
+}
 
 /** 정답 시도 현황 (PLAN.md 5-3: 첫 시도부터 1시간 동안 최대 10번) */
 data class AttemptStatusResponse(
@@ -25,8 +41,14 @@ data class AttemptStatusResponse(
     val resetAt: LocalDateTime?,
 )
 
+/** 힌트: 연 것만 내용을 준다 */
+data class HintsResponse(
+    val total: Int,
+    val opened: List<String>,
+)
+
 data class AnswerSubmitRequest(
-    @field:Schema(example = "달빛")
+    @field:Schema(example = "등불")
     @field:NotBlank(message = "정답을 입력해주세요.")
     @field:Size(max = 100, message = "정답은 100자까지 입력할 수 있어요.")
     val answer: String?,
@@ -35,10 +57,54 @@ data class AnswerSubmitRequest(
 /**
  * 정답 제출 결과. 맞혔는지만 알려주고 정답 값은 담지 않는다.
  * - 틀림: correct = false, attempts = 남은 횟수
- * - 맞힘: correct = true, attempts = null, nextStage = 들어간 다음 방 (마지막 방이었으면 null)
+ * - 맞힘: correct = true, museSolved = 뮤즈의 말(풀었을 때), nextStage = 들어간 다음 방 (부의 마지막 방이었으면 null)
  */
 data class AnswerResultResponse(
     val correct: Boolean,
     val attempts: AttemptStatusResponse?,
+    val museSolved: String?,
     val nextStage: StageResponse?,
+)
+
+// ---------- 뮤즈와의 대화 (PLAN.md 5-7) ----------
+
+/**
+ * 대화 진행 상황. 지금까지 나온 뮤즈 대사와, 지금 고를 수 있는 문장만 준다 (뒷부분 대본은 내려주지 않는다).
+ * 플레이어가 고른 문장은 저장하지 않으므로, 화면이 지난 선택을 기억해서 보여 준다.
+ */
+data class DialogueResponse(
+    /** 대본이 몇 단계인지 (0 = 대화 없음) */
+    val totalSteps: Int,
+    /** 지금 단계 (0부터) */
+    val step: Int,
+    /** 0 ~ step 단계의 뮤즈 대사 (단계별 묶음). {nickname} 은 닉네임으로 바뀌어 있다 */
+    val museLines: List<List<String>>,
+    /** 지금 고를 수 있는 문장 (자동완성 후보). 끝났으면 빈 목록 */
+    val replies: List<String>,
+    val finished: Boolean,
+)
+
+data class DialogueReplyRequest(
+    /** replies 중 고른 문장의 번호 (0부터) */
+    @field:NotNull(message = "고를 문장을 선택해주세요.")
+    @field:Min(0)
+    val replyIndex: Int?,
+)
+
+// ---------- 바다거북 스프 (PLAN.md 5-6) ----------
+
+data class TurtleSoupAskRequest(
+    @field:Schema(example = "등대에 다른 사람이 있었나요?")
+    @field:NotBlank(message = "질문을 입력해주세요.")
+    @field:Size(max = 300, message = "질문은 300자까지 쓸 수 있어요.")
+    val question: String?,
+)
+
+/** 질문 하나와 판정. 자유 문장 없이 Verdict 하나만 */
+data class TurtleSoupAnswerResponse(
+    val question: String,
+    val verdict: Verdict,
+    /** 뮤즈가 하는 말 ("예" / "아니오" / "상관없음" / "그건 답할 수 없어요") */
+    val verdictText: String,
+    val askedAt: LocalDateTime,
 )

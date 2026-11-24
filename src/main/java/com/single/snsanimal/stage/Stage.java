@@ -11,7 +11,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * 방(단계). 부(部)에 속하고, 부 안에서 stageNo 순서로 진행한다. 화면에는 'N단계'로만 보인다 (PLAN.md 5-1).
- * 마스터 데이터라 V4 시드로 채우고, id 는 시드에서 직접 지정한다. 정답은 StageAnswer 에 따로 있다.
+ * 방의 틀은 V4 시드로 만들고, 내용(문제·뮤즈의 말·진상)은 관리자 API 로 넣는다 — 원고는 공개 저장소에 두지 않는다.
+ * 정답은 StageAnswer, 힌트는 StageHint, 예상 질문표는 ExpectedQuestion, 대화 대본은 StageDialogueLine 에 있다.
  */
 @Getter
 @Entity
@@ -31,7 +32,40 @@ public class Stage {
     @Column(nullable = false, length = 20)
     private StageType stageType;
 
-    /** 퍼즐 본문. 방에 들어온 사람에게만 내려준다 */
+    /** 플레이어에게 보이는 문제 글. 방에 들어온 사람에게만 내려준다 */
     @Column(nullable = false, columnDefinition = "TEXT")
     private String puzzle;
+
+    /** 맞혀야 할 것 (예: "등대지기는 어디로 갔을까?") */
+    @Column(length = 200)
+    private String question;
+
+    /** 뮤즈의 말: 방에 들어왔을 때 */
+    @Column(length = 1000)
+    private String museIntro;
+
+    /** 뮤즈의 말: 풀었을 때. 탈출 응답에만 담는다 */
+    @Column(length = 1000)
+    private String museSolved;
+
+    /** 바다거북 스프의 진상. 서버에서만 쓴다 (AI 판정관 프롬프트). 어떤 응답에도 담지 않는다 */
+    @Column(columnDefinition = "TEXT")
+    private String truth;
+
+    public boolean isTurtleSoup() {
+        return stageType == StageType.TURTLE_SOUP;
+    }
+
+    /** 관리자: 방 내용 바꾸기 */
+    public void updateContent(String puzzle, String question, String museIntro, String museSolved) {
+        this.puzzle = puzzle;
+        this.question = question;
+        this.museIntro = museIntro;
+        this.museSolved = museSolved;
+    }
+
+    /** 관리자: 바다거북 스프 진상 */
+    public void updateTruth(String truth) {
+        this.truth = truth;
+    }
 }

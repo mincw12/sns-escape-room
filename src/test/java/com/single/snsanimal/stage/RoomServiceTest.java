@@ -41,6 +41,8 @@ class RoomServiceTest {
     @Mock StageRepository stageRepository;
     @Mock StageAnswerRepository stageAnswerRepository;
     @Mock AnswerAttemptRepository answerAttemptRepository;
+    @Mock StageHintRepository stageHintRepository;
+    @Mock StageDialogueLineRepository stageDialogueLineRepository;
 
     RoomService roomService;
     Member member;
@@ -51,7 +53,7 @@ class RoomServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         roomService = new RoomService(stageProgressRepository, stageRepository, stageAnswerRepository,
-                answerAttemptRepository, clock);
+                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, clock);
         member = Member.signup("user1", "user1@test.com", "hash", "user1");
         ReflectionTestUtils.setField(member, "id", 1L);
         first = stage(1L, 1, StageType.TUTORIAL);
@@ -283,5 +285,78 @@ class RoomServiceTest {
         assertThat(result.getNextStage()).isNull();
         assertThat(progress.getStatus()).isEqualTo(StageProgressStatus.ESCAPED);
         verify(stageProgressRepository, never()).save(any());
+    }
+
+    @Test
+    void 맞히면_뮤즈의_풀었을_때_대사를_준다() {
+        ReflectionTestUtils.setField(first, "museSolved", "정답이에요!");
+        givenLocked(progress(null));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        AnswerResultResponse result = roomService.submit(1L, "달빛");
+
+        assertThat(result.getMuseSolved()).isEqualTo("정답이에요!");
+    }
+
+    @Test
+    void 방_조회에는_풀었을_때_대사와_진상을_담지_않는다() {
+        ReflectionTestUtils.setField(first, "museSolved", "정답이에요!");
+        ReflectionTestUtils.setField(first, "truth", "진상");
+        ReflectionTestUtils.setField(first, "museIntro", "어서 오세요");
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getMuseIntro()).isEqualTo("어서 오세요");
+        assertThat(room.toString()).doesNotContain("정답이에요!", "진상");
+    }
+
+    // ---------- 튜토리얼: 대화를 끝내야 정답을 낼 수 있다 ----------
+
+    private static StageDialogueLine line(Stage stage, int step, StageDialogueLine.Kind kind, String text) {
+        return StageDialogueLine.of(stage, step, kind, 0, text);
+    }
+
+    @Test
+    void 튜토리얼_대화를_끝내지_않으면_정답을_거절하고_기록하지_않는다() {
+        givenLocked(progress(null)); // dialogueStep = 0
+        given(stageDialogueLineRepository.findByStage(1L)).willReturn(List.of(
+                line(first, 0, StageDialogueLine.Kind.MUSE, "안녕하세요"),
+                line(first, 0, StageDialogueLine.Kind.REPLY, "안녕"),
+                line(first, 1, StageDialogueLine.Kind.MUSE, "정답은 달빛이에요")));
+
+        assertThatThrownBy(() -> roomService.submit(1L, "달빛"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.TUTORIAL_NOT_FINISHED);
+        verify(answerAttemptRepository, never()).save(any());
+    }
+
+    @Test
+    void 튜토리얼_대화를_끝냈으면_정답을_낼_수_있다() {
+        StageProgress progress = progress(null);
+        progress.advanceDialogue(); // 마지막 단계(1)
+        givenLocked(progress);
+        given(stageDialogueLineRepository.findByStage(1L)).willReturn(List.of(
+                line(first, 0, StageDialogueLine.Kind.MUSE, "안녕하세요"),
+                line(first, 0, StageDialogueLine.Kind.REPLY, "안녕"),
+                line(first, 1, StageDialogueLine.Kind.MUSE, "정답은 달빛이에요")));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        assertThat(roomService.submit(1L, "달빛").getCorrect()).isTrue();
+    }
+
+    // ---------- 힌트 ----------
+
+    @Test
+    void 힌트는_앞에서부터_하나씩_연다() {
+        StageProgress progress = progress(null);
+        given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress));
+        given(stageHintRepository.findTexts(1L)).willReturn(List.of("힌트1", "힌트2"));
+
+        assertThat(roomService.openHint(1L).getOpened()).containsExactly("힌트1");
+        assertThat(roomService.openHint(1L).getOpened()).containsExactly("힌트1", "힌트2");
+        assertThatThrownBy(() -> roomService.openHint(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NO_MORE_HINTS);
     }
 }

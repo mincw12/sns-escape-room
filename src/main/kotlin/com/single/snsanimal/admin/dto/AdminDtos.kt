@@ -1,8 +1,11 @@
 package com.single.snsanimal.admin.dto
 
+import com.single.snsanimal.stage.Verdict
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
@@ -51,4 +54,76 @@ data class StageAnswerResponse(
     val stageId: Long,
     /** 이 방에 등록된 정답(표기) 개수 */
     val answerCount: Long,
+)
+
+// ---------- 방 콘텐츠 (원고는 공개 저장소에 두지 않고 이 API 로 넣는다) ----------
+
+/** 모든 방 공통: 문제 글, 맞혀야 할 것, 뮤즈의 말, 힌트. 보낸 값으로 통째로 바꾼다 */
+data class StageContentRequest(
+    @field:Schema(example = "자정, 섬의 등대 불이 처음으로 꺼졌다. …")
+    @field:NotBlank(message = "문제 글을 입력해주세요.")
+    @field:Size(max = 5000)
+    val puzzle: String?,
+    @field:Schema(example = "등대지기는 어디로 갔을까?")
+    @field:Size(max = 200)
+    val question: String?,
+    @field:Schema(example = "예나 아니오로 답할 수 있게 물어봐 주세요.")
+    @field:Size(max = 1000)
+    val museIntro: String?,
+    @field:Schema(example = "정답이에요!")
+    @field:Size(max = 1000)
+    val museSolved: String?,
+    @field:Schema(example = "[\"불이 꺼진 시각부터 생각해 보세요.\", \"등대지기는 혼자였을까요?\"]")
+    @field:Size(max = 10)
+    val hints: List<String>?,
+)
+
+/** 바다거북 스프(2·4·6단계) 전용: 진상과 예상 질문표. 보낸 값으로 통째로 바꾼다 */
+data class TurtleSoupContentRequest(
+    @field:Schema(example = "등대지기는 매일 밤 같은 시각에 불을 켰다. …")
+    @field:NotBlank(message = "진상을 입력해주세요.")
+    @field:Size(max = 10000)
+    val truth: String?,
+    @field:Valid
+    @field:NotNull
+    @field:Size(max = 200)
+    val expectedQuestions: List<ExpectedQuestionRequest>?,
+)
+
+data class ExpectedQuestionRequest(
+    @field:Schema(example = "등대에 다른 사람이 있었나요?")
+    @field:NotBlank
+    @field:Size(max = 300)
+    val question: String?,
+    @field:Schema(example = "NO")
+    @field:NotNull
+    val verdict: Verdict?,
+)
+
+/**
+ * 뮤즈와의 대화 대본 (1·3·5단계). 단계 순서대로. 마지막 단계만 replies 가 비어 있어야 한다 (대화의 끝).
+ * 뮤즈 대사의 {nickname} 은 플레이어 닉네임으로 바뀐다. 보낸 값으로 통째로 바꾼다.
+ */
+data class DialogueScriptRequest(
+    @field:Valid
+    @field:NotEmpty
+    @field:Size(max = 100)
+    val steps: List<DialogueStepRequest>?,
+)
+
+data class DialogueStepRequest(
+    @field:Schema(example = "[\"반가워요, {nickname}님. 저는 이 도시의 안내자 뮤즈예요.\"]")
+    @field:NotEmpty
+    @field:Size(max = 20)
+    val muse: List<String>?,
+    @field:Schema(example = "[\"여기는 어디죠?\", \"당신은 누구예요?\"]")
+    @field:Size(max = 20)
+    val replies: List<String>?,
+)
+
+/** 콘텐츠 등록 결과 (원고 내용은 다시 돌려주지 않는다) */
+data class StageContentResultResponse(
+    val stageId: Long,
+    /** 등록된 항목 개수 (힌트 수 / 예상 질문 수 / 대본 단계 수) */
+    val count: Int,
 )

@@ -13,4 +13,6 @@ data class MeResponse(
     val role: MemberRole,
     val status: MemberStatus,
     val currentStage: StageResponse?,
+    /** 1단계(튜토리얼)를 깼는지. false 면 화면이 게시판 메뉴를 숨기고 방탈출로 보낸다 (서버도 게시판 API 를 막는다) */
+    val snsUnlocked: Boolean,
 )

@@ -1,8 +1,9 @@
 /**
- * 방탈출 (/room): 지금 있는 방의 퍼즐(접기) + 정답 입력. PLAN.md 5-4-1
- * - 방 화면에는 게시판이 없다 (대화는 1부 채팅방). 방은 'N단계'로만 부른다 (stages.js)
- * - 퍼즐 접기 상태는 방마다 브라우저에 기억한다 (새 방에 들어가면 펼친 채로 시작)
- * - 정답 제출: 퍼즐 아래 (접혀 있어도 제출 가능). 맞았는지는 서버만 판단하고, 화면은 정답을 모른다
+ * 방탈출 (/room): 지금 있는 방. PLAN.md 5-4-1
+ * - 방은 'N단계'로만 부른다 (stages.js). 게시판은 없다
+ * - 문제 + 맞혀야 할 것 + 뮤즈의 말 + 힌트 (퍼즐 접기는 방마다 브라우저에 기억)
+ * - 단계 종류별: 튜토리얼·퍼즐 = 뮤즈와의 대화 (room-dialogue.js), 바다거북 스프 = 질문 (room-soup.js)
+ * - 정답 제출: 접혀 있어도 제출 가능. 맞았는지는 서버만 판단한다. 튜토리얼은 대화를 끝내야 정답칸이 열린다
  * - 남은 시도: "남은 시도 7/10 · 11:05에 초기화". 초기화 시각이 되면 화면에서 다시 10번으로 바꾼다
  */
 (async () => {
@@ -22,7 +23,7 @@
     }
     $('room-loading').hidden = true;
 
-    // 모든 방을 탈출한 경우
+    // 부의 마지막 방까지 탈출한 경우
     if (!room.stage) {
         $('room-done').hidden = false;
         return;
@@ -32,7 +33,18 @@
     $('room-stage').textContent = Stages.caption(stage);
     $('room-title').textContent = Stages.name(stage);
     $('puzzle-text').textContent = room.puzzle; // 줄바꿈은 CSS(pre-wrap)로 살린다
+    showText('muse-intro', room.museIntro);
+    showText('puzzle-question', room.question && `Q. ${room.question}`);
     $('room').hidden = false;
+
+    Api.me().then((me) => {
+        $('sns-locked').hidden = !me || me.snsUnlocked;
+    });
+
+    function showText(id, text) {
+        $(id).textContent = text || '';
+        $(id).hidden = !text;
+    }
 
     // ---------- 퍼즐 접기 (방마다 기억) ----------
     const storageKey = `puzzle-collapsed:${stage.id}`;
@@ -59,6 +71,32 @@
 
     setCollapsed(readCollapsed());
     $('puzzle-toggle').addEventListener('click', () => setCollapsed(!$('puzzle').hidden));
+
+    // ---------- 힌트 (하나씩) ----------
+    function renderHints(hints) {
+        if (!hints || hints.total === 0) return;
+        $('hints').hidden = false;
+        $('hint-list').replaceChildren(...hints.opened.map((text) => {
+            const li = document.createElement('li');
+            li.textContent = text;
+            return li;
+        }));
+        const left = hints.total - hints.opened.length;
+        $('hint-open').hidden = left === 0;
+        $('hint-open').textContent = `💡 힌트 보기 (${hints.opened.length + 1}/${hints.total})`;
+    }
+
+    renderHints(room.hints);
+    $('hint-open').addEventListener('click', async () => {
+        $('hint-open').disabled = true;
+        try {
+            renderHints(await Api.post('/api/rooms/current/hints'));
+        } catch (e) {
+            $('hint-open').textContent = e.message;
+        } finally {
+            $('hint-open').disabled = false;
+        }
+    });
 
     // ---------- 정답 제출 · 남은 시도 ----------
     const form = $('answer-form');
@@ -107,7 +145,10 @@
     function showSuccess(result) {
         clearTimeout(resetTimer);
         form.hidden = true;
+        $('dialogue').hidden = true;
+        $('soup').hidden = true;
         $('answer-success-title').textContent = `🎉 정답! ${Stages.name(stage)}를 탈출했어요.`;
+        showText('muse-solved', result.museSolved && `뮤즈: “${result.museSolved}”`);
         if (result.nextStage) {
             $('answer-success-desc').textContent = `다음은 ${Stages.name(result.nextStage)}예요.`;
             $('answer-next').textContent = '다음 방으로';
@@ -115,11 +156,17 @@
             $('answer-success-desc').textContent = `${stage.partNo}부의 마지막 방까지 모두 탈출했어요!`;
             $('answer-next').textContent = '확인';
         }
+        if (stage.stageType === 'TUTORIAL') {
+            $('answer-success-desc').textContent += ' 이제 전체 게시판이 열렸어요.';
+        }
         $('answer-success').hidden = false;
         $('answer-next').focus();
     }
 
-    renderAttempts();
+    function openAnswerForm() {
+        form.hidden = false;
+        renderAttempts();
+    }
 
     $('answer-next').addEventListener('click', () => location.reload());
 
@@ -165,4 +212,22 @@
             }
         }
     });
+
+    // ---------- 단계 종류별 ----------
+    if (stage.stageType === 'TURTLE_SOUP') {
+        RoomSoup.start();
+    }
+    if (room.hasDialogue) {
+        // 튜토리얼은 대화를 끝내야 정답칸이 열린다 (서버도 ROOM_009 로 막는다). 다른 방은 바로 연다
+        if (stage.stageType !== 'TUTORIAL') openAnswerForm();
+        let opened = stage.stageType !== 'TUTORIAL';
+        await RoomDialogue.start(stage.id, () => {
+            if (!opened) {
+                opened = true;
+                openAnswerForm();
+            }
+        });
+    } else {
+        openAnswerForm();
+    }
 })();

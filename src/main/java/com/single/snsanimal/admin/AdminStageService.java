@@ -1,20 +1,32 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.admin.dto.DialogueStepRequest;
+import com.single.snsanimal.admin.dto.ExpectedQuestionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
+import com.single.snsanimal.admin.dto.StageContentResultResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.AnswerNormalizer;
+import com.single.snsanimal.stage.ExpectedQuestion;
+import com.single.snsanimal.stage.ExpectedQuestionRepository;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageAnswer;
 import com.single.snsanimal.stage.StageAnswerRepository;
+import com.single.snsanimal.stage.StageDialogueLine;
+import com.single.snsanimal.stage.StageDialogueLineRepository;
+import com.single.snsanimal.stage.StageHint;
+import com.single.snsanimal.stage.StageHintRepository;
 import com.single.snsanimal.stage.StageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * 관리자: 방 정답 등록 (PLAN.md 5-2).
- * 정답은 공개 저장소(시드)에 넣지 않고 배포 서버에서 이 API 로 넣는다.
+ * 관리자: 방 콘텐츠 등록 (PLAN.md 5-2). 이야기·퍼즐·정답 원고는 공개 저장소에 두지 않고,
+ * 배포 서버에서 이 API 들로 넣는다 (Swagger). 응답에는 원고 내용을 다시 담지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -23,11 +35,13 @@ public class AdminStageService {
 
     private final StageRepository stageRepository;
     private final StageAnswerRepository stageAnswerRepository;
+    private final StageHintRepository stageHintRepository;
+    private final ExpectedQuestionRepository expectedQuestionRepository;
+    private final StageDialogueLineRepository stageDialogueLineRepository;
 
-    /** 정규화해서 저장한다. 같은 방에 여러 표기(예: "달빛", "moonlight")를 따로 등록할 수 있다 */
+    /** 정규화해서 저장한다. 같은 방에 여러 표기(예: "등불", "무인등불")를 따로 등록할 수 있다 */
     public StageAnswerResponse addAnswer(Long stageId, String rawAnswer) {
-        Stage stage = stageRepository.findById(stageId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.STAGE_NOT_FOUND));
+        Stage stage = stage(stageId);
 
         String normalized = AnswerNormalizer.normalize(rawAnswer);
         // NFKC 는 글자를 늘릴 수 있다 (예: "㎒" → "mhz") → 컬럼 길이 100 을 다시 확인
@@ -40,5 +54,80 @@ public class AdminStageService {
 
         stageAnswerRepository.save(StageAnswer.of(stage, normalized));
         return new StageAnswerResponse(stageId, stageAnswerRepository.countByStageId(stageId));
+    }
+
+    /** 문제 글·맞혀야 할 것·뮤즈의 말·힌트를 통째로 바꾼다. count = 힌트 수 */
+    public StageContentResultResponse updateContent(Long stageId, String puzzle, String question,
+                                                    String museIntro, String museSolved, List<String> hints) {
+        Stage stage = stage(stageId);
+        List<String> hintTexts = nonBlank(hints == null ? List.of() : hints);
+        stage.updateContent(puzzle.strip(), blankToNull(question), blankToNull(museIntro), blankToNull(museSolved));
+
+        stageHintRepository.deleteByStage(stageId);
+        for (int i = 0; i < hintTexts.size(); i++) {
+            stageHintRepository.save(StageHint.of(stage, i + 1, hintTexts.get(i)));
+        }
+        return new StageContentResultResponse(stageId, hintTexts.size());
+    }
+
+    /** 바다거북 스프 진상과 예상 질문표를 통째로 바꾼다. count = 예상 질문 수 */
+    public StageContentResultResponse updateTurtleSoup(Long stageId, String truth, List<ExpectedQuestionRequest> questions) {
+        Stage stage = stage(stageId);
+        if (!stage.isTurtleSoup()) {
+            throw new BusinessException(ErrorCode.NOT_TURTLE_SOUP);
+        }
+        stage.updateTruth(truth.strip());
+
+        expectedQuestionRepository.deleteByStage(stageId);
+        for (int i = 0; i < questions.size(); i++) {
+            ExpectedQuestionRequest q = questions.get(i);
+            expectedQuestionRepository.save(ExpectedQuestion.of(stage, i + 1, q.getQuestion().strip(), q.getVerdict()));
+        }
+        return new StageContentResultResponse(stageId, questions.size());
+    }
+
+    /**
+     * 뮤즈와의 대화 대본을 통째로 바꾼다. count = 단계 수.
+     * 모든 단계에 뮤즈 대사가 있어야 하고, 마지막 단계만 선택지가 없어야 한다 (중간에 끝나면 뒤 단계에 갈 수 없다).
+     */
+    public StageContentResultResponse updateDialogue(Long stageId, List<DialogueStepRequest> steps) {
+        Stage stage = stage(stageId);
+        List<StageDialogueLine> lines = new ArrayList<>();
+        for (int stepNo = 0; stepNo < steps.size(); stepNo++) {
+            DialogueStepRequest step = steps.get(stepNo);
+            List<String> muse = nonBlank(step.getMuse() == null ? List.of() : step.getMuse());
+            List<String> replies = nonBlank(step.getReplies() == null ? List.of() : step.getReplies());
+            boolean last = stepNo == steps.size() - 1;
+            if (muse.isEmpty() || replies.isEmpty() != last) {
+                throw new BusinessException(ErrorCode.INVALID_DIALOGUE);
+            }
+            for (int i = 0; i < muse.size(); i++) {
+                lines.add(StageDialogueLine.of(stage, stepNo, StageDialogueLine.Kind.MUSE, i, muse.get(i)));
+            }
+            for (int i = 0; i < replies.size(); i++) {
+                lines.add(StageDialogueLine.of(stage, stepNo, StageDialogueLine.Kind.REPLY, i, replies.get(i)));
+            }
+        }
+        stageDialogueLineRepository.deleteByStage(stageId);
+        stageDialogueLineRepository.saveAll(lines);
+        return new StageContentResultResponse(stageId, steps.size());
+    }
+
+    private Stage stage(Long stageId) {
+        return stageRepository.findById(stageId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STAGE_NOT_FOUND));
+    }
+
+    /** 빈 줄은 버리고 앞뒤 공백을 지운다. 500자를 넘으면 거절 */
+    private static List<String> nonBlank(List<String> texts) {
+        List<String> result = texts.stream().filter(t -> t != null && !t.isBlank()).map(String::strip).toList();
+        if (result.stream().anyMatch(t -> t.length() > 500)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return result;
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 }

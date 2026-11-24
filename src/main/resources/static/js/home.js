@@ -21,7 +21,9 @@
         $('loginId').textContent = me.loginId;
         $('email').textContent = me.email;
         $('status').textContent = STATUS_TEXT[me.status] || me.status;
-        $('status-desc').textContent = '오늘도 방을 하나 풀어 볼까요?';
+        $('status-desc').textContent = me.snsUnlocked
+            ? '오늘도 방을 하나 풀어 볼까요?'
+            : '1단계에서 뮤즈와 대화를 마치면 전체 게시판이 열려요.';
 
         if (me.currentStage) {
             $('stage-name').textContent = Stages.name(me.currentStage);
