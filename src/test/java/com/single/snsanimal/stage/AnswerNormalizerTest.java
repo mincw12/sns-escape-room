@@ -1,6 +1,8 @@
 package com.single.snsanimal.stage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.text.Normalizer;
 
@@ -33,6 +35,23 @@ class AnswerNormalizerTest {
         String nfd = Normalizer.normalize("달빛", Normalizer.Form.NFD);
         assertThat(nfd).isNotEqualTo("달빛");
         assertThat(AnswerNormalizer.normalize(nfd)).isEqualTo("달빛");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"등불을 탔다.", "등불을 탔다!", "등불을 탔다?", "등불을 탔다…", "등불을 탔다~", "등불을 탔다 . ",
+            "등불을 탔다。", "등불을 탔다！？", "등불을 탔다...", "등불을 탔다,"})
+    void 끝_문장부호는_지운다(String raw) {
+        assertThat(AnswerNormalizer.normalize(raw)).isEqualTo("등불을탔다");
+    }
+
+    @Test
+    void 문장_가운데의_문장부호는_그대로_둔다() {
+        assertThat(AnswerNormalizer.normalize("바람이 불고, 등불을 탔다.")).isEqualTo("바람이불고,등불을탔다");
+    }
+
+    @Test
+    void 문장부호뿐이면_빈_문자열() {
+        assertThat(AnswerNormalizer.normalize(" ?! ")).isEmpty();
     }
 
     @Test

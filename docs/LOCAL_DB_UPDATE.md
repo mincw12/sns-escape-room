@@ -8,7 +8,7 @@
 | 파일 | 바뀐 것 |
 |---|---|
 | V1 | `member.last_login_at` 열, `member_sanction` · `admin_action_log` 테이블 |
-| V2 | `stage.question_autocomplete` 열, `stage_expected_question.parent_seq` 열, `stage_image` 테이블 (방 이미지) |
+| V2 | `stage.question_autocomplete` 열, `stage_expected_question.parent_seq` 열, `stage_image` 테이블 (방 이미지), `stage_answer.filter_only` 열 (스포 필터 전용 단어) |
 | V4 | 2단계만 `question_autocomplete = TRUE` |
 | (V3) | MVP 5 의 `post.review_part_no` · `comment.spoiler` 등. 로컬 DB 가 MVP 5 커밋 직전에 만들어졌을 수 있어서 **1단계에서 확인** |
 
@@ -29,6 +29,7 @@ SELECT version, checksum, success FROM flyway_schema_history ORDER BY installed_
 SHOW COLUMNS FROM post LIKE 'review_part_no';
 SHOW COLUMNS FROM comment LIKE 'spoiler';
 SHOW COLUMNS FROM member LIKE 'last_login_at';
+SHOW COLUMNS FROM stage_answer LIKE 'filter_only';
 ```
 
 - `review_part_no` 나 `comment.spoiler` 가 없으면 → 2단계의 **(V3)** 부분도 실행
@@ -44,6 +45,7 @@ ALTER TABLE member ADD COLUMN last_login_at DATETIME(6) NULL AFTER nickname_chan
 -- V2
 ALTER TABLE stage ADD COLUMN question_autocomplete BOOLEAN NOT NULL DEFAULT FALSE AFTER truth;
 ALTER TABLE stage_expected_question ADD COLUMN parent_seq INT NULL AFTER verdict;
+ALTER TABLE stage_answer ADD COLUMN filter_only BOOLEAN NOT NULL DEFAULT FALSE AFTER answer;
 -- stage_image: V2__create_stage.sql 의 CREATE TABLE stage_image 를 그대로 복사해서 실행
 
 -- V4

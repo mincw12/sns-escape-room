@@ -57,17 +57,20 @@ public class AdminStageController {
         return result;
     }
 
-    @Operation(summary = "방 정답 등록", description = """
-            공백 제거·소문자로 정규화해서 저장한다. 응답에는 정답 값 없이 그 방의 정답 개수만 담는다.
-            한 방에 여러 표기를 등록할 수 있다. ADMIN_002 방 없음 · ADMIN_003 이미 등록됨""")
+    @Operation(summary = "방 정답 · 스포 필터 단어 등록", description = """
+            공백 제거·소문자·끝 문장부호 제거로 정규화해서 저장한다. 응답에는 값 없이 개수만 담는다.
+            filterOnly = true 면 스포 필터 전용 단어 (정답 판정에 안 씀). 바다거북 스프는 정답 문장 하나 + 핵심 단어를 필터 전용으로.
+            ADMIN_002 방 없음 · ADMIN_003 이미 등록됨""")
     @PostMapping("/answers")
     @ResponseStatus(HttpStatus.CREATED)
     public StageAnswerResponse addAnswer(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                                          @Valid @RequestBody StageAnswerRequest request) {
-        StageAnswerResponse result = adminStageService.addAnswer(stageId, request.getAnswer());
-        // 정답 값은 기록에도 남기지 않는다 (기록을 보는 사람에게 정답이 드러나지 않게)
+        boolean filterOnly = Boolean.TRUE.equals(request.getFilterOnly());
+        StageAnswerResponse result = adminStageService.addAnswer(stageId, request.getAnswer(), filterOnly);
+        // 정답·필터 단어 값은 기록에도 남기지 않는다 (기록을 보는 사람에게 정답이 드러나지 않게)
         audit.record(me.memberId(), AdminActionLog.Action.ADD_STAGE_ANSWER, AdminActionLog.TargetType.STAGE, stageId,
-                "정답 표기 추가 (이제 " + result.getAnswerCount() + "개)");
+                (filterOnly ? "스포 필터 단어 추가" : "정답 표기 추가")
+                        + " (이제 정답 " + result.getAnswerCount() + "개, 필터 단어 " + result.getFilterWordCount() + "개)");
         return result;
     }
 

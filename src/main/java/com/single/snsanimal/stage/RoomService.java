@@ -73,7 +73,7 @@ public class RoomService {
         StageProgress progress = lockCurrent(memberId);
         Stage stage = progress.getStage();
 
-        List<String> answers = stageAnswerRepository.findAnswersByStageId(stage.getId());
+        List<String> answers = stageAnswerRepository.findAcceptedAnswers(stage.getId()); // 필터 전용 단어는 정답이 아니다
         if (answers.isEmpty()) {
             throw new BusinessException(ErrorCode.ANSWER_NOT_READY);
         }

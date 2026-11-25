@@ -160,9 +160,10 @@ class AdminStageServiceTest {
     @Test
     void 정규화한_값으로_저장하고_응답에는_개수만_담는다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
-        given(stageAnswerRepository.countByStageId(1L)).willReturn(2L);
+        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, false)).willReturn(2L);
+        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, true)).willReturn(0L);
 
-        StageAnswerResponse response = adminStageService.addAnswer(1L, " Moon Light ");
+        StageAnswerResponse response = adminStageService.addAnswer(1L, " Moon Light ", false);
 
         ArgumentCaptor<StageAnswer> saved = ArgumentCaptor.forClass(StageAnswer.class);
         verify(stageAnswerRepository).save(saved.capture());
@@ -172,10 +173,37 @@ class AdminStageServiceTest {
     }
 
     @Test
+    void 필터_전용_단어는_따로_표시해서_저장하고_개수도_따로_센다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, false)).willReturn(1L);
+        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, true)).willReturn(3L);
+
+        StageAnswerResponse response = adminStageService.addAnswer(1L, "등 불", true);
+
+        ArgumentCaptor<StageAnswer> saved = ArgumentCaptor.forClass(StageAnswer.class);
+        verify(stageAnswerRepository).save(saved.capture());
+        assertThat(saved.getValue().getAnswer()).isEqualTo("등불");
+        assertThat(saved.getValue().isFilterOnly()).isTrue();
+        assertThat(response.getAnswerCount()).isEqualTo(1L);
+        assertThat(response.getFilterWordCount()).isEqualTo(3L);
+    }
+
+    @Test
+    void 정답_끝의_문장부호는_지우고_저장한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        adminStageService.addAnswer(1L, "섬지기는 등불을 켰다.", false);
+
+        ArgumentCaptor<StageAnswer> saved = ArgumentCaptor.forClass(StageAnswer.class);
+        verify(stageAnswerRepository).save(saved.capture());
+        assertThat(saved.getValue().getAnswer()).isEqualTo("섬지기는등불을켰다");
+    }
+
+    @Test
     void 없는_방이면_거절한다() {
         given(stageRepository.findById(9L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> adminStageService.addAnswer(9L, "달빛"))
+        assertThatThrownBy(() -> adminStageService.addAnswer(9L, "달빛", false))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.STAGE_NOT_FOUND);
     }
@@ -185,7 +213,7 @@ class AdminStageServiceTest {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
         given(stageAnswerRepository.existsByStageIdAndAnswer(1L, "달빛")).willReturn(true);
 
-        assertThatThrownBy(() -> adminStageService.addAnswer(1L, "달 빛"))
+        assertThatThrownBy(() -> adminStageService.addAnswer(1L, "달 빛", false))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_STAGE_ANSWER);
         verify(stageAnswerRepository, never()).save(any());

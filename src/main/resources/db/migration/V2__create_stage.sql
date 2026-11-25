@@ -27,12 +27,15 @@ CREATE TABLE stage (
     CONSTRAINT uk_stage_part_no UNIQUE (part_no, stage_no)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- 방의 정답. 한 방에 여러 표기를 허용할 수 있게 행으로 둔다 (예: "등불", "무인등불")
--- answer 는 정규화(공백 제거·소문자)한 값으로 저장하고, 제출값도 같은 방식으로 정규화해서 비교한다
+-- 방의 정답 표기. 행으로 두어 한 방에 여러 개를 둘 수 있다
+-- answer 는 정규화(공백 제거·소문자·끝 문장부호 제거)한 값으로 저장하고, 제출값도 같은 방식으로 정규화해서 비교한다
+-- filter_only = TRUE 인 표기는 정답 판정에 쓰지 않고 스포 규칙 필터에만 쓴다 (PLAN.md 7-1).
+--   바다거북 스프 정답은 문장 한 줄이라, 핵심 단어(예: 탈것 이름)를 필터 전용으로 따로 넣는다
 CREATE TABLE stage_answer (
-    id       BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    stage_id BIGINT       NOT NULL,
-    answer   VARCHAR(100) NOT NULL,
+    id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    stage_id    BIGINT       NOT NULL,
+    answer      VARCHAR(100) NOT NULL,
+    filter_only BOOLEAN      NOT NULL DEFAULT FALSE,
     CONSTRAINT uk_stage_answer UNIQUE (stage_id, answer),
     CONSTRAINT fk_stage_answer_stage FOREIGN KEY (stage_id) REFERENCES stage (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

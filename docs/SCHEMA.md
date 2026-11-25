@@ -1,14 +1,14 @@
 # B안 스키마
 
-> 2026-11-24. 파일은 `src/main/resources/db/migration` 에 있다 (A안 V1~V4 를 대체).
-> A안 스키마로 만들어진 로컬 DB 는 초기화해야 한다 (`docker compose down -v`).
+> 2026-11-24 작성, 2026-11-26 갱신. 파일은 `src/main/resources/db/migration` 에 있다.
+> 배포 전이라 V1~V4 를 그 자리에서 고친다 (V5 없음). 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
 
 ## 파일
 
 | 파일 | 내용 |
 |---|---|
 | `V1__create_member.sql` | 회원·인증 (A안 그대로, `status` 에서 ONBOARDING 만 제거) + 마지막 로그인(`member.last_login_at`), 관리자 제재(`member_sanction`), 관리자 작업 기록(`admin_action_log`) |
-| `V2__create_stage.sql` | 방(`stage`: 부·단계·종류, 문제 글, 맞혀야 할 것, 뮤즈의 말, 바다거북 스프 진상, 질문 자동완성 여부), 정답(`stage_answer`), 힌트(`stage_hint`), 방 이미지(`stage_image`: 3장까지, MEDIUMBLOB), 예상 질문표(`stage_expected_question`: 연쇄 해금용 부모 질문 `parent_seq`), 뮤즈 대화 대본(`stage_dialogue`), 진행 상태(`stage_progress`: 시도 구간·대화 위치·연 힌트 수), 정답 제출 기록(`answer_attempt`), 바다거북 스프 질문 기록(`turtle_soup_question`) |
+| `V2__create_stage.sql` | 방(`stage`: 부·단계·종류, 문제 글, 맞혀야 할 것, 뮤즈의 말, 바다거북 스프 진상, 질문 자동완성 여부), 정답(`stage_answer`: 정답 표기 + 스포 필터 전용 단어 `filter_only`), 힌트(`stage_hint`), 방 이미지(`stage_image`: 3장까지, MEDIUMBLOB), 예상 질문표(`stage_expected_question`: 연쇄 해금용 부모 질문 `parent_seq`), 뮤즈 대화 대본(`stage_dialogue`), 진행 상태(`stage_progress`: 시도 구간·대화 위치·연 힌트 수), 정답 제출 기록(`answer_attempt`), 바다거북 스프 질문 기록(`turtle_soup_question`) |
 | `V3__create_board.sql` | 게시판: 전체 게시판(`stage_id`·`review_part_no` 모두 NULL), 단계별 채팅방(`post.stage_id`), 후기 채팅방(`post.review_part_no`). `post.spoiler`·`comment.spoiler` = 깬 뒤에 쓴 글 |
 | `V4__seed_stage.sql` | 1부 방 7개 (1 튜토리얼, 2·4·6 바다거북 스프, 3·5 퍼즐, 7 마무리), 퍼즐은 자리표시 |
 
@@ -45,7 +45,7 @@
 | 순서 | API | 내용 |
 |---|---|---|
 | 1 | `PUT /api/admin/stages/{id}/content` | 문제 글, 맞혀야 할 것, 뮤즈의 말(시작·풀었을 때), 힌트 (통째로 바꿈) |
-| 2 | `POST /api/admin/stages/{id}/answers` | 정답 (표기마다 한 번씩: 등불, 무인등불, 작은등불) |
+| 2 | `POST /api/admin/stages/{id}/answers` | 정답과 스포 필터 단어 (한 번에 하나씩). 바다거북 스프는 **정답 문장 하나**(`filterOnly: false`) + 핵심 단어들(`filterOnly: true`, 정답으로는 안 받고 스포 필터에만 씀) |
 | 2-1 | `POST /api/admin/stages/{id}/images` | 이미지가 있는 방: multipart `files`(3장까지, PNG·JPEG·WebP, 한 장 2MB) + `alts`(같은 순서의 설명 글). 통째로 바꿈, 아무것도 안 보내면 모두 지움 |
 | 3 | `PUT /api/admin/stages/{id}/turtle-soup` | 2·4·6단계만: 진상, 예상 질문표 (판정 `YES`/`NO`/`IRRELEVANT`/`UNANSWERABLE`) |
 | 4 | `PUT /api/admin/stages/{id}/dialogue` | 대화가 있는 방: 대본 `steps: [{muse: [...], replies: [...]}]`. 마지막 단계만 replies 가 비어 있다. `{nickname}` 치환 |
@@ -53,6 +53,7 @@
 - **진상(`stage.truth`)** 은 판정관에게만 넘기고 어떤 응답에도 담지 않는다. 뮤즈의 '풀었을 때' 말은 탈출 응답에만 담는다.
 - **대화 진행:** `stage_progress.dialogue_step` 만 저장한다. 서버는 지금 단계까지의 대사만 내려주므로 대본 뒷부분(튜토리얼은 정답 포함)이 미리 노출되지 않는다.
   플레이어가 고른 문장은 저장하지 않고 화면이 브라우저에 기억한다.
+- **정답 비교:** 등록값과 제출값 모두 NFKC · 공백 제거 · 소문자 · **끝 문장부호 제거** 뒤 Java 에서 비교한다 (`AnswerNormalizer`). 정답 판정은 `filter_only = FALSE` 표기만, 스포 필터는 모든 표기를 쓴다.
 - **판정관:** `TurtleSoupJudge` 인터페이스. 지금 구현은 `ExpectedQuestionJudge` (예상 질문표와 공백·문장부호 무시 비교). AI 판정관은 MVP 5-1.
 
 ## 정답을 넣는 방법 — [결정] 관리자 API

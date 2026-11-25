@@ -80,7 +80,7 @@ class RoomServiceTest {
 
     private void givenLocked(StageProgress progress) {
         given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress));
-        given(stageAnswerRepository.findAnswersByStageId(1L)).willReturn(List.of("달빛", "moonlight"));
+        given(stageAnswerRepository.findAcceptedAnswers(1L)).willReturn(List.of("달빛", "moonlight"));
     }
 
     private void givenUsed(LocalDateTime windowStart, long used) {
@@ -210,6 +210,23 @@ class RoomServiceTest {
     }
 
     @Test
+    void 끝에_마침표를_붙여도_정답이다() {
+        givenLocked(progress(null));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        assertThat(roomService.submit(1L, "달빛.").getCorrect()).isTrue();
+    }
+
+    @Test
+    void 정답_판정에는_필터_전용_단어를_쓰지_않는다() {
+        // findAcceptedAnswers 는 필터 전용 단어를 빼고 돌려준다 → 필터 단어("달")를 내도 틀린 답
+        givenLocked(progress(null));
+
+        assertThat(roomService.submit(1L, "달").getCorrect()).isFalse();
+        verify(stageAnswerRepository, never()).findAnswersByStageId(anyLong());
+    }
+
+    @Test
     void 틀린_답도_기록한다() {
         givenLocked(progress(null));
 
@@ -231,7 +248,7 @@ class RoomServiceTest {
     @Test
     void 정답이_등록되지_않은_방이면_거절하고_기록하지_않는다() {
         given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress(null)));
-        given(stageAnswerRepository.findAnswersByStageId(1L)).willReturn(List.of());
+        given(stageAnswerRepository.findAcceptedAnswers(1L)).willReturn(List.of());
 
         assertThatThrownBy(() -> roomService.submit(1L, "달빛"))
                 .isInstanceOf(BusinessException.class)

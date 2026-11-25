@@ -44,8 +44,12 @@ public class AdminStageService {
     private final StageDialogueLineRepository stageDialogueLineRepository;
     private final StageImageRepository stageImageRepository;
 
-    /** 정규화해서 저장한다. 같은 방에 여러 표기(예: "등불", "무인등불")를 따로 등록할 수 있다 */
-    public StageAnswerResponse addAnswer(Long stageId, String rawAnswer) {
+    /**
+     * 정답 표기를 정규화해서 저장한다.
+     * @param filterOnly true 면 스포 필터 전용 단어 (정답 판정에 안 씀, PLAN.md 7-1).
+     *                   바다거북 스프 정답은 문장 그대로 하나만 넣고, 핵심 단어는 필터 전용으로 넣는다
+     */
+    public StageAnswerResponse addAnswer(Long stageId, String rawAnswer, boolean filterOnly) {
         Stage stage = stage(stageId);
 
         String normalized = AnswerNormalizer.normalize(rawAnswer);
@@ -57,8 +61,10 @@ public class AdminStageService {
             throw new BusinessException(ErrorCode.DUPLICATE_STAGE_ANSWER);
         }
 
-        stageAnswerRepository.save(StageAnswer.of(stage, normalized));
-        return new StageAnswerResponse(stageId, stageAnswerRepository.countByStageId(stageId));
+        stageAnswerRepository.save(StageAnswer.of(stage, normalized, filterOnly));
+        return new StageAnswerResponse(stageId,
+                stageAnswerRepository.countByStageIdAndFilterOnly(stageId, false),
+                stageAnswerRepository.countByStageIdAndFilterOnly(stageId, true));
     }
 
     /** 문제 글·맞혀야 할 것·뮤즈의 말·힌트를 통째로 바꾼다. count = 힌트 수 */

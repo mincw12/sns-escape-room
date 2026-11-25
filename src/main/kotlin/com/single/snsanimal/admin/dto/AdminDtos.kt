@@ -47,13 +47,21 @@ data class StageAnswerRequest(
     @field:NotBlank(message = "정답을 입력해주세요.")
     @field:Size(max = 100, message = "정답은 100자까지 등록할 수 있습니다.")
     val answer: String?,
+    /**
+     * true 면 스포 규칙 필터 전용 단어 (정답 판정에 쓰지 않음, PLAN.md 7-1). 기본 false.
+     * 바다거북 스프는 정답 문장을 그대로 하나 넣고, 핵심 단어를 필터 전용으로 따로 넣는다
+     */
+    @field:Schema(example = "false")
+    val filterOnly: Boolean? = false,
 )
 
 /** 정답 등록 결과. 관리자 응답에도 정답 값은 담지 않는다 (docs/SCHEMA.md) — 개수만 */
 data class StageAnswerResponse(
     val stageId: Long,
-    /** 이 방에 등록된 정답(표기) 개수 */
+    /** 이 방에서 정답으로 인정하는 표기 개수 */
     val answerCount: Long,
+    /** 이 방의 스포 필터 전용 단어 개수 */
+    val filterWordCount: Long,
 )
 
 // ---------- 방 콘텐츠 (원고는 공개 저장소에 두지 않고 이 API 로 넣는다) ----------
