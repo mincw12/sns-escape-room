@@ -36,6 +36,7 @@ import java.util.stream.LongStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -258,11 +259,12 @@ class BoardServiceTest {
     @Test
     void 스포글_숨기기를_켜면_피드_쿼리에_넘긴다() {
         given(postRepository.findStageFeed(ROOM, ME, true, null, Limit.of(21))).willReturn(List.of());
-        given(assembler.posts(any(), eq(ME))).willReturn(List.of());
+        given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
         boardService.feed(ME, BoardRef.stage(ROOM), null, 20, true);
 
         verify(postRepository).findStageFeed(ROOM, ME, true, null, Limit.of(21));
+        verify(assembler).posts(any(), eq(ME), eq(true)); // 댓글 수에서도 스포 댓글을 뺀다
     }
 
     // ---------- 후기 채팅방 ----------
@@ -282,7 +284,7 @@ class BoardServiceTest {
     @Test
     void 전체_게시판은_단계_검사_없이_읽고_쓸_수_있다() {
         given(postRepository.findAllBoardFeed(eq(null), eq(Limit.of(21)))).willReturn(List.of(allBoardPost(1, OTHER)));
-        given(assembler.posts(any(), eq(ME))).willReturn(List.of());
+        given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
         boardService.feed(ME, BoardRef.all(), null, 20, false);
         boardService.write(ME, BoardRef.all(), "모두 안녕");
@@ -315,7 +317,7 @@ class BoardServiceTest {
         List<Post> found = LongStream.rangeClosed(1, 21).map(i -> 100 - i)
                 .mapToObj(id -> post(id, OTHER, ROOM)).toList(); // 99 ~ 79, 21개
         given(postRepository.findStageFeed(ROOM, ME, false, null, Limit.of(21))).willReturn(found);
-        given(assembler.posts(any(), eq(ME))).willReturn(List.of());
+        given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
         FeedResponse feed = boardService.feed(ME, BoardRef.stage(ROOM), null, 20, false);
 
@@ -326,7 +328,7 @@ class BoardServiceTest {
     @Test
     void 마지막_묶음이면_다음_커서가_없다() {
         given(postRepository.findStageFeed(ROOM, ME, false, 80L, Limit.of(21))).willReturn(List.of(post(79, OTHER, ROOM)));
-        given(assembler.posts(any(), eq(ME))).willReturn(List.of());
+        given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
         FeedResponse feed = boardService.feed(ME, BoardRef.stage(ROOM), 80L, 20, false);
 

@@ -146,12 +146,13 @@ public class BoardController {
 
     // ---------- 댓글 ----------
 
-    @Operation(summary = "댓글 목록", description = "오래된 순. 다음 묶음은 cursor = nextCursor")
+    @Operation(summary = "댓글 목록", description = "오래된 순. 다음 묶음은 cursor = nextCursor. hideSpoilers=true 면 스포 댓글을 뺀다")
     @GetMapping("/posts/{postId}/comments")
     public CommentPageResponse comments(@AuthenticationPrincipal AuthMember me, @PathVariable Long postId,
                                         @RequestParam(required = false) Long cursor,
-                                        @RequestParam(required = false) Integer size) {
-        return commentService.list(me.memberId(), postId, cursor, size);
+                                        @RequestParam(required = false) Integer size,
+                                        @RequestParam(defaultValue = "false") boolean hideSpoilers) {
+        return commentService.list(me.memberId(), postId, cursor, size, hideSpoilers);
     }
 
     @Operation(summary = "댓글 쓰기", description = "300자까지")

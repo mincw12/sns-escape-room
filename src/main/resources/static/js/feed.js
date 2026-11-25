@@ -222,7 +222,10 @@ const Feed = (() => {
     // ---------- 댓글 ----------
     async function loadComments(card, post, comments) {
         try {
-            const query = comments.cursor ? `?cursor=${comments.cursor}` : '';
+            const params = new URLSearchParams();
+            if (comments.cursor) params.set('cursor', comments.cursor);
+            if (state.hideSpoilers) params.set('hideSpoilers', 'true'); // 스포글 숨기기면 스포 댓글도 뺀다
+            const query = params.toString() ? `?${params}` : '';
             const res = await Api.get(`/api/posts/${post.id}/comments${query}`);
             res.comments.forEach((c) => role(card, 'comment-list').append(renderComment(card, c)));
             comments.cursor = res.nextCursor;

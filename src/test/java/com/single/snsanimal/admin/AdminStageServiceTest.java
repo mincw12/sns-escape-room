@@ -62,6 +62,10 @@ class AdminStageServiceTest {
                 step(List.of("안녕"), List.of("응")))))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_DIALOGUE);
+        // 빈 대본 → 튜토리얼을 대화 없이 깰 수 있게 되므로 거절
+        assertThatThrownBy(() -> adminStageService.updateDialogue(1L, List.of()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_DIALOGUE);
         verify(stageDialogueLineRepository, never()).deleteByStage(any());
     }
 

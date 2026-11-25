@@ -33,10 +33,11 @@ public class CommentService {
     private final BoardViewAssembler assembler;
     private final Clock clock;
 
-    public CommentPageResponse list(Long memberId, Long postId, Long cursor, Integer size) {
+    /** @param hideSpoilers 스포 댓글(깬 뒤에 단 댓글)을 아예 뺄지 ('스포글 숨기기' 버튼) */
+    public CommentPageResponse list(Long memberId, Long postId, Long cursor, Integer size, boolean hideSpoilers) {
         boardService.findAccessiblePost(memberId, postId);
         int pageSize = BoardService.pageSize(size);
-        List<Comment> found = commentRepository.findPage(postId, memberId, cursor, Limit.of(pageSize + 1));
+        List<Comment> found = commentRepository.findPage(postId, memberId, hideSpoilers, cursor, Limit.of(pageSize + 1));
 
         boolean hasNext = found.size() > pageSize;
         List<Comment> page = hasNext ? found.subList(0, pageSize) : found;

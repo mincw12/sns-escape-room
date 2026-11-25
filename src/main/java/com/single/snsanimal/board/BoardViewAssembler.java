@@ -39,13 +39,18 @@ public class BoardViewAssembler {
     private final CommentRepository commentRepository;
 
     public List<PostResponse> posts(List<Post> posts, Long viewerId) {
+        return posts(posts, viewerId, false);
+    }
+
+    /** @param hideSpoilers '스포글 숨기기'가 켜져 있으면 댓글 수에서도 스포 댓글을 뺀다 (댓글 목록과 맞춘다) */
+    public List<PostResponse> posts(List<Post> posts, Long viewerId, boolean hideSpoilers) {
         if (posts.isEmpty()) {
             return List.of();
         }
         List<Long> postIds = posts.stream().map(Post::getId).toList();
         Progresses progresses = progresses(posts.stream().map(p -> p.getMember().getId()).toList(), viewerId);
         Map<Long, Long> likeCounts = toMap(postLikeRepository.countByPostIds(postIds));
-        Map<Long, Long> commentCounts = toMap(commentRepository.countByPostIds(postIds));
+        Map<Long, Long> commentCounts = toMap(commentRepository.countByPostIds(postIds, viewerId, hideSpoilers));
         Set<Long> liked = new HashSet<>(postLikeRepository.findLikedPostIds(viewerId, postIds));
 
         return posts.stream().map(post -> {

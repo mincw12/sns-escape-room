@@ -89,7 +89,7 @@ public class BoardService {
         boolean hasNext = found.size() > pageSize;
         List<Post> page = hasNext ? found.subList(0, pageSize) : found;
         Long nextCursor = hasNext ? page.get(page.size() - 1).getId() : null;
-        return new FeedResponse(assembler.posts(page, memberId), nextCursor, hasNext);
+        return new FeedResponse(assembler.posts(page, memberId, hideSpoilers), nextCursor, hasNext);
     }
 
     /**

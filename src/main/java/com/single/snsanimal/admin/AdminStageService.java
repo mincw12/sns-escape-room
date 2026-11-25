@@ -89,9 +89,13 @@ public class AdminStageService {
     /**
      * 뮤즈와의 대화 대본을 통째로 바꾼다. count = 단계 수.
      * 모든 단계에 뮤즈 대사가 있어야 하고, 마지막 단계만 선택지가 없어야 한다 (중간에 끝나면 뒤 단계에 갈 수 없다).
+     * 빈 대본은 거절한다: 대본이 없으면 튜토리얼을 "대화를 끝낸 것"으로 보므로, 대화 없이 정답을 낼 수 있게 된다.
      */
     public StageContentResultResponse updateDialogue(Long stageId, List<DialogueStepRequest> steps) {
         Stage stage = stage(stageId);
+        if (steps == null || steps.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_DIALOGUE);
+        }
         List<StageDialogueLine> lines = new ArrayList<>();
         for (int stepNo = 0; stepNo < steps.size(); stepNo++) {
             DialogueStepRequest step = steps.get(stepNo);

@@ -19,6 +19,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 
@@ -125,7 +126,7 @@ class BoardViewAssemblerTest {
                 progress(me, rat, StageProgressStatus.IN_PROGRESS),
                 progress(other, rat, StageProgressStatus.IN_PROGRESS)));
         given(postLikeRepository.countByPostIds(any())).willReturn(List.of(count(10, 3)));
-        given(commentRepository.countByPostIds(any())).willReturn(List.of(count(11, 2)));
+        given(commentRepository.countByPostIds(any(), any(), anyBoolean())).willReturn(List.of(count(11, 2)));
         given(postLikeRepository.findLikedPostIds(anyLong(), any())).willReturn(List.of(10L));
 
         List<PostResponse> responses = assembler().posts(List.of(post(10, other, rat), post(11, me, rat)), 1L);
