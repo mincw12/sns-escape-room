@@ -21,7 +21,8 @@ const Api = (() => {
     let refreshing = null; // 재발급 요청이 동시에 여러 번 나가지 않게 공유하는 Promise
     let meRequest = null;  // Api.me() 결과를 페이지 안에서 공유
 
-    async function send(method, url, body) {
+    /** asBlob = true 면 본문을 JSON 대신 Blob 으로 돌려준다 (방 이미지처럼 토큰이 필요한 파일) */
+    async function send(method, url, body, asBlob = false) {
         const headers = {};
         if (body) headers['Content-Type'] = 'application/json';
         if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
@@ -40,6 +41,9 @@ const Api = (() => {
 
         if (response.status === 204) {
             return null;
+        }
+        if (asBlob && response.ok) {
+            return response.blob();
         }
         let data = null;
         try {
@@ -76,13 +80,13 @@ const Api = (() => {
         return refreshing;
     }
 
-    async function request(method, url, body) {
+    async function request(method, url, body, asBlob = false) {
         try {
-            return await send(method, url, body);
+            return await send(method, url, body, asBlob);
         } catch (e) {
             // Access 토큰 만료(AUTH_002) → 한 번만 재발급 후 다시 시도
             if (e.code === 'AUTH_002' && await refresh()) {
-                return send(method, url, body);
+                return send(method, url, body, asBlob);
             }
             throw e;
         }
@@ -91,6 +95,8 @@ const Api = (() => {
     return {
         get: (url) => request('GET', url),
         post: (url, body) => request('POST', url, body),
+        /** 파일(이미지 등)을 Blob 으로 받는다. 화면에는 URL.createObjectURL 로 보여 준다 */
+        blob: (url) => request('GET', url, undefined, true),
         /** PUT·PATCH·DELETE 등 그 밖의 메서드 */
         request: (method, url, body) => request(method, url, body),
 

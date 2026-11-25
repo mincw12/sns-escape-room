@@ -47,6 +47,19 @@ CREATE TABLE stage_hint (
     CONSTRAINT fk_stage_hint_stage FOREIGN KEY (stage_id) REFERENCES stage (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
+-- 방 이미지 (문제 글 아래에 처음부터 보여 준다, 방마다 3장까지). 이미지도 단서라서 공개 저장소(static/)에 두지 않고
+-- 관리자 API 로 올려 DB 에 둔다. 지금 그 방에 있는 사람만 /api/rooms/current/images/{seq} 로 받는다 (PLAN.md 5-4-1)
+CREATE TABLE stage_image (
+    id           BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    stage_id     BIGINT       NOT NULL,
+    seq          INT          NOT NULL,            -- 1, 2, 3 (보여 주는 순서)
+    alt_text     VARCHAR(200) NOT NULL,            -- 그림 설명 (화면 읽기 프로그램, 이미지가 안 뜰 때)
+    content_type VARCHAR(20)  NOT NULL,            -- image/png / image/jpeg / image/webp (파일 앞부분으로 판별한 값)
+    data         MEDIUMBLOB   NOT NULL,            -- 한 장 2MB 이하
+    CONSTRAINT uk_stage_image UNIQUE (stage_id, seq),
+    CONSTRAINT fk_stage_image_stage FOREIGN KEY (stage_id) REFERENCES stage (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
 -- 바다거북 스프 예상 질문표 (질문 → 판정). 판정관이 이 표로 답하고, AI 판정관(MVP 5-1)의 기준·검사용으로도 쓴다
 -- 질문 자동완성 방(stage.question_autocomplete)에서는 질문이 연쇄로 열린다: parent_seq 질문을 물어야 이 질문이 열린다.
 -- parent_seq 가 없으면 처음부터 열려 있다. 부모는 앞 번호이고 답이 YES 인 질문이어야 한다 (관리자 API 가 검사)

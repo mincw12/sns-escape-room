@@ -9,6 +9,7 @@ import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.AnswerNormalizer;
 import com.single.snsanimal.stage.ExpectedQuestion;
 import com.single.snsanimal.stage.ExpectedQuestionRepository;
+import com.single.snsanimal.stage.ImageFormat;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageAnswer;
 import com.single.snsanimal.stage.StageAnswerRepository;
@@ -16,6 +17,8 @@ import com.single.snsanimal.stage.StageDialogueLine;
 import com.single.snsanimal.stage.StageDialogueLineRepository;
 import com.single.snsanimal.stage.StageHint;
 import com.single.snsanimal.stage.StageHintRepository;
+import com.single.snsanimal.stage.StageImage;
+import com.single.snsanimal.stage.StageImageRepository;
 import com.single.snsanimal.stage.StageRepository;
 import com.single.snsanimal.stage.Verdict;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +42,7 @@ public class AdminStageService {
     private final StageHintRepository stageHintRepository;
     private final ExpectedQuestionRepository expectedQuestionRepository;
     private final StageDialogueLineRepository stageDialogueLineRepository;
+    private final StageImageRepository stageImageRepository;
 
     /** 정규화해서 저장한다. 같은 방에 여러 표기(예: "등불", "무인등불")를 따로 등록할 수 있다 */
     public StageAnswerResponse addAnswer(Long stageId, String rawAnswer) {
@@ -96,6 +100,37 @@ public class AdminStageService {
                     ExpectedQuestion.of(stage, i + 1, q.getQuestion().strip(), q.getVerdict(), q.getParentNo()));
         }
         return new StageContentResultResponse(stageId, questions.size());
+    }
+
+    /** 관리자가 올린 이미지 한 장 (파일 내용과 설명 글) */
+    public record ImageUpload(byte[] data, String altText) {
+    }
+
+    /**
+     * 방 이미지를 통째로 바꾼다 (빈 목록이면 모두 지운다). count = 장수.
+     * 형식은 파일 앞부분(시그니처)으로 판별해서 PNG·JPEG·WebP 만 받는다. 파일 이름·Content-Type 은 믿지 않는다.
+     */
+    public StageContentResultResponse replaceImages(Long stageId, List<ImageUpload> images) {
+        Stage stage = stage(stageId);
+        if (images.size() > StageImage.MAX_PER_STAGE) {
+            throw new BusinessException(ErrorCode.INVALID_IMAGE);
+        }
+        List<StageImage> rows = new ArrayList<>();
+        for (int i = 0; i < images.size(); i++) {
+            ImageUpload image = images.get(i);
+            String alt = blankToNull(image.altText());
+            byte[] data = image.data();
+            if (alt == null || alt.length() > StageImage.MAX_ALT_LENGTH
+                    || data == null || data.length == 0 || data.length > StageImage.MAX_BYTES) {
+                throw new BusinessException(ErrorCode.INVALID_IMAGE);
+            }
+            ImageFormat format = ImageFormat.detect(data)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_IMAGE));
+            rows.add(StageImage.of(stage, i + 1, alt, format, data));
+        }
+        stageImageRepository.deleteByStage(stageId);
+        stageImageRepository.saveAll(rows);
+        return new StageContentResultResponse(stageId, rows.size());
     }
 
     /**

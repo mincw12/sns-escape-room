@@ -43,6 +43,7 @@ class RoomServiceTest {
     @Mock AnswerAttemptRepository answerAttemptRepository;
     @Mock StageHintRepository stageHintRepository;
     @Mock StageDialogueLineRepository stageDialogueLineRepository;
+    @Mock StageImageRepository stageImageRepository;
 
     RoomService roomService;
     Member member;
@@ -53,7 +54,7 @@ class RoomServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         roomService = new RoomService(stageProgressRepository, stageRepository, stageAnswerRepository,
-                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, clock);
+                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, clock);
         member = Member.signup("user1", "user1@test.com", "hash", "user1");
         ReflectionTestUtils.setField(member, "id", 1L);
         first = stage(1L, 1, StageType.TUTORIAL);
@@ -358,5 +359,36 @@ class RoomServiceTest {
         assertThatThrownBy(() -> roomService.openHint(1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.NO_MORE_HINTS);
+    }
+
+    // ---------- 방 이미지 ----------
+
+    @Test
+    void 지금_방의_이미지만_받는다() {
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+        StageImageRepository.Content content = org.mockito.Mockito.mock(StageImageRepository.Content.class);
+        given(stageImageRepository.findContent(1L, 2)).willReturn(Optional.of(content));
+
+        assertThat(roomService.image(1L, 2)).isSameAs(content);
+    }
+
+    @Test
+    void 지금_방에_없는_번호면_ROOM_012() {
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+        given(stageImageRepository.findContent(1L, 9)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> roomService.image(1L, 9))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.IMAGE_NOT_FOUND);
+    }
+
+    @Test
+    void 진행_중인_방이_없으면_이미지도_못_받는다() {
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> roomService.image(1L, 1))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NO_ROOM_IN_PROGRESS);
+        verify(stageImageRepository, never()).findContent(anyLong(), org.mockito.ArgumentMatchers.anyInt());
     }
 }

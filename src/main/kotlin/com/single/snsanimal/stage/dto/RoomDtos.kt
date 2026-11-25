@@ -24,12 +24,25 @@ data class RoomResponse(
     val hints: HintsResponse?,
     /** 이 방에 뮤즈와의 대화가 있는지 (있으면 /api/rooms/current/dialogue) */
     val hasDialogue: Boolean,
+    /** 문제 글 아래에 보여 줄 이미지 (보여 주는 순서). 이미지 파일은 url 로 따로 받는다 */
+    val images: List<RoomImageResponse>,
 ) {
     companion object {
         @JvmStatic
-        fun allCleared() = RoomResponse(null, null, null, null, null, null, false)
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf())
     }
 }
+
+/**
+ * 방 이미지 한 장. 이미지 파일은 url (/api/rooms/current/images/{seq}) 로 받는다 — 로그인 토큰이 필요하므로
+ * 화면은 fetch 로 받아 blob URL 로 보여 준다.
+ */
+data class RoomImageResponse(
+    val seq: Int,
+    /** 그림 설명 (alt) */
+    val alt: String,
+    val url: String,
+)
 
 /** 정답 시도 현황 (PLAN.md 5-3: 첫 시도부터 1시간 동안 최대 10번) */
 data class AttemptStatusResponse(

@@ -8,7 +8,7 @@
 | 파일 | 바뀐 것 |
 |---|---|
 | V1 | `member.last_login_at` 열, `member_sanction` · `admin_action_log` 테이블 |
-| V2 | `stage.question_autocomplete` 열, `stage_expected_question.parent_seq` 열 |
+| V2 | `stage.question_autocomplete` 열, `stage_expected_question.parent_seq` 열, `stage_image` 테이블 (방 이미지) |
 | V4 | 2단계만 `question_autocomplete = TRUE` |
 | (V3) | MVP 5 의 `post.review_part_no` · `comment.spoiler` 등. 로컬 DB 가 MVP 5 커밋 직전에 만들어졌을 수 있어서 **1단계에서 확인** |
 
@@ -44,6 +44,7 @@ ALTER TABLE member ADD COLUMN last_login_at DATETIME(6) NULL AFTER nickname_chan
 -- V2
 ALTER TABLE stage ADD COLUMN question_autocomplete BOOLEAN NOT NULL DEFAULT FALSE AFTER truth;
 ALTER TABLE stage_expected_question ADD COLUMN parent_seq INT NULL AFTER verdict;
+-- stage_image: V2__create_stage.sql 의 CREATE TABLE stage_image 를 그대로 복사해서 실행
 
 -- V4
 UPDATE stage SET question_autocomplete = TRUE WHERE id = 2;

@@ -6,25 +6,36 @@ import com.single.snsanimal.admin.dto.StageAnswerResponse;
 import com.single.snsanimal.admin.dto.StageContentRequest;
 import com.single.snsanimal.admin.dto.StageContentResultResponse;
 import com.single.snsanimal.admin.dto.TurtleSoupContentRequest;
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.global.security.AuthMember;
+import com.single.snsanimal.stage.StageImage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * /api/admin/** 는 ADMIN 만 (SecurityConfig). 바꾼 작업은 작업 기록에 남긴다 (정답·진상 값은 빼고).
  * 원고(story/)는 공개 저장소에 없으므로, 배포 서버에서 Swagger 로 방마다 아래 순서로 넣는다:
- * 내용(content) → 정답(answers) → 바다거북 스프면 진상·예상 질문표(turtle-soup) → 대화가 있으면 대본(dialogue)
+ * 내용(content) → 정답(answers) → 이미지가 있으면 이미지(images) → 바다거북 스프면 진상·예상 질문표(turtle-soup) → 대화가 있으면 대본(dialogue)
  */
 @Tag(name = "Admin - Stage", description = "관리자: 방 콘텐츠 등록")
 @RestController
@@ -73,6 +84,34 @@ public class AdminStageController {
         // 진상은 기록에도 남기지 않는다
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_TURTLE_SOUP, AdminActionLog.TargetType.STAGE, stageId,
                 "진상 교체, 예상 질문 " + result.getCount() + "개, 자동완성 " + (autocomplete ? "켬" : "끔"));
+        return result;
+    }
+
+    @Operation(summary = "방 이미지", description = """
+            문제 글 아래에 처음부터 보이는 이미지. 방마다 3장까지, 보낸 순서대로 통째로 바꾼다 (아무것도 안 보내면 모두 지움).
+            files 와 alts(그림 설명, 200자 이하)는 같은 개수·같은 순서로 보낸다.
+            PNG·JPEG·WebP 만 받고 형식은 파일 앞부분으로 판별한다. 한 장 2MB 이하. ADMIN_009 이미지 조건 어긋남""")
+    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public StageContentResultResponse replaceImages(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
+                                                    @RequestPart(value = "files", required = false) List<MultipartFile> files,
+                                                    @RequestParam(value = "alts", required = false) List<String> alts)
+            throws IOException {
+        List<MultipartFile> fileList = files == null ? List.of() : files;
+        List<String> altList = alts == null ? List.of() : alts;
+        if (fileList.size() != altList.size() || fileList.size() > StageImage.MAX_PER_STAGE) {
+            throw new BusinessException(ErrorCode.INVALID_IMAGE);
+        }
+        List<AdminStageService.ImageUpload> uploads = new ArrayList<>();
+        for (int i = 0; i < fileList.size(); i++) {
+            MultipartFile file = fileList.get(i);
+            if (file.isEmpty() || file.getSize() > StageImage.MAX_BYTES) { // 크기부터 보고 나서 읽는다
+                throw new BusinessException(ErrorCode.INVALID_IMAGE);
+            }
+            uploads.add(new AdminStageService.ImageUpload(file.getBytes(), altList.get(i)));
+        }
+        StageContentResultResponse result = adminStageService.replaceImages(stageId, uploads);
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_IMAGES, AdminActionLog.TargetType.STAGE, stageId,
+                "이미지 " + result.getCount() + "장");
         return result;
     }
 

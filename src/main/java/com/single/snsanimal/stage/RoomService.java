@@ -5,6 +5,7 @@ import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.dto.AnswerResultResponse;
 import com.single.snsanimal.stage.dto.AttemptStatusResponse;
 import com.single.snsanimal.stage.dto.HintsResponse;
+import com.single.snsanimal.stage.dto.RoomImageResponse;
 import com.single.snsanimal.stage.dto.RoomResponse;
 import com.single.snsanimal.stage.dto.StageResponse;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +26,15 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class RoomService {
 
+    private static final String IMAGE_URL = "/api/rooms/current/images/";
+
     private final StageProgressRepository stageProgressRepository;
     private final StageRepository stageRepository;
     private final StageAnswerRepository stageAnswerRepository;
     private final AnswerAttemptRepository answerAttemptRepository;
     private final StageHintRepository stageHintRepository;
     private final StageDialogueLineRepository stageDialogueLineRepository;
+    private final StageImageRepository stageImageRepository;
     private final Clock clock;
 
     /** 지금 진행 중인 방, 문제, 뮤즈의 말, 남은 시도, 연 힌트. 모든 방을 탈출했으면 빈 응답 */
@@ -46,7 +50,8 @@ public class RoomService {
                             stage.getMuseIntro(),
                             attemptStatus(progress, usedInWindow(progress, now), now),
                             hints(progress),
-                            stageDialogueLineRepository.existsByStageId(stage.getId()));
+                            stageDialogueLineRepository.existsByStageId(stage.getId()),
+                            images(stage.getId()));
                 })
                 .orElseGet(RoomResponse::allCleared);
     }
@@ -103,6 +108,23 @@ public class RoomService {
         }
         progress.openHint();
         return new HintsResponse(all.size(), all.subList(0, progress.getHintsOpened()));
+    }
+
+    /**
+     * 지금 있는 방의 이미지 한 장. 다른 방(탈출한 방, 아직 못 간 방)의 이미지는 seq 를 알아도 받을 수 없다 —
+     * 방 번호를 받지 않고 진행 중인 방에서만 찾는다.
+     */
+    public StageImageRepository.Content image(Long memberId, int seq) {
+        StageProgress progress = stageProgressRepository.findInProgressWithStage(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NO_ROOM_IN_PROGRESS));
+        return stageImageRepository.findContent(progress.getStage().getId(), seq)
+                .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
+    }
+
+    private List<RoomImageResponse> images(Long stageId) {
+        return stageImageRepository.findInfos(stageId).stream()
+                .map(i -> new RoomImageResponse(i.getSeq(), i.getAltText(), IMAGE_URL + i.getSeq()))
+                .toList();
     }
 
     /** 지금 방을 탈출하고 같은 부의 다음 방에 들어간다. 들어간 방을 돌려주고, 부의 마지막 방이었으면 null */

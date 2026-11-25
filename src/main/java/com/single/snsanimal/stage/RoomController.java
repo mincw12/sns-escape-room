@@ -14,12 +14,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Duration;
 
 /** 방탈출. 모든 API 는 "지금 진행 중인 방"에만 쓴다 — 다른 방은 열 수 없다 (PLAN.md 5-4) */
 @Tag(name = "Room", description = "방탈출")
@@ -32,7 +38,7 @@ public class RoomController {
     private final DialogueService dialogueService;
     private final TurtleSoupService turtleSoupService;
 
-    @Operation(summary = "지금 있는 방", description = "문제, 맞혀야 할 것, 뮤즈의 말(시작), 남은 시도, 연 힌트. 정답·진상은 내려주지 않는다. 모든 방을 탈출했으면 stage = null")
+    @Operation(summary = "지금 있는 방", description = "문제, 맞혀야 할 것, 뮤즈의 말(시작), 남은 시도, 연 힌트, 이미지 목록(파일은 images[].url). 정답·진상은 내려주지 않는다. 모든 방을 탈출했으면 stage = null")
     @GetMapping
     public RoomResponse currentRoom(@AuthenticationPrincipal AuthMember me) {
         return roomService.currentRoom(me.memberId());
@@ -52,6 +58,19 @@ public class RoomController {
     @PostMapping("/hints")
     public HintsResponse openHint(@AuthenticationPrincipal AuthMember me) {
         return roomService.openHint(me.memberId());
+    }
+
+    @Operation(summary = "방 이미지 한 장", description = """
+            지금 있는 방의 seq 번째 이미지 (방 응답의 images[].url). 다른 방의 이미지는 받을 수 없다.
+            ROOM_001 진행 중인 방 없음 · ROOM_012 이미지 없음""")
+    @GetMapping("/images/{seq}")
+    public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthMember me, @PathVariable int seq) {
+        StageImageRepository.Content image = roomService.image(me.memberId(), seq);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.getContentType()))
+                // 로그인한 사람만 받는 이미지 → 공유 캐시(프록시)에 남기지 않는다
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .body(image.getData());
     }
 
     @Operation(summary = "뮤즈와의 대화", description = "지금 단계까지의 뮤즈 대사와 지금 고를 수 있는 문장(자동완성 후보). 대본 뒷부분은 내려주지 않는다")

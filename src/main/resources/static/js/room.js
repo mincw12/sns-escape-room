@@ -39,7 +39,37 @@
     $('puzzle-text').textContent = room.puzzle; // 줄바꿈은 CSS(pre-wrap)로 살린다
     showText('muse-intro', room.museIntro);
     showText('puzzle-question', room.question && `Q. ${room.question}`);
+    renderImages(room.images);
     $('room').hidden = false;
+
+    /**
+     * 방 이미지. <img src="/api/..."> 로는 Access 토큰(메모리)을 붙일 수 없으므로
+     * Api.blob 으로 받아 blob URL 로 보여 준다 (CSP img-src 에 blob: 허용). 한 장이 실패해도 나머지는 보여 준다.
+     */
+    function renderImages(images) {
+        if (!images || images.length === 0) return;
+        const wrap = $('puzzle-images');
+        wrap.replaceChildren(...images.map((image) => {
+            const figure = document.createElement('figure');
+            figure.className = 'puzzle-image';
+            const img = document.createElement('img');
+            img.alt = image.alt;
+            img.loading = 'lazy';
+            figure.append(img);
+            Api.blob(image.url)
+                .then((blob) => {
+                    img.src = URL.createObjectURL(blob);
+                })
+                .catch(() => {
+                    const fail = document.createElement('figcaption');
+                    fail.className = 'hint';
+                    fail.textContent = `이미지를 불러오지 못했어요: ${image.alt}`;
+                    figure.replaceChildren(fail);
+                });
+            return figure;
+        }));
+        wrap.hidden = false;
+    }
 
     Api.me().then((me) => {
         $('sns-locked').hidden = !me || me.snsUnlocked;

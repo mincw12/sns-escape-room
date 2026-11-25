@@ -10,6 +10,8 @@ import com.single.snsanimal.stage.Verdict;
 import com.single.snsanimal.stage.StageDialogueLine;
 import com.single.snsanimal.stage.StageDialogueLineRepository;
 import com.single.snsanimal.stage.StageHintRepository;
+import com.single.snsanimal.stage.StageImage;
+import com.single.snsanimal.stage.StageImageRepository;
 import com.single.snsanimal.stage.StageType;
 import java.util.List;
 import static org.assertj.core.api.Assertions.tuple;
@@ -46,6 +48,7 @@ class AdminStageServiceTest {
     @Mock StageHintRepository stageHintRepository;
     @Mock ExpectedQuestionRepository expectedQuestionRepository;
     @Mock StageDialogueLineRepository stageDialogueLineRepository;
+    @Mock StageImageRepository stageImageRepository;
     @InjectMocks AdminStageService adminStageService;
 
     private static DialogueStepRequest step(List<String> muse, List<String> replies) {
@@ -186,5 +189,71 @@ class AdminStageServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_STAGE_ANSWER);
         verify(stageAnswerRepository, never()).save(any());
+    }
+
+    // ---------- 방 이미지 ----------
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0};
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0};
+    private static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 0};
+
+    private static AdminStageService.ImageUpload upload(byte[] data, String alt) {
+        return new AdminStageService.ImageUpload(data, alt);
+    }
+
+    private void assertImageRejected(List<AdminStageService.ImageUpload> uploads) {
+        assertThatThrownBy(() -> adminStageService.replaceImages(1L, uploads))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_IMAGE);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 이미지는_파일_앞부분으로_형식을_정하고_보낸_순서대로_통째로_바꾼다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        StageContentResultResponse result = adminStageService.replaceImages(1L,
+                List.of(upload(PNG, " 가게 안 "), upload(JPEG, "카운터"), upload(WEBP, "가게 밖")));
+
+        assertThat(result.getCount()).isEqualTo(3);
+        var order = org.mockito.Mockito.inOrder(stageImageRepository);
+        order.verify(stageImageRepository).deleteByStage(1L);
+        ArgumentCaptor<List<StageImage>> saved = ArgumentCaptor.forClass(List.class);
+        order.verify(stageImageRepository).saveAll(saved.capture());
+        assertThat(saved.getValue())
+                .extracting(StageImage::getSeq, StageImage::getAltText, StageImage::getContentType)
+                .containsExactly(tuple(1, "가게 안", "image/png"), tuple(2, "카운터", "image/jpeg"),
+                        tuple(3, "가게 밖", "image/webp"));
+    }
+
+    @Test
+    void 빈_목록이면_이미지를_모두_지운다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        assertThat(adminStageService.replaceImages(1L, List.of()).getCount()).isZero();
+        verify(stageImageRepository).deleteByStage(1L);
+    }
+
+    @Test
+    void 확장자를_바꾼_SVG_GIF_같은_파일은_거절한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        assertImageRejected(List.of(upload("<svg onload=alert(1)>".getBytes(), "그림")));
+        assertImageRejected(List.of(upload("GIF89a....".getBytes(), "그림")));
+        assertImageRejected(List.of(upload(new byte[0], "그림")));
+        verify(stageImageRepository, never()).deleteByStage(any());
+    }
+
+    @Test
+    void 장수_크기_설명_글을_지켜야_한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+        byte[] tooBig = new byte[StageImage.MAX_BYTES + 1];
+        System.arraycopy(PNG, 0, tooBig, 0, PNG.length);
+
+        assertImageRejected(List.of(upload(PNG, "1"), upload(PNG, "2"), upload(PNG, "3"), upload(PNG, "4")));
+        assertImageRejected(List.of(upload(tooBig, "큰 그림")));
+        assertImageRejected(List.of(upload(PNG, " ")));
+        assertImageRejected(List.of(upload(PNG, "가".repeat(StageImage.MAX_ALT_LENGTH + 1))));
+        verify(stageImageRepository, never()).saveAll(any());
     }
 }

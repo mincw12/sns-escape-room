@@ -49,7 +49,7 @@ public class SecurityConfig {
             "default-src 'self'",
             "script-src 'self'",
             "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data:",
+            "img-src 'self' data: blob:", // blob: 방 이미지 (토큰을 붙여 fetch 로 받아 보여 준다)
             "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",
