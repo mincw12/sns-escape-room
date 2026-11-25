@@ -151,6 +151,82 @@ class TurtleSoupServiceTest {
 
         assertThat(history.getLimit().getMax()).isEqualTo(30);
         assertThat(history.getLimit().getRemaining()).isEqualTo(23);
+        assertThat(history.getAutocomplete()).isFalse();
+        assertThat(history.getAvailableQuestions()).isEmpty(); // 보통 방은 질문 목록을 보여 주지 않는다
+    }
+
+    // ---------- 질문 자동완성 방: 연쇄 해금 (2단계, PLAN.md 5-6) ----------
+
+    /** 1 연락을 받았나요(예) ─ 2 문자였나요(예) ─ 3 딸과 관련이 있나요(예). 4 날씨(상관없음)는 처음부터 */
+    private void givenChainTable() {
+        ReflectionTestUtils.setField(stage, "questionAutocomplete", true);
+        given(expectedQuestionRepository.findByStage(2L)).willReturn(List.of(
+                ExpectedQuestion.of(stage, 1, "연락을 받고 나갔나요?", Verdict.YES, null),
+                ExpectedQuestion.of(stage, 2, "문자였나요?", Verdict.YES, 1),
+                ExpectedQuestion.of(stage, 3, "딸과 관련이 있나요?", Verdict.YES, 2),
+                ExpectedQuestion.of(stage, 4, "날씨와 관련이 있나요?", Verdict.IRRELEVANT, null)));
+    }
+
+    private void givenAsked(String... questions) {
+        List<TurtleSoupQuestion> asked = java.util.Arrays.stream(questions)
+                .map(q -> TurtleSoupQuestion.of(progress.getMember(), stage, q, Verdict.YES))
+                .toList();
+        given(turtleSoupQuestionRepository.findByMemberIdAndStageIdOrderByIdAsc(1L, 2L)).willReturn(asked);
+    }
+
+    @Test
+    void 자동완성_방은_처음에_부모_없는_질문만_보여_주고_판정과_하루_제한은_담지_않는다() {
+        givenChainTable();
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress));
+        givenAsked();
+
+        TurtleSoupHistoryResponse history = service.history(1L);
+
+        assertThat(history.getAutocomplete()).isTrue();
+        assertThat(history.getLimit()).isNull();
+        assertThat(history.getAvailableQuestions()).containsExactly("연락을 받고 나갔나요?", "날씨와 관련이 있나요?");
+        verify(turtleSoupQuestionRepository, never()).countByMemberIdAndStageIdAndCreatedAtGreaterThanEqual(any(), any(), any());
+    }
+
+    @Test
+    void 질문을_하면_그_아래_질문이_열린다() {
+        givenChainTable();
+        givenLocked();
+        givenAsked();
+        givenSaveSetsTime();
+
+        TurtleSoupAskResponse result = service.ask(1L, "연락을 받고 나갔나요");
+
+        assertThat(result.getAnswer().getQuestion()).isEqualTo("연락을 받고 나갔나요?"); // 목록 문장 그대로 기록
+        assertThat(result.getLimit()).isNull();
+        // 물은 질문은 빠지고, 새로 열린 2번이 들어온다. 3번은 2번을 물어야 열린다
+        assertThat(result.getAvailableQuestions()).containsExactly("문자였나요?", "날씨와 관련이 있나요?");
+    }
+
+    @Test
+    void 아직_안_열린_질문은_그대로_쳐도_받지_않는다() {
+        givenChainTable();
+        givenLocked();
+        givenAsked("연락을 받고 나갔나요?"); // 2번까지만 열림
+
+        assertThatThrownBy(() -> service.ask(1L, "딸과 관련이 있나요?"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.QUESTION_NOT_AVAILABLE);
+        assertThatThrownBy(() -> service.ask(1L, "범인은 누구인가요?")) // 목록 밖
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.QUESTION_NOT_AVAILABLE);
+        verify(turtleSoupQuestionRepository, never()).save(any());
+    }
+
+    @Test
+    void 자동완성_방은_하루_제한_없이_묻는다() {
+        givenChainTable();
+        givenLocked();
+        givenAsked("연락을 받고 나갔나요?", "문자였나요?");
+        givenSaveSetsTime();
+
+        assertThat(service.ask(1L, "딸과 관련이 있나요?").getAnswer().getVerdict()).isEqualTo(Verdict.YES);
+        verify(turtleSoupQuestionRepository, never()).countByMemberIdAndStageIdAndCreatedAtGreaterThanEqual(any(), any(), any());
     }
 
     @Test

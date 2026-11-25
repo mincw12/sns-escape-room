@@ -67,7 +67,9 @@ public class RoomController {
         return dialogueService.reply(me.memberId(), request.getReplyIndex());
     }
 
-    @Operation(summary = "바다거북 스프: 내 질문 목록", description = "2·4·6단계에서만. 오늘 남은 질문(하루 30번)도 함께. ROOM_004 바다거북 스프 방이 아님")
+    @Operation(summary = "바다거북 스프: 내 질문 목록", description = """
+            2·4·6단계에서만. 오늘 남은 질문(하루 30번)도 함께. ROOM_004 바다거북 스프 방이 아님.
+            질문 자동완성 방(2단계)이면 autocomplete = true, limit = null(제한 없음), availableQuestions = 지금 물을 수 있는 질문 글""")
     @GetMapping("/questions")
     public TurtleSoupHistoryResponse questions(@AuthenticationPrincipal AuthMember me) {
         return turtleSoupService.history(me.memberId());
@@ -76,7 +78,8 @@ public class RoomController {
     @Operation(summary = "바다거북 스프: 질문하기", description = """
             뮤즈가 예 / 아니오 / 상관없음 / 그건 답할 수 없어요 중 하나로만 답한다.
             지금은 예상 질문표에 있는 질문만 판정한다 (AI 판정관은 MVP 5-1).
-            단계마다 하루 30번 (ROOM_010). ROOM_005 판정하지 못함 (기록되지 않고 횟수에도 안 셈)""")
+            단계마다 하루 30번 (ROOM_010). ROOM_005 판정하지 못함 (기록되지 않고 횟수에도 안 셈).
+            질문 자동완성 방(2단계): 열린 질문만 받고(ROOM_011, 기록 안 됨) 하루 제한 없음. 응답의 availableQuestions 에 새로 열린 질문이 들어 있다""")
     @PostMapping("/questions")
     public TurtleSoupAskResponse ask(@AuthenticationPrincipal AuthMember me,
                                      @Valid @RequestBody TurtleSoupAskRequest request) {

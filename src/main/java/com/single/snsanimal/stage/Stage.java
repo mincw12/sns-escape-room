@@ -52,6 +52,13 @@ public class Stage {
     @Column(columnDefinition = "TEXT")
     private String truth;
 
+    /**
+     * 질문 자동완성 방인지 (PLAN.md 5-6, 1부 2단계 = 질문 연습 방). 켜져 있으면 예상 질문표의 열린 질문만
+     * 자동완성으로 보여 주고 그 질문만 받는다. AI 를 쓰지 않고 하루 질문 제한도 없다
+     */
+    @Column(nullable = false)
+    private boolean questionAutocomplete;
+
     public boolean isTurtleSoup() {
         return stageType == StageType.TURTLE_SOUP;
     }
@@ -64,8 +71,9 @@ public class Stage {
         this.museSolved = museSolved;
     }
 
-    /** 관리자: 바다거북 스프 진상 */
-    public void updateTruth(String truth) {
+    /** 관리자: 바다거북 스프 진상과 질문 자동완성 여부 */
+    public void updateTurtleSoup(String truth, boolean questionAutocomplete) {
         this.truth = truth;
+        this.questionAutocomplete = questionAutocomplete;
     }
 }

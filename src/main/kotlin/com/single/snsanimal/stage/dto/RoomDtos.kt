@@ -115,14 +115,21 @@ data class QuestionLimitResponse(
     val remaining: Int,
 )
 
-/** 이 방에서 한 질문 목록 + 오늘 남은 질문 */
+/**
+ * 이 방에서 한 질문 목록 + 오늘 남은 질문.
+ * 질문 자동완성 방(2단계)이면 autocomplete = true, limit = null (하루 제한 없음), availableQuestions = 지금 물을 수 있는 질문 글.
+ * 판정은 묻기 전에는 담지 않는다
+ */
 data class TurtleSoupHistoryResponse(
     val questions: List<TurtleSoupAnswerResponse>,
-    val limit: QuestionLimitResponse,
+    val limit: QuestionLimitResponse?,
+    val autocomplete: Boolean,
+    val availableQuestions: List<String>,
 )
 
-/** 질문 결과 + 오늘 남은 질문 */
+/** 질문 결과 + 오늘 남은 질문 (자동완성 방은 null) + 질문한 뒤 물을 수 있는 질문 (자동완성 방만, 새로 열린 질문 포함) */
 data class TurtleSoupAskResponse(
     val answer: TurtleSoupAnswerResponse,
-    val limit: QuestionLimitResponse,
+    val limit: QuestionLimitResponse?,
+    val availableQuestions: List<String>,
 )

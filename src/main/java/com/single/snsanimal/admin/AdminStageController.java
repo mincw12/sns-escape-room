@@ -50,11 +50,15 @@ public class AdminStageController {
         return adminStageService.addAnswer(stageId, request.getAnswer());
     }
 
-    @Operation(summary = "바다거북 스프: 진상·예상 질문표", description = "2·4·6단계만 (ROOM_004). 진상은 판정관에게만 쓰이고 응답에 담기지 않는다. 통째로 바꾼다")
+    @Operation(summary = "바다거북 스프: 진상·예상 질문표", description = """
+            2·4·6단계만 (ROOM_004). 진상은 판정관에게만 쓰이고 응답에 담기지 않는다. 통째로 바꾼다.
+            questionAutocomplete = true 면 질문 자동완성 방(2단계): 질문은 parentNo 질문을 물어야 열린다 (연쇄 해금).
+            parentNo 는 앞 번호이고 답이 YES 인 질문이어야 한다 (ADMIN_005)""")
     @PutMapping("/turtle-soup")
     public StageContentResultResponse updateTurtleSoup(@PathVariable Long stageId,
                                                        @Valid @RequestBody TurtleSoupContentRequest request) {
-        return adminStageService.updateTurtleSoup(stageId, request.getTruth(), request.getExpectedQuestions());
+        return adminStageService.updateTurtleSoup(stageId, request.getTruth(), request.getExpectedQuestions(),
+                Boolean.TRUE.equals(request.getQuestionAutocomplete()));
     }
 
     @Operation(summary = "뮤즈와의 대화 대본", description = """

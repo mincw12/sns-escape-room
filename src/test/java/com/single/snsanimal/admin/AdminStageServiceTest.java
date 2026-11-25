@@ -1,9 +1,12 @@
 package com.single.snsanimal.admin;
 
 import com.single.snsanimal.admin.dto.DialogueStepRequest;
+import com.single.snsanimal.admin.dto.ExpectedQuestionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
 import com.single.snsanimal.admin.dto.StageContentResultResponse;
+import com.single.snsanimal.stage.ExpectedQuestion;
 import com.single.snsanimal.stage.ExpectedQuestionRepository;
+import com.single.snsanimal.stage.Verdict;
 import com.single.snsanimal.stage.StageDialogueLine;
 import com.single.snsanimal.stage.StageDialogueLineRepository;
 import com.single.snsanimal.stage.StageHintRepository;
@@ -32,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -95,9 +99,53 @@ class AdminStageServiceTest {
         ReflectionTestUtils.setField(puzzle, "stageType", StageType.PUZZLE);
         given(stageRepository.findById(1L)).willReturn(Optional.of(puzzle));
 
-        assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of()))
+        assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(), false))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_TURTLE_SOUP);
+    }
+
+    // ---------- 질문 연쇄 해금 (PLAN.md 5-6) ----------
+
+    private static Stage turtleSoup() {
+        Stage stage = stage();
+        ReflectionTestUtils.setField(stage, "stageType", StageType.TURTLE_SOUP);
+        return stage;
+    }
+
+    private static ExpectedQuestionRequest q(String question, Verdict verdict, Integer parentNo) {
+        return new ExpectedQuestionRequest(question, verdict, parentNo);
+    }
+
+    @Test
+    void 부모_질문은_앞_번호이고_답이_예여야_한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(turtleSoup()));
+
+        // 부모가 '아니오' → 영영 열리지 않는다
+        assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(
+                q("여행객이 있었나요?", Verdict.NO, null), q("여행객이 늦었나요?", Verdict.NO, 1)), true))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_QUESTION_TREE);
+        // 부모가 자기 뒤 번호
+        assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(
+                q("문자였나요?", Verdict.YES, 2), q("연락을 받았나요?", Verdict.YES, null)), true))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_QUESTION_TREE);
+        verify(expectedQuestionRepository, never()).deleteByStage(any());
+    }
+
+    @Test
+    void 부모_번호와_자동완성_여부를_저장한다() {
+        Stage stage = turtleSoup();
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage));
+
+        adminStageService.updateTurtleSoup(1L, "진상", List.of(
+                q("연락을 받았나요?", Verdict.YES, null), q("문자였나요?", Verdict.YES, 1)), true);
+
+        assertThat(stage.isQuestionAutocomplete()).isTrue();
+        ArgumentCaptor<ExpectedQuestion> saved = ArgumentCaptor.forClass(ExpectedQuestion.class);
+        verify(expectedQuestionRepository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(ExpectedQuestion::getSeq, ExpectedQuestion::getParentSeq)
+                .containsExactly(tuple(1, null), tuple(2, 1));
     }
 
     private static Stage stage() {

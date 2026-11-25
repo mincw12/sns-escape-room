@@ -88,6 +88,12 @@ data class TurtleSoupContentRequest(
     @field:NotNull
     @field:Size(max = 200)
     val expectedQuestions: List<ExpectedQuestionRequest>?,
+    /**
+     * 질문 자동완성 방인지 (PLAN.md 5-6, 1부 2단계). true 면 열린 질문만 자동완성으로 보여 주고 그 질문만 받는다.
+     * 보내지 않으면 false
+     */
+    @field:Schema(example = "true")
+    val questionAutocomplete: Boolean?,
 )
 
 data class ExpectedQuestionRequest(
@@ -98,6 +104,12 @@ data class ExpectedQuestionRequest(
     @field:Schema(example = "NO")
     @field:NotNull
     val verdict: Verdict?,
+    /**
+     * 먼저 물어야 열리는 질문의 번호 (이 목록의 1부터 센 순서). 비우면 처음부터 열린다.
+     * 부모는 앞 번호이고 답이 YES 인 질문이어야 한다 (ADMIN_005). 자동완성 방에서만 쓰인다
+     */
+    @field:Schema(example = "1")
+    val parentNo: Int?,
 )
 
 /**

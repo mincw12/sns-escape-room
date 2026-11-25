@@ -21,6 +21,9 @@ CREATE TABLE stage (
     muse_solved VARCHAR(1000) NULL,                -- 뮤즈의 말: 풀었을 때 (탈출한 뒤에만 보여 준다)
     -- 바다거북 스프의 진상. 서버에서만 쓴다 (AI 판정관 프롬프트, MVP 5-1). 절대 응답에 담지 않는다
     truth       TEXT          NULL,
+    -- 바다거북 스프 질문 자동완성 방인지 (PLAN.md 5-6, 1부 2단계 = 질문 연습 방).
+    -- TRUE 면 예상 질문표의 '열린' 질문만 자동완성으로 보여 주고 그 질문만 받는다. AI 를 쓰지 않고 하루 질문 제한도 없다
+    question_autocomplete BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT uk_stage_part_no UNIQUE (part_no, stage_no)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
@@ -45,12 +48,15 @@ CREATE TABLE stage_hint (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- 바다거북 스프 예상 질문표 (질문 → 판정). 판정관이 이 표로 답하고, AI 판정관(MVP 5-1)의 기준·검사용으로도 쓴다
+-- 질문 자동완성 방(stage.question_autocomplete)에서는 질문이 연쇄로 열린다: parent_seq 질문을 물어야 이 질문이 열린다.
+-- parent_seq 가 없으면 처음부터 열려 있다. 부모는 앞 번호이고 답이 YES 인 질문이어야 한다 (관리자 API 가 검사)
 CREATE TABLE stage_expected_question (
-    id       BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    stage_id BIGINT       NOT NULL,
-    seq      INT          NOT NULL,
-    question VARCHAR(300) NOT NULL,
-    verdict  VARCHAR(20)  NOT NULL,                -- YES / NO / IRRELEVANT / UNANSWERABLE
+    id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    stage_id   BIGINT       NOT NULL,
+    seq        INT          NOT NULL,
+    question   VARCHAR(300) NOT NULL,
+    verdict    VARCHAR(20)  NOT NULL,              -- YES / NO / IRRELEVANT / UNANSWERABLE
+    parent_seq INT          NULL,                  -- 먼저 물어야 하는 질문의 seq (같은 방). NULL = 처음부터
     CONSTRAINT uk_stage_expected_question UNIQUE (stage_id, seq),
     CONSTRAINT fk_stage_expected_question_stage FOREIGN KEY (stage_id) REFERENCES stage (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

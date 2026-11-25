@@ -7,11 +7,12 @@
 --   정답을 넣는 방법은 docs/SCHEMA.md 참고
 -- =====================================================================
 
-INSERT INTO stage (id, part_no, stage_no, stage_type, puzzle) VALUES
-    (1, 1, 1, 'TUTORIAL',    '(퍼즐 준비 중)'),
-    (2, 1, 2, 'TURTLE_SOUP', '(퍼즐 준비 중)'),
-    (3, 1, 3, 'PUZZLE',      '(퍼즐 준비 중)'),
-    (4, 1, 4, 'TURTLE_SOUP', '(퍼즐 준비 중)'),
-    (5, 1, 5, 'PUZZLE',      '(퍼즐 준비 중)'),
-    (6, 1, 6, 'TURTLE_SOUP', '(퍼즐 준비 중)'),
-    (7, 1, 7, 'FINALE',      '(퍼즐 준비 중)');
+-- - 2단계는 질문 연습 방: 질문 자동완성 (question_autocomplete, PLAN.md 5-6)
+INSERT INTO stage (id, part_no, stage_no, stage_type, puzzle, question_autocomplete) VALUES
+    (1, 1, 1, 'TUTORIAL',    '(퍼즐 준비 중)', FALSE),
+    (2, 1, 2, 'TURTLE_SOUP', '(퍼즐 준비 중)', TRUE),
+    (3, 1, 3, 'PUZZLE',      '(퍼즐 준비 중)', FALSE),
+    (4, 1, 4, 'TURTLE_SOUP', '(퍼즐 준비 중)', FALSE),
+    (5, 1, 5, 'PUZZLE',      '(퍼즐 준비 중)', FALSE),
+    (6, 1, 6, 'TURTLE_SOUP', '(퍼즐 준비 중)', FALSE),
+    (7, 1, 7, 'FINALE',      '(퍼즐 준비 중)', FALSE);

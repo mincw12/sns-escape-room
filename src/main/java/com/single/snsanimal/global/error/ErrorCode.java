@@ -37,6 +37,7 @@ public enum ErrorCode {
     NOT_TURTLE_SOUP(HttpStatus.BAD_REQUEST, "ROOM_004", "이 방에서는 질문할 수 없어요."),
     JUDGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "ROOM_005", "뮤즈가 이 질문은 판단하지 못했어요. 예나 아니오로 답할 수 있게 다른 말로 물어봐 주세요."),
     QUESTION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_010", "오늘은 이 방에서 질문을 모두 썼어요. 내일 다시 물어봐 주세요."),
+    QUESTION_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "ROOM_011", "이 방에서는 자동완성으로 뜨는 질문만 할 수 있어요. 질문칸에 글자를 쳐서 골라 주세요."),
     NO_MORE_HINTS(HttpStatus.CONFLICT, "ROOM_006", "더 열 수 있는 힌트가 없어요."),
     NO_DIALOGUE(HttpStatus.NOT_FOUND, "ROOM_007", "이 방에는 뮤즈와의 대화가 없어요."),
     DIALOGUE_FINISHED(HttpStatus.CONFLICT, "ROOM_008", "대화가 이미 끝났어요."),
@@ -47,6 +48,7 @@ public enum ErrorCode {
     STAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_002", "방을 찾을 수 없습니다."),
     DUPLICATE_STAGE_ANSWER(HttpStatus.CONFLICT, "ADMIN_003", "이미 등록된 정답입니다."),
     INVALID_DIALOGUE(HttpStatus.BAD_REQUEST, "ADMIN_004", "대본 형식이 올바르지 않습니다. 마지막 단계만 선택지가 없어야 하고, 모든 단계에 뮤즈 대사가 있어야 합니다."),
+    INVALID_QUESTION_TREE(HttpStatus.BAD_REQUEST, "ADMIN_005", "질문 연결이 올바르지 않습니다. parentNo 는 앞 번호이고 답이 YES 인 질문이어야 합니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

@@ -17,6 +17,7 @@ import com.single.snsanimal.stage.StageDialogueLineRepository;
 import com.single.snsanimal.stage.StageHint;
 import com.single.snsanimal.stage.StageHintRepository;
 import com.single.snsanimal.stage.StageRepository;
+import com.single.snsanimal.stage.Verdict;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,18 +71,29 @@ public class AdminStageService {
         return new StageContentResultResponse(stageId, hintTexts.size());
     }
 
-    /** 바다거북 스프 진상과 예상 질문표를 통째로 바꾼다. count = 예상 질문 수 */
-    public StageContentResultResponse updateTurtleSoup(Long stageId, String truth, List<ExpectedQuestionRequest> questions) {
+    /**
+     * 바다거북 스프 진상, 예상 질문표, 질문 자동완성 여부를 통째로 바꾼다. count = 예상 질문 수.
+     * 질문의 parentNo(먼저 물어야 열리는 질문)는 앞 번호이고 답이 YES 여야 한다 — 막다른 질문 아래에 붙이면 영영 열리지 않는다.
+     */
+    public StageContentResultResponse updateTurtleSoup(Long stageId, String truth, List<ExpectedQuestionRequest> questions,
+                                                       boolean questionAutocomplete) {
         Stage stage = stage(stageId);
         if (!stage.isTurtleSoup()) {
             throw new BusinessException(ErrorCode.NOT_TURTLE_SOUP);
         }
-        stage.updateTruth(truth.strip());
+        for (int i = 0; i < questions.size(); i++) {
+            Integer parentNo = questions.get(i).getParentNo();
+            if (parentNo != null && (parentNo < 1 || parentNo > i || questions.get(parentNo - 1).getVerdict() != Verdict.YES)) {
+                throw new BusinessException(ErrorCode.INVALID_QUESTION_TREE);
+            }
+        }
+        stage.updateTurtleSoup(truth.strip(), questionAutocomplete);
 
         expectedQuestionRepository.deleteByStage(stageId);
         for (int i = 0; i < questions.size(); i++) {
             ExpectedQuestionRequest q = questions.get(i);
-            expectedQuestionRepository.save(ExpectedQuestion.of(stage, i + 1, q.getQuestion().strip(), q.getVerdict()));
+            expectedQuestionRepository.save(
+                    ExpectedQuestion.of(stage, i + 1, q.getQuestion().strip(), q.getVerdict(), q.getParentNo()));
         }
         return new StageContentResultResponse(stageId, questions.size());
     }
