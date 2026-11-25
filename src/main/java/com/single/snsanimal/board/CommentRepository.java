@@ -37,6 +37,13 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("select c from Comment c join fetch c.post where c.id = :id and c.deletedAt is null")
     Optional<Comment> findActiveById(@Param("id") Long id);
 
+    /** 관리자: 글의 지워지지 않은 댓글 전부 (숨김 댓글 포함, 오래된 순) */
+    @Query("select c from Comment c join fetch c.member where c.post.id = :postId and c.deletedAt is null order by c.id asc")
+    List<Comment> findAllActiveByPostId(@Param("postId") Long postId);
+
+    /** 오늘 단 댓글 수 (통계, 지운 댓글 포함) */
+    long countByCreatedAtGreaterThanEqual(java.time.LocalDateTime from);
+
     /**
      * 글별 댓글 수: 피드 한 페이지의 글들을 쿼리 한 번으로 (글마다 세면 N+1).
      * 댓글 목록(findPage)과 같은 조건으로 센다: 남에게 숨긴 댓글은 빼되 내 댓글은 세고, 스포글 숨기기면 스포 댓글을 뺀다

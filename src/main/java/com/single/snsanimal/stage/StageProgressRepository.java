@@ -71,6 +71,35 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
             """)
     Optional<StageProgress> findInProgressForUpdate(@Param("memberId") Long memberId);
 
+    // ---------- 관리자 통계 (PLAN.md 4장) ----------
+
+    /** 단계별 지금 푸는 중인 사람 수 (탈퇴 제외). id = 단계 id */
+    @Query("""
+            select sp.stage.id as id, count(sp) as total from StageProgress sp
+            where sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS
+              and sp.member.status = com.single.snsanimal.member.MemberStatus.ACTIVE
+            group by sp.stage.id
+            """)
+    List<StageStatRow> countInProgressByStage();
+
+    /** 단계별 탈출한 사람 수와 들어와서 탈출하기까지 평균 초. id = 단계 id, extra = 평균 초 */
+    @Query(nativeQuery = true, value = """
+            SELECT stage_id AS id, COUNT(*) AS total,
+                   AVG(TIMESTAMPDIFF(SECOND, started_at, escaped_at)) AS extra
+            FROM stage_progress WHERE status = 'ESCAPED' GROUP BY stage_id
+            """)
+    List<StageStatRow.WithExtra> escapeStatsByStage();
+
+    /** 부별 다 깬 사람 수 (부의 마지막 단계를 탈출). id = 부 번호 */
+    @Query("""
+            select s.partNo as id, count(distinct sp.member.id) as total
+            from StageProgress sp join sp.stage s
+            where sp.status = com.single.snsanimal.stage.StageProgressStatus.ESCAPED
+              and s.stageNo = (select max(s2.stageNo) from Stage s2 where s2.partNo = s.partNo)
+            group by s.partNo
+            """)
+    List<StageStatRow> countClearedByPart();
+
     /** 여러 회원의 진행 기록 전부 (글·댓글 작성자의 지금 단계 표시용. 작성자마다 조회하면 N+1) */
     @Query("select sp from StageProgress sp join fetch sp.stage where sp.member.id in :memberIds")
     List<StageProgress> findAllWithStageByMemberIds(@Param("memberIds") Collection<Long> memberIds);

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('관리자')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('admin')}"></div>
+
+<!--
+    관리자 페이지 (PLAN.md 4장). 이 HTML 에는 데이터가 없다 — 모든 데이터는 admin.js 가 /api/admin/** 로 받는다.
+    /api/admin/** 는 서버가 관리자(ACTIVE)만 통과시키므로, 이 화면 주소를 알아도 관리자가 아니면 아무것도 볼 수 없다.
+    관리자가 아니면 admin.js 가 첫 화면으로 보낸다. 받은 값은 모두 textContent 로만 넣는다 (XSS 방지).
+-->
+<main class="page page-wide">
+    <p class="muted" id="admin-loading">관리자 정보를 확인하는 중…</p>
+
+    <div id="admin-body" hidden>
+        <h1 class="card-title">관리자</h1>
+        <nav class="chat-tabs" aria-label="관리 메뉴" id="admin-tabs">
+            <button type="button" class="chat-tab" data-tab="stats">통계</button>
+            <button type="button" class="chat-tab" data-tab="members">회원</button>
+            <button type="button" class="chat-tab" data-tab="sanctions">제재 중</button>
+            <button type="button" class="chat-tab" data-tab="posts">게시글</button>
+            <button type="button" class="chat-tab" data-tab="logs">작업 기록</button>
+            <button type="button" class="chat-tab" data-tab="withdrawn">탈퇴 보관</button>
+        </nav>
+        <p class="message" id="admin-message" role="status"></p>
+
+        <!-- 통계 -->
+        <section class="admin-panel" data-panel="stats" hidden>
+            <div class="admin-stats" id="stats-cards"></div>
+            <h2 class="section-title">단계별</h2>
+            <div class="admin-table-wrap"><table class="admin-table" id="stats-stages"></table></div>
+        </section>
+
+        <!-- 회원 -->
+        <section class="admin-panel" data-panel="members" hidden>
+            <form class="row admin-search" id="member-search">
+                <label class="sr-only" for="member-q">아이디·닉네임</label>
+                <input id="member-q" maxlength="20" placeholder="아이디·닉네임 검색" autocomplete="off">
+                <button type="submit" class="btn btn-secondary">검색</button>
+            </form>
+            <div class="admin-table-wrap"><table class="admin-table" id="member-table"></table></div>
+            <div class="admin-pager" id="member-pager"></div>
+            <section class="card admin-detail" id="member-detail" hidden></section>
+        </section>
+
+        <!-- 제재 중 -->
+        <section class="admin-panel" data-panel="sanctions" hidden>
+            <div class="admin-table-wrap"><table class="admin-table" id="sanction-table"></table></div>
+            <div class="admin-pager" id="sanction-pager"></div>
+        </section>
+
+        <!-- 게시글 -->
+        <section class="admin-panel" data-panel="posts" hidden>
+            <form class="row admin-search" id="post-search">
+                <label class="sr-only" for="post-board">게시판</label>
+                <select id="post-board">
+                    <option value="">모든 게시판</option>
+                    <option value="ALL">전체 게시판</option>
+                    <option value="STAGE">단계별 채팅방</option>
+                    <option value="REVIEW">후기 채팅방</option>
+                </select>
+                <label class="sr-only" for="post-q">본문 검색</label>
+                <input id="post-q" maxlength="50" placeholder="본문 검색" autocomplete="off">
+                <button type="submit" class="btn btn-secondary">검색</button>
+            </form>
+            <p class="hint">숨김 글(진행 중에 쓰고 작성자가 단계를 깬 글)도 모두 보여요.</p>
+            <ol class="admin-posts" id="post-list"></ol>
+            <div class="admin-pager" id="post-pager"></div>
+        </section>
+
+        <!-- 작업 기록 -->
+        <section class="admin-panel" data-panel="logs" hidden>
+            <p class="hint">제재·해제·강제 탈퇴·글/댓글 삭제 기록이에요. 지울 수 없어요.</p>
+            <div class="admin-table-wrap"><table class="admin-table" id="log-table"></table></div>
+            <div class="admin-pager" id="log-pager"></div>
+        </section>
+
+        <!-- 탈퇴 보관 -->
+        <section class="admin-panel" data-panel="withdrawn" hidden>
+            <p class="hint">탈퇴 30일이 지난 항목만 지울 수 있어요. 지우면 그 아이디·이메일·닉네임으로 다시 가입할 수 있어요.</p>
+            <div class="admin-table-wrap"><table class="admin-table" id="withdrawn-table"></table></div>
+            <div class="admin-pager" id="withdrawn-pager"></div>
+            <button type="button" class="btn btn-danger" id="withdrawn-delete" disabled>고른 항목 지우기</button>
+        </section>
+    </div>
+</main>
+
+<!-- 제재 걸기 -->
+<dialog class="admin-dialog" id="sanction-dialog">
+    <form method="dialog" id="sanction-form">
+        <h2 class="section-title" id="sanction-title">제재</h2>
+        <label for="sanction-type">종류</label>
+        <select id="sanction-type">
+            <option value="WRITE_BAN">글쓰기 금지 (글·댓글만 막음)</option>
+            <option value="SUSPEND">계정 정지 (로그인 막고 모든 기기 로그아웃)</option>
+        </select>
+        <label for="sanction-days">기간</label>
+        <select id="sanction-days">
+            <option value="1">1일</option>
+            <option value="7" selected>7일</option>
+            <option value="30">30일</option>
+            <option value="">영구</option>
+        </select>
+        <label for="sanction-reason">사유 (필수)</label>
+        <textarea id="sanction-reason" maxlength="300" rows="3" required></textarea>
+        <div class="row admin-dialog-actions">
+            <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
+            <button type="submit" value="ok" class="btn btn-danger">제재</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- 사유 묻기 (강제 탈퇴·해제·삭제) -->
+<dialog class="admin-dialog" id="reason-dialog">
+    <form method="dialog" id="reason-form">
+        <h2 class="section-title" id="reason-title"></h2>
+        <p class="board-desc" id="reason-desc"></p>
+        <label for="reason-input" id="reason-label">사유</label>
+        <textarea id="reason-input" maxlength="300" rows="3"></textarea>
+        <div class="row admin-dialog-actions">
+            <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
+            <button type="submit" value="ok" class="btn btn-danger" id="reason-ok">확인</button>
+        </div>
+    </form>
+</dialog>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/admin.js}"></script>
+</body>
+</html>

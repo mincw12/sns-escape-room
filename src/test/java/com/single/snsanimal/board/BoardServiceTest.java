@@ -1,5 +1,7 @@
 package com.single.snsanimal.board;
 
+import com.single.snsanimal.member.MemberSanctionRepository;
+import com.single.snsanimal.member.SanctionPolicy;
 import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.global.error.BusinessException;
@@ -64,15 +66,17 @@ class BoardServiceTest {
     @Mock StageProgressRepository stageProgressRepository;
     @Mock BoardViewAssembler assembler;
     @Mock StageAnswerRepository stageAnswerRepository;
+    @Mock MemberSanctionRepository memberSanctionRepository;
 
     BoardService boardService;
 
     @BeforeEach
     void setUp() {
+        Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         boardService = new BoardService(postRepository, postLikeRepository, memberRepository, stageRepository,
                 stageProgressRepository, new BoardAccessPolicy(stageProgressRepository),
-                new SpoilerRuleFilter(stageAnswerRepository), assembler,
-                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+                new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
+                assembler, clock);
         // 기본: 나와 OTHER 모두 1단계를 깼고, ROOM 단계를 진행 중이다. 그 밖의 (회원, 단계) 는 들어간 적 없다
         lenient().when(stageProgressRepository.hasClearedTutorial(anyLong())).thenReturn(true);
         lenient().when(stageProgressRepository.hasEnteredStageRoom(ME, ROOM)).thenReturn(true);
@@ -268,6 +272,14 @@ class BoardServiceTest {
     }
 
     // ---------- 후기 채팅방 ----------
+
+    @Test
+    void 관리자_제재_중이면_글을_쓸_수_없다() {
+        given(memberSanctionRepository.existsActive(eq(ME), any(), any())).willReturn(true);
+
+        assertError(() -> boardService.write(ME, BoardRef.all(), "안녕"), ErrorCode.WRITE_BANNED);
+        verify(postRepository, never()).save(any());
+    }
 
     @Test
     void 후기_채팅방은_스포_필터_없이_쓴다() {

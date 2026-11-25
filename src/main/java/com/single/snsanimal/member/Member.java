@@ -54,6 +54,9 @@ public class Member extends BaseTimeEntity {
     /** 닉네임 30일 1회 변경 체크. 가입 시 null */
     private LocalDateTime nicknameChangedAt;
 
+    /** 마지막 로그인 (관리자 통계). 로그인한 적 없으면 null */
+    private LocalDateTime lastLoginAt;
+
     private Member(String loginId, String email, String encodedPassword, String nickname) {
         this.loginId = loginId;
         this.email = email;
@@ -70,6 +73,14 @@ public class Member extends BaseTimeEntity {
 
     public boolean isWithdrawn() {
         return status == MemberStatus.WITHDRAWN;
+    }
+
+    public boolean isAdmin() {
+        return role == MemberRole.ADMIN;
+    }
+
+    public void recordLogin(LocalDateTime now) {
+        this.lastLoginAt = now;
     }
 
     /**

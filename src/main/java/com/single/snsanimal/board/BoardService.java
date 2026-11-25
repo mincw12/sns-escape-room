@@ -10,6 +10,7 @@ import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberRole;
+import com.single.snsanimal.member.SanctionPolicy;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageRepository;
@@ -47,6 +48,7 @@ public class BoardService {
     private final StageProgressRepository stageProgressRepository;
     private final BoardAccessPolicy accessPolicy;
     private final SpoilerRuleFilter spoilerFilter;
+    private final SanctionPolicy sanctionPolicy;
     private final BoardViewAssembler assembler;
     private final Clock clock;
 
@@ -100,6 +102,7 @@ public class BoardService {
     @Transactional
     public PostResponse write(Long memberId, BoardRef board, String content) {
         accessPolicy.assertCanAccess(memberId, board);
+        sanctionPolicy.assertCanWrite(memberId); // 관리자 제재 (글쓰기 금지·계정 정지)
         Member author = memberRepository.getReferenceById(memberId);
         String text = content.strip();
         Post post = switch (board.type()) {
@@ -126,6 +129,7 @@ public class BoardService {
         if (!post.isWrittenBy(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR);
         }
+        sanctionPolicy.assertCanWrite(memberId);
         String text = content.strip();
         assertNoSpoiler(post, text); // 고치면서 정답을 넣을 수도 있다
         post.edit(text, now());

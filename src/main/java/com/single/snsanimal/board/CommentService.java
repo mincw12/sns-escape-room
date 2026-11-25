@@ -7,6 +7,7 @@ import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberRole;
+import com.single.snsanimal.member.SanctionPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class CommentService {
     private final BoardService boardService;
     private final BoardAccessPolicy accessPolicy;
     private final BoardViewAssembler assembler;
+    private final SanctionPolicy sanctionPolicy;
     private final Clock clock;
 
     /** @param hideSpoilers 스포 댓글(깬 뒤에 단 댓글)을 아예 뺄지 ('스포글 숨기기' 버튼) */
@@ -48,6 +50,7 @@ public class CommentService {
     @Transactional
     public CommentResponse write(Long memberId, Long postId, String content) {
         Post post = boardService.findAccessiblePost(memberId, postId);
+        sanctionPolicy.assertCanWrite(memberId); // 관리자 제재 (글쓰기 금지·계정 정지)
         String text = content.strip();
         boolean spoiler = post.boardRef().isStage() && accessPolicy.hasCleared(memberId, post.getBoardStageId());
         if (!spoiler) {

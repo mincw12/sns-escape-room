@@ -1,5 +1,7 @@
 package com.single.snsanimal.auth;
 
+import com.single.snsanimal.member.MemberSanctionRepository;
+import com.single.snsanimal.member.SanctionPolicy;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.global.security.JwtProperties;
@@ -45,6 +47,7 @@ class AuthServiceTest {
     @Mock MemberRepository memberRepository;
     @Mock RefreshTokenRepository refreshTokenRepository;
     @Mock PasswordEncoder passwordEncoder;
+    @Mock MemberSanctionRepository memberSanctionRepository;
 
     AuthService authService;
     Member member;
@@ -53,7 +56,8 @@ class AuthServiceTest {
     void setUp() {
         given(passwordEncoder.encode(anyString())).willReturn("dummy-hash");
         authService = new AuthService(memberRepository, refreshTokenRepository, passwordEncoder,
-                new SignupPolicy(), new JwtProvider(PROPS, CLOCK), PROPS, CLOCK);
+                new SignupPolicy(), new JwtProvider(PROPS, CLOCK), PROPS,
+                new SanctionPolicy(memberSanctionRepository, CLOCK), CLOCK);
 
         member = Member.signup("rabbit01", "rabbit01@test.com", "stored-hash", "토끼좋아");
         ReflectionTestUtils.setField(member, "id", 1L);
@@ -83,6 +87,35 @@ class AuthServiceTest {
         assertThat(tokens.accessToken()).isNotBlank();
         assertThat(tokens.accessTokenExpiresIn()).isEqualTo(1800);
         assertThat(tokens.status()).isEqualTo(MemberStatus.ACTIVE);
+    }
+
+    @Test
+    void 로그인하면_마지막_로그인_시각을_남긴다() {
+        given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("abcd1234!", "stored-hash")).willReturn(true);
+
+        authService.login("rabbit01", "abcd1234!");
+
+        assertThat(member.getLastLoginAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void 계정_정지면_비밀번호가_맞아도_토큰을_주지_않는다() {
+        given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("abcd1234!", "stored-hash")).willReturn(true);
+        given(memberSanctionRepository.existsActive(any(), any(), any())).willReturn(true);
+
+        assertError(() -> authService.login("rabbit01", "abcd1234!"), ErrorCode.ACCOUNT_SUSPENDED);
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void 비밀번호가_틀리면_정지_여부를_알리지_않고_AUTH_001() {
+        given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("wrong", "stored-hash")).willReturn(false);
+
+        assertError(() -> authService.login("rabbit01", "wrong"), ErrorCode.LOGIN_FAILED);
+        verify(memberSanctionRepository, never()).existsActive(any(), any(), any());
     }
 
     @Test

@@ -52,6 +52,15 @@ public class PageController {
         return "withdraw";
     }
 
+    /**
+     * 관리자 페이지 (PLAN.md 4장). HTML 에는 데이터가 없고, 데이터는 /api/admin/** (관리자만) 로 받는다.
+     * 관리자가 아니면 화면의 JS 가 첫 화면으로 보낸다
+     */
+    @GetMapping("/admin")
+    public String admin() {
+        return "admin";
+    }
+
     /** 내 정보. 로그인 여부는 화면의 JS 가 판단한다 */
     @GetMapping("/home")
     public String home() {

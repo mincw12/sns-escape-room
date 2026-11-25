@@ -41,7 +41,23 @@ public class WithdrawalService {
         if (!passwordEncoder.matches(rawPassword, member.getPassword())) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
+        withdrawNow(member);
+    }
 
+    /**
+     * 관리자 강제 탈퇴 (PLAN.md 4장 관리자 페이지). 비밀번호 확인 없이 일반 탈퇴와 같은 처리를 한다.
+     * 누가 해도 되는지(관리자인지, 대상이 관리자가 아닌지)와 작업 기록은 부르는 쪽(AdminMemberService)이 맡는다.
+     */
+    @Transactional
+    public void forceWithdraw(Member member) {
+        if (member.isWithdrawn()) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+        withdrawNow(member);
+    }
+
+    private void withdrawNow(Member member) {
+        Long memberId = member.getId();
         String originalEmail = member.getEmail();
 
         // 1. 원래 아이디·이메일·닉네임 보관 (값을 바꾸기 전에!) → 보관 중 재가입 불가

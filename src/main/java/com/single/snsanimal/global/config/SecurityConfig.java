@@ -8,6 +8,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -57,7 +59,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_API).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .requestMatchers("/actuator/**", "/api/admin/**").hasRole("ADMIN")
+                        // 관리자 API: 관리자이면서 ACTIVE (탈퇴 직후 아직 만료되지 않은 관리자 토큰으로는 못 쓴다)
+                        .requestMatchers("/actuator/**", "/api/admin/**").access(AuthorizationManagers.allOf(
+                                AuthorityAuthorizationManager.hasRole("ADMIN"),
+                                AuthorityAuthorizationManager.hasAuthority("STATUS_ACTIVE")))
                         // 그 밖의 API 는 ACTIVE 회원만. 탈퇴 직후 아직 만료되지 않은 Access 토큰(STATUS_WITHDRAWN)도 여기서 막힌다
                         .requestMatchers("/api/**").hasAuthority("STATUS_ACTIVE")
                         // 화면(HTML)·정적 파일·Swagger 는 누구나. 화면 안의 데이터는 위 API 규칙으로 보호된다.

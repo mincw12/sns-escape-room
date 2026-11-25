@@ -17,7 +17,13 @@
     });
 
     Api.me().then((me) => {
-        if (!me || !me.snsUnlocked) return;
+        if (!me) return;
+        if (me.role === 'ADMIN') {
+            document.querySelectorAll('[data-requires-admin]').forEach((el) => {
+                el.hidden = false;
+            });
+        }
+        if (!me.snsUnlocked) return;
         document.querySelectorAll('[data-requires-sns]').forEach((el) => {
             el.hidden = false;
         });

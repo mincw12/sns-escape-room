@@ -32,6 +32,8 @@
                 <a th:href="@{/room}" th:attr="aria-current=${active == 'room'} ? 'page' : null">방탈출</a>
                 <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null" data-requires-sns hidden>1부 채팅방</a>
                 <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보</a>
+                <!-- 관리자에게만 보인다 (nav.js). 실제 차단은 서버의 /api/admin/** 권한 검사 -->
+                <a th:href="@{/admin}" th:attr="aria-current=${active == 'admin'} ? 'page' : null" data-requires-admin hidden>관리자</a>
                 <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
             </nav>
             <nav class="site-nav" aria-label="주 메뉴" th:if="${active == 'guest'}">

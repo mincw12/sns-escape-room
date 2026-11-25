@@ -29,6 +29,7 @@ public enum ErrorCode {
     SNS_LOCKED(HttpStatus.FORBIDDEN, "BOARD_005", "1단계(튜토리얼)를 깨면 게시판이 열려요."),
     // 어떤 단어에 걸렸는지는 알리지 않는다 (전체 게시판에서 다른 방 정답이 드러나므로)
     SPOILER_BLOCKED(HttpStatus.BAD_REQUEST, "BOARD_006", "정답이 들어 있는 것 같아요. 다른 사람의 재미를 위해 다른 말로 써 주세요."),
+    WRITE_BANNED(HttpStatus.FORBIDDEN, "BOARD_007", "관리자 제재로 지금은 글과 댓글을 쓸 수 없어요."),
 
     // 방탈출
     NO_ROOM_IN_PROGRESS(HttpStatus.NOT_FOUND, "ROOM_001", "지금 진행 중인 방이 없어요."),
@@ -49,6 +50,9 @@ public enum ErrorCode {
     DUPLICATE_STAGE_ANSWER(HttpStatus.CONFLICT, "ADMIN_003", "이미 등록된 정답입니다."),
     INVALID_DIALOGUE(HttpStatus.BAD_REQUEST, "ADMIN_004", "대본 형식이 올바르지 않습니다. 마지막 단계만 선택지가 없어야 하고, 모든 단계에 뮤즈 대사가 있어야 합니다."),
     INVALID_QUESTION_TREE(HttpStatus.BAD_REQUEST, "ADMIN_005", "질문 연결이 올바르지 않습니다. parentNo 는 앞 번호이고 답이 YES 인 질문이어야 합니다."),
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_006", "회원을 찾을 수 없습니다."),
+    CANNOT_MANAGE_ADMIN(HttpStatus.FORBIDDEN, "ADMIN_007", "관리자(자기 자신 포함)는 제재하거나 탈퇴시킬 수 없습니다."),
+    SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_008", "걸려 있는 제재를 찾을 수 없습니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),
@@ -63,7 +67,9 @@ public enum ErrorCode {
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_003", "유효하지 않은 토큰입니다."),
     LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "AUTH_004", "로그인이 필요합니다."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_005", "로그인 정보가 만료되었습니다. 다시 로그인해주세요."),
-    ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_006", "접근 권한이 없습니다.");
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_006", "접근 권한이 없습니다."),
+    // 비밀번호가 맞은 뒤에만 알린다 (아이디 존재 여부가 드러나지 않게)
+    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "AUTH_007", "관리자 제재로 계정이 정지되었습니다.");
 
     private final HttpStatus status;
     private final String code;

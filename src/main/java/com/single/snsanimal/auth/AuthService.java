@@ -6,6 +6,7 @@ import com.single.snsanimal.global.security.JwtProperties;
 import com.single.snsanimal.global.security.JwtProvider;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.member.SanctionPolicy;
 import com.single.snsanimal.member.SignupPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -39,26 +40,29 @@ public class AuthService {
     private final SignupPolicy signupPolicy;
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
+    private final SanctionPolicy sanctionPolicy;
     private final Clock clock;
     /** 없는 아이디로 로그인할 때도 비밀번호 비교를 한 번 해서 응답 시간 차이로 아이디 존재 여부가 드러나지 않게 한다 */
     private final String dummyPasswordHash;
 
     public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder, SignupPolicy signupPolicy, JwtProvider jwtProvider,
-                       JwtProperties jwtProperties, Clock clock) {
+                       JwtProperties jwtProperties, SanctionPolicy sanctionPolicy, Clock clock) {
         this.memberRepository = memberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.signupPolicy = signupPolicy;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
+        this.sanctionPolicy = sanctionPolicy;
         this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing");
     }
 
     /**
      * 아이디·비밀번호 확인 후 토큰 발급.
-     * 아이디가 없든, 비밀번호가 틀리든, 탈퇴 회원(password = null)이든 모두 같은 에러(AUTH_001)
+     * 아이디가 없든, 비밀번호가 틀리든, 탈퇴 회원(password = null)이든 모두 같은 에러(AUTH_001).
+     * 계정 정지는 비밀번호가 맞은 뒤에만 알린다 (AUTH_007) — 먼저 알리면 아이디 존재 여부가 드러난다.
      */
     @Transactional
     public AuthTokens login(String rawLoginId, String rawPassword) {
@@ -69,7 +73,12 @@ public class AuthService {
         if (found.isEmpty() || storedHash == null || !matches) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
-        return issueTokens(found.get());
+        Member member = found.get();
+        if (sanctionPolicy.isSuspended(member.getId())) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+        member.recordLogin(now());
+        return issueTokens(member);
     }
 
     /**
@@ -98,6 +107,10 @@ public class AuthService {
         Member member = token.getMember();
         if (member.getPassword() == null) { // 탈퇴 회원
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        // 계정 정지: 쓴 토큰은 위에서 이미 지웠으므로 이 기기는 로그아웃된다 (정지할 때 모든 토큰도 지운다)
+        if (sanctionPolicy.isSuspended(member.getId())) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }
         return issueTokens(member);
     }
