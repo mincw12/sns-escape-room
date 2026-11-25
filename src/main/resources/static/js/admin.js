@@ -83,6 +83,8 @@
     const ACTION = {
         SANCTION: '제재', LIFT_SANCTION: '제재 해제', FORCE_WITHDRAW: '강제 탈퇴',
         DELETE_POST: '글 삭제', DELETE_COMMENT: '댓글 삭제',
+        UPDATE_STAGE_CONTENT: '방 내용', ADD_STAGE_ANSWER: '정답 추가', UPDATE_TURTLE_SOUP: '바다거북 스프',
+        UPDATE_DIALOGUE: '대본', DELETE_WITHDRAWN: '탈퇴 보관 삭제',
     };
 
     function sanctionText(s) {
@@ -91,43 +93,74 @@
 
     // ---------- 확인 창 ----------
 
-    /** 사유를 묻는다. 취소하면 null. required 면 빈 사유로는 확인할 수 없다 */
-    function askReason(title, desc, required) {
+    /**
+     * 사유를 묻는다. 취소하면 null, 확인하면 { reason, password }.
+     * required 면 빈 사유로는 확인할 수 없다. needPassword 면 관리자 본인 비밀번호도 받는다 (강제 탈퇴)
+     */
+    function askReason(title, desc, required, needPassword = false) {
         const dialog = $('reason-dialog');
         $('reason-title').textContent = title;
         $('reason-desc').textContent = desc || '';
         $('reason-label').textContent = required ? '사유 (필수)' : '사유 (선택)';
         const input = $('reason-input');
+        const password = $('reason-password');
         input.value = '';
         input.required = required;
+        password.value = '';
+        password.required = needPassword;
+        $('reason-password-wrap').hidden = !needPassword;
         return new Promise((resolve) => {
             dialog.addEventListener('close', () => {
-                resolve(dialog.returnValue === 'ok' ? input.value.trim() : null);
+                const result = dialog.returnValue === 'ok' ? { reason: input.value.trim(), password: password.value } : null;
+                password.value = ''; // 비밀번호는 화면에 남겨 두지 않는다
+                resolve(result);
             }, { once: true });
             dialog.showModal();
         });
     }
 
     $('reason-form').addEventListener('submit', (e) => {
+        if (!e.submitter || e.submitter.value !== 'ok') return;
         const input = $('reason-input');
-        if (e.submitter && e.submitter.value === 'ok' && input.required && !input.value.trim()) {
+        const password = $('reason-password');
+        if (input.required && !input.value.trim()) {
             e.preventDefault();
             input.focus();
+        } else if (password.required && !password.value) {
+            e.preventDefault();
+            password.focus();
         }
     });
+
+    /** 계정 정지·영구 제재는 관리자 비밀번호를 다시 받는다 (서버도 확인한다) */
+    function sanctionNeedsPassword() {
+        return $('sanction-type').value === 'SUSPEND' || $('sanction-days').value === '';
+    }
+
+    function syncSanctionPassword() {
+        $('sanction-password-wrap').hidden = !sanctionNeedsPassword();
+    }
+
+    $('sanction-type').addEventListener('change', syncSanctionPassword);
+    $('sanction-days').addEventListener('change', syncSanctionPassword);
 
     function askSanction(member) {
         const dialog = $('sanction-dialog');
         $('sanction-title').textContent = `제재: ${member.loginId} (${member.nickname})`;
         $('sanction-reason').value = '';
+        $('sanction-password').value = '';
+        syncSanctionPassword();
         return new Promise((resolve) => {
             dialog.addEventListener('close', () => {
+                const password = $('sanction-password').value;
+                $('sanction-password').value = '';
                 if (dialog.returnValue !== 'ok') return resolve(null);
                 const days = $('sanction-days').value;
                 resolve({
                     type: $('sanction-type').value,
                     days: days ? Number(days) : null,
                     reason: $('sanction-reason').value.trim(),
+                    adminPassword: sanctionNeedsPassword() ? password : null,
                 });
             }, { once: true });
             dialog.showModal();
@@ -135,10 +168,15 @@
     }
 
     $('sanction-form').addEventListener('submit', (e) => {
+        if (!e.submitter || e.submitter.value !== 'ok') return;
         const reason = $('sanction-reason');
-        if (e.submitter && e.submitter.value === 'ok' && !reason.value.trim()) {
+        const password = $('sanction-password');
+        if (!reason.value.trim()) {
             e.preventDefault();
             reason.focus();
+        } else if (sanctionNeedsPassword() && !password.value) {
+            e.preventDefault();
+            password.focus();
         }
     });
 
@@ -233,11 +271,11 @@
     }
 
     async function forceWithdraw(m) {
-        const reason = await askReason(`강제 탈퇴: ${m.loginId} (${m.nickname})`,
-            '되돌릴 수 없어요. 아이디·이메일·닉네임은 보관되고, 모든 기기에서 로그아웃돼요.', true);
-        if (reason === null) return;
+        const answer = await askReason(`강제 탈퇴: ${m.loginId} (${m.nickname})`,
+            '되돌릴 수 없어요. 아이디·이메일·닉네임은 보관되고, 모든 기기에서 로그아웃돼요.', true, true);
+        if (answer === null) return;
         await run(async () => {
-            await Api.post(`/api/admin/members/${m.id}/withdraw`, { reason });
+            await Api.post(`/api/admin/members/${m.id}/withdraw`, { reason: answer.reason, adminPassword: answer.password });
             await loadMembers();
         }, `${m.loginId} 을(를) 탈퇴시켰어요.`);
     }
@@ -261,7 +299,7 @@
     }
 
     async function lift(s) {
-        const reason = await askReason(`제재 해제: ${s.loginId}`, sanctionText(s), false);
+        const reason = (await askReason(`제재 해제: ${s.loginId}`, sanctionText(s), false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
             await Api.post(`/api/admin/sanctions/${s.id}/lift`, { reason });
@@ -321,7 +359,7 @@
     }
 
     async function deletePost(p) {
-        const reason = await askReason('글 삭제', p.content.slice(0, 100), false);
+        const reason = (await askReason('글 삭제', p.content.slice(0, 100), false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
             await Api.post(`/api/admin/posts/${p.id}/delete`, { reason });
@@ -330,7 +368,7 @@
     }
 
     async function deleteComment(c, p, box) {
-        const reason = await askReason('댓글 삭제', c.content.slice(0, 100), false);
+        const reason = (await askReason('댓글 삭제', c.content.slice(0, 100), false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
             await Api.post(`/api/admin/comments/${c.id}/delete`, { reason });
@@ -380,7 +418,7 @@
     }
 
     $('withdrawn-delete').addEventListener('click', async () => {
-        const reason = await askReason('탈퇴 보관 지우기', `${chosen.size}개. 지우면 그 아이디·이메일·닉네임으로 다시 가입할 수 있어요.`, false);
+        const reason = (await askReason('탈퇴 보관 지우기', `${chosen.size}개. 지우면 그 아이디·이메일·닉네임으로 다시 가입할 수 있어요.`, false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
             await Api.request('DELETE', '/api/admin/withdrawn-members', { ids: [...chosen] });

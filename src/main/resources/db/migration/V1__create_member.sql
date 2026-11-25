@@ -88,8 +88,10 @@ CREATE TABLE member_sanction (
 CREATE TABLE admin_action_log (
     id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
     admin_id    BIGINT       NOT NULL,
-    action      VARCHAR(30)  NOT NULL,            -- SANCTION / LIFT_SANCTION / FORCE_WITHDRAW / DELETE_POST / DELETE_COMMENT
-    target_type VARCHAR(20)  NOT NULL,            -- MEMBER / SANCTION / POST / COMMENT
+    -- SANCTION / LIFT_SANCTION / FORCE_WITHDRAW / DELETE_POST / DELETE_COMMENT
+    -- / UPDATE_STAGE_CONTENT / ADD_STAGE_ANSWER / UPDATE_TURTLE_SOUP / UPDATE_DIALOGUE / DELETE_WITHDRAWN
+    action      VARCHAR(30)  NOT NULL,
+    target_type VARCHAR(20)  NOT NULL,            -- MEMBER / SANCTION / POST / COMMENT / STAGE / WITHDRAWN_MEMBER
     target_id   BIGINT       NOT NULL,
     detail      VARCHAR(500) NULL,                -- 사유 등
     created_at  DATETIME(6)  NOT NULL,

@@ -70,7 +70,7 @@
 
         <!-- 작업 기록 -->
         <section class="admin-panel" data-panel="logs" hidden>
-            <p class="hint">제재·해제·강제 탈퇴·글/댓글 삭제 기록이에요. 지울 수 없어요.</p>
+            <p class="hint">제재·해제·강제 탈퇴·글/댓글 삭제·방 콘텐츠 등록·탈퇴 보관 삭제 기록이에요. 지울 수 없어요. 정답·진상 값은 기록하지 않아요.</p>
             <div class="admin-table-wrap"><table class="admin-table" id="log-table"></table></div>
             <div class="admin-pager" id="log-pager"></div>
         </section>
@@ -103,6 +103,11 @@
         </select>
         <label for="sanction-reason">사유 (필수)</label>
         <textarea id="sanction-reason" maxlength="300" rows="3" required></textarea>
+        <!-- 계정 정지·영구 제재일 때만: 관리자 본인 비밀번호 다시 확인 -->
+        <div id="sanction-password-wrap" hidden>
+            <label for="sanction-password">관리자 비밀번호 (계정 정지·영구 제재 확인)</label>
+            <input type="password" id="sanction-password" maxlength="100" autocomplete="current-password">
+        </div>
         <div class="row admin-dialog-actions">
             <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
             <button type="submit" value="ok" class="btn btn-danger">제재</button>
@@ -117,6 +122,11 @@
         <p class="board-desc" id="reason-desc"></p>
         <label for="reason-input" id="reason-label">사유</label>
         <textarea id="reason-input" maxlength="300" rows="3"></textarea>
+        <!-- 강제 탈퇴일 때만: 관리자 본인 비밀번호 다시 확인 -->
+        <div id="reason-password-wrap" hidden>
+            <label for="reason-password">관리자 비밀번호</label>
+            <input type="password" id="reason-password" maxlength="100" autocomplete="current-password">
+        </div>
         <div class="row admin-dialog-actions">
             <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
             <button type="submit" value="ok" class="btn btn-danger" id="reason-ok">확인</button>

@@ -41,13 +41,15 @@ public class AuthService {
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
     private final SanctionPolicy sanctionPolicy;
+    private final LoginAttemptLimiter attemptLimiter;
     private final Clock clock;
     /** 없는 아이디로 로그인할 때도 비밀번호 비교를 한 번 해서 응답 시간 차이로 아이디 존재 여부가 드러나지 않게 한다 */
     private final String dummyPasswordHash;
 
     public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder, SignupPolicy signupPolicy, JwtProvider jwtProvider,
-                       JwtProperties jwtProperties, SanctionPolicy sanctionPolicy, Clock clock) {
+                       JwtProperties jwtProperties, SanctionPolicy sanctionPolicy, LoginAttemptLimiter attemptLimiter,
+                       Clock clock) {
         this.memberRepository = memberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -55,6 +57,7 @@ public class AuthService {
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
         this.sanctionPolicy = sanctionPolicy;
+        this.attemptLimiter = attemptLimiter;
         this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing");
     }
@@ -63,16 +66,28 @@ public class AuthService {
      * 아이디·비밀번호 확인 후 토큰 발급.
      * 아이디가 없든, 비밀번호가 틀리든, 탈퇴 회원(password = null)이든 모두 같은 에러(AUTH_001).
      * 계정 정지는 비밀번호가 맞은 뒤에만 알린다 (AUTH_007) — 먼저 알리면 아이디 존재 여부가 드러난다.
+     * 실패 횟수 제한: 아이디마다 15분에 5번, IP 마다 15분에 20번 (AUTH_008, 아이디가 없어도 똑같이 센다).
+     * 막힌 동안에는 비밀번호를 비교하지 않는다 (대입 공격이 서버의 BCrypt 계산을 계속 쓰지 못하게).
+     * @param clientIp 접속 IP. 모르면 null (IP 제한을 건너뛴다)
      */
     @Transactional
-    public AuthTokens login(String rawLoginId, String rawPassword) {
-        Optional<Member> found = memberRepository.findByLoginId(signupPolicy.normalizeLoginId(rawLoginId));
+    public AuthTokens login(String rawLoginId, String rawPassword, String clientIp) {
+        String loginId = signupPolicy.normalizeLoginId(rawLoginId);
+        String idKey = LoginAttemptLimiter.loginIdKey(loginId);
+        String ipKey = clientIp == null ? null : LoginAttemptLimiter.ipKey(clientIp);
+        attemptLimiter.assertAllowed(idKey, LoginAttemptLimiter.MAX_FAILURES_PER_LOGIN_ID);
+        attemptLimiter.assertAllowed(ipKey, LoginAttemptLimiter.MAX_FAILURES_PER_IP);
+
+        Optional<Member> found = memberRepository.findByLoginId(loginId);
         String storedHash = found.map(Member::getPassword).orElse(null);
 
         boolean matches = passwordEncoder.matches(rawPassword, storedHash != null ? storedHash : dummyPasswordHash);
         if (found.isEmpty() || storedHash == null || !matches) {
+            attemptLimiter.recordFailure(idKey);
+            attemptLimiter.recordFailure(ipKey);
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
+        attemptLimiter.reset(idKey);
         Member member = found.get();
         if (sanctionPolicy.isSuspended(member.getId())) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);

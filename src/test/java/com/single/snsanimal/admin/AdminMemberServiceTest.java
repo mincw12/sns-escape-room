@@ -1,5 +1,6 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.auth.LoginAttemptLimiter;
 import com.single.snsanimal.auth.RefreshTokenRepository;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
@@ -41,6 +43,8 @@ class AdminMemberServiceTest {
     private static final long ADMIN = 1L;
     private static final long USER = 2L;
     private static final long OTHER_ADMIN = 3L;
+    private static final String PW = "admin-pw"; // 관리자 본인 비밀번호
+    private final Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
 
     @Mock MemberRepository memberRepository;
     @Mock MemberSanctionRepository memberSanctionRepository;
@@ -48,6 +52,7 @@ class AdminMemberServiceTest {
     @Mock RefreshTokenRepository refreshTokenRepository;
     @Mock WithdrawalService withdrawalService;
     @Mock AdminActionLogRepository adminActionLogRepository;
+    @Mock PasswordEncoder passwordEncoder;
 
     AdminMemberService service;
     Member admin;
@@ -57,8 +62,8 @@ class AdminMemberServiceTest {
     @BeforeEach
     void setUp() {
         service = new AdminMemberService(memberRepository, memberSanctionRepository, stageProgressRepository,
-                refreshTokenRepository, withdrawalService, adminActionLogRepository,
-                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+                refreshTokenRepository, withdrawalService, adminActionLogRepository, passwordEncoder,
+                new LoginAttemptLimiter(clock), clock);
         admin = member(ADMIN, "admin1", MemberRole.ADMIN);
         user = member(USER, "user1", MemberRole.USER);
         otherAdmin = member(OTHER_ADMIN, "admin2", MemberRole.ADMIN);
@@ -66,6 +71,7 @@ class AdminMemberServiceTest {
         lenient().when(memberRepository.findById(USER)).thenReturn(Optional.of(user));
         lenient().when(memberRepository.findById(OTHER_ADMIN)).thenReturn(Optional.of(otherAdmin));
         lenient().when(memberRepository.getReferenceById(ADMIN)).thenReturn(admin);
+        lenient().when(passwordEncoder.matches(PW, "hash")).thenReturn(true);
         lenient().when(memberSanctionRepository.save(any())).thenAnswer(inv -> {
             MemberSanction saved = inv.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 10L); // DB 가 매기는 id 대신
@@ -90,7 +96,7 @@ class AdminMemberServiceTest {
 
     @Test
     void 글쓰기_금지는_기간만큼_걸고_작업_기록을_남긴다() {
-        var result = service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 7, " 스포 반복 ");
+        var result = service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 7, " 스포 반복 ", PW);
 
         assertThat(result.getEndsAt()).isEqualTo(NOW.plusDays(7));
         assertThat(result.getReason()).isEqualTo("스포 반복");
@@ -105,7 +111,7 @@ class AdminMemberServiceTest {
 
     @Test
     void 계정_정지는_모든_기기에서_로그아웃시키고_영구도_된다() {
-        var result = service.sanction(ADMIN, USER, SanctionType.SUSPEND, null, "도배");
+        var result = service.sanction(ADMIN, USER, SanctionType.SUSPEND, null, "도배", PW);
 
         assertThat(result.getEndsAt()).isNull();
         verify(refreshTokenRepository).deleteAllByMemberId(USER);
@@ -113,15 +119,15 @@ class AdminMemberServiceTest {
 
     @Test
     void 관리자는_관리자와_자기_자신을_제재할_수_없다() {
-        assertError(() -> service.sanction(ADMIN, OTHER_ADMIN, SanctionType.SUSPEND, 1, "x"), ErrorCode.CANNOT_MANAGE_ADMIN);
-        assertError(() -> service.sanction(ADMIN, ADMIN, SanctionType.SUSPEND, 1, "x"), ErrorCode.CANNOT_MANAGE_ADMIN);
+        assertError(() -> service.sanction(ADMIN, OTHER_ADMIN, SanctionType.SUSPEND, 1, "x", PW), ErrorCode.CANNOT_MANAGE_ADMIN);
+        assertError(() -> service.sanction(ADMIN, ADMIN, SanctionType.SUSPEND, 1, "x", PW), ErrorCode.CANNOT_MANAGE_ADMIN);
         verify(memberSanctionRepository, never()).save(any());
         verify(adminActionLogRepository, never()).save(any());
     }
 
     @Test
     void 기간은_1_7_30일과_영구만() {
-        assertError(() -> service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 3650, "x"), ErrorCode.INVALID_INPUT);
+        assertError(() -> service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 3650, "x", PW), ErrorCode.INVALID_INPUT);
         verify(memberSanctionRepository, never()).save(any());
     }
 
@@ -129,7 +135,7 @@ class AdminMemberServiceTest {
     void 탈퇴한_회원은_제재할_수_없다() {
         user.withdraw();
 
-        assertError(() -> service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 1, "x"), ErrorCode.MEMBER_NOT_FOUND);
+        assertError(() -> service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 1, "x", PW), ErrorCode.MEMBER_NOT_FOUND);
     }
 
     // ---------- 해제 ----------
@@ -159,9 +165,9 @@ class AdminMemberServiceTest {
 
     @Test
     void 강제_탈퇴는_사유가_필요하고_익명화_전_아이디를_기록한다() {
-        assertError(() -> service.forceWithdraw(ADMIN, USER, " "), ErrorCode.INVALID_INPUT);
+        assertError(() -> service.forceWithdraw(ADMIN, USER, " ", PW), ErrorCode.INVALID_INPUT);
 
-        service.forceWithdraw(ADMIN, USER, "광고 계정");
+        service.forceWithdraw(ADMIN, USER, "광고 계정", PW);
 
         verify(withdrawalService).forceWithdraw(user);
         ArgumentCaptor<AdminActionLog> log = ArgumentCaptor.forClass(AdminActionLog.class);
@@ -171,7 +177,40 @@ class AdminMemberServiceTest {
 
     @Test
     void 관리자는_강제_탈퇴시킬_수_없다() {
-        assertError(() -> service.forceWithdraw(ADMIN, OTHER_ADMIN, "x"), ErrorCode.CANNOT_MANAGE_ADMIN);
+        assertError(() -> service.forceWithdraw(ADMIN, OTHER_ADMIN, "x", PW), ErrorCode.CANNOT_MANAGE_ADMIN);
+        verify(withdrawalService, never()).forceWithdraw(any());
+    }
+
+    // ---------- 위험한 작업은 비밀번호 다시 확인 ----------
+
+    @Test
+    void 계정_정지와_영구_제재는_관리자_비밀번호가_맞아야_한다() {
+        assertError(() -> service.sanction(ADMIN, USER, SanctionType.SUSPEND, 7, "x", "wrong"), ErrorCode.PASSWORD_MISMATCH);
+        assertError(() -> service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, null, "x", null), ErrorCode.PASSWORD_MISMATCH);
+        verify(memberSanctionRepository, never()).save(any());
+        verify(refreshTokenRepository, never()).deleteAllByMemberId(anyLong());
+    }
+
+    @Test
+    void 기간이_있는_글쓰기_금지는_비밀번호를_묻지_않는다() {
+        service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 1, "x", null);
+
+        verify(passwordEncoder, never()).matches(any(), any());
+        verify(memberSanctionRepository).save(any());
+    }
+
+    @Test
+    void 강제_탈퇴는_비밀번호가_틀리면_탈퇴시키지_않는다() {
+        assertError(() -> service.forceWithdraw(ADMIN, USER, "광고", "wrong"), ErrorCode.PASSWORD_MISMATCH);
+        verify(withdrawalService, never()).forceWithdraw(any());
+    }
+
+    @Test
+    void 비밀번호를_5번_틀리면_맞는_비밀번호도_15분간_막는다() {
+        for (int i = 0; i < 5; i++) {
+            assertError(() -> service.forceWithdraw(ADMIN, USER, "광고", "wrong"), ErrorCode.PASSWORD_MISMATCH);
+        }
+        assertError(() -> service.forceWithdraw(ADMIN, USER, "광고", PW), ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
         verify(withdrawalService, never()).forceWithdraw(any());
     }
 

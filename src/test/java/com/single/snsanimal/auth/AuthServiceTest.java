@@ -57,7 +57,7 @@ class AuthServiceTest {
         given(passwordEncoder.encode(anyString())).willReturn("dummy-hash");
         authService = new AuthService(memberRepository, refreshTokenRepository, passwordEncoder,
                 new SignupPolicy(), new JwtProvider(PROPS, CLOCK), PROPS,
-                new SanctionPolicy(memberSanctionRepository, CLOCK), CLOCK);
+                new SanctionPolicy(memberSanctionRepository, CLOCK), new LoginAttemptLimiter(CLOCK), CLOCK);
 
         member = Member.signup("rabbit01", "rabbit01@test.com", "stored-hash", "토끼좋아");
         ReflectionTestUtils.setField(member, "id", 1L);
@@ -76,7 +76,7 @@ class AuthServiceTest {
         given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
         given(passwordEncoder.matches("abcd1234!", "stored-hash")).willReturn(true);
 
-        AuthTokens tokens = authService.login(" Rabbit01 ", "abcd1234!");
+        AuthTokens tokens = authService.login(" Rabbit01 ", "abcd1234!", "10.0.0.1");
 
         ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(saved.capture());
@@ -94,7 +94,7 @@ class AuthServiceTest {
         given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
         given(passwordEncoder.matches("abcd1234!", "stored-hash")).willReturn(true);
 
-        authService.login("rabbit01", "abcd1234!");
+        authService.login("rabbit01", "abcd1234!", "10.0.0.1");
 
         assertThat(member.getLastLoginAt()).isEqualTo(NOW);
     }
@@ -105,7 +105,7 @@ class AuthServiceTest {
         given(passwordEncoder.matches("abcd1234!", "stored-hash")).willReturn(true);
         given(memberSanctionRepository.existsActive(any(), any(), any())).willReturn(true);
 
-        assertError(() -> authService.login("rabbit01", "abcd1234!"), ErrorCode.ACCOUNT_SUSPENDED);
+        assertError(() -> authService.login("rabbit01", "abcd1234!", "10.0.0.1"), ErrorCode.ACCOUNT_SUSPENDED);
         verify(refreshTokenRepository, never()).save(any());
     }
 
@@ -114,7 +114,7 @@ class AuthServiceTest {
         given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
         given(passwordEncoder.matches("wrong", "stored-hash")).willReturn(false);
 
-        assertError(() -> authService.login("rabbit01", "wrong"), ErrorCode.LOGIN_FAILED);
+        assertError(() -> authService.login("rabbit01", "wrong", "10.0.0.1"), ErrorCode.LOGIN_FAILED);
         verify(memberSanctionRepository, never()).existsActive(any(), any(), any());
     }
 
@@ -123,7 +123,7 @@ class AuthServiceTest {
         given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
         given(passwordEncoder.matches("wrong", "stored-hash")).willReturn(false);
 
-        assertError(() -> authService.login("rabbit01", "wrong"), ErrorCode.LOGIN_FAILED);
+        assertError(() -> authService.login("rabbit01", "wrong", "10.0.0.1"), ErrorCode.LOGIN_FAILED);
         verify(refreshTokenRepository, never()).save(any());
     }
 
@@ -131,7 +131,7 @@ class AuthServiceTest {
     void 없는_아이디도_같은_AUTH_001이고_비밀번호_비교는_똑같이_한_번_한다() {
         given(memberRepository.findByLoginId("nobody")).willReturn(Optional.empty());
 
-        assertError(() -> authService.login("nobody", "abcd1234!"), ErrorCode.LOGIN_FAILED);
+        assertError(() -> authService.login("nobody", "abcd1234!", "10.0.0.1"), ErrorCode.LOGIN_FAILED);
         // 응답 시간으로 아이디 존재 여부가 드러나지 않도록 가짜 해시와 비교
         verify(passwordEncoder).matches("abcd1234!", "dummy-hash");
     }
@@ -141,7 +141,62 @@ class AuthServiceTest {
         ReflectionTestUtils.setField(member, "password", null);
         given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
 
-        assertError(() -> authService.login("rabbit01", "abcd1234!"), ErrorCode.LOGIN_FAILED);
+        assertError(() -> authService.login("rabbit01", "abcd1234!", "10.0.0.1"), ErrorCode.LOGIN_FAILED);
+    }
+
+    // ---------- 로그인 시도 제한 ----------
+
+    @Test
+    void 같은_아이디로_5번_틀리면_맞는_비밀번호도_15분간_AUTH_008() {
+        given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("wrong", "stored-hash")).willReturn(false);
+        for (int i = 0; i < 5; i++) {
+            String ip = "10.0.0." + i;
+            assertError(() -> authService.login("rabbit01", "wrong", ip), ErrorCode.LOGIN_FAILED);
+        }
+
+        // 대소문자·공백을 바꿔도 같은 아이디로 센다
+        assertError(() -> authService.login(" RABBIT01 ", "abcd1234!", "10.0.0.9"), ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void 없는_아이디도_똑같이_막혀서_아이디_존재_여부가_드러나지_않는다() {
+        given(memberRepository.findByLoginId("nobody")).willReturn(Optional.empty());
+        for (int i = 0; i < 5; i++) {
+            String ip = "10.0.0." + i;
+            assertError(() -> authService.login("nobody", "x", ip), ErrorCode.LOGIN_FAILED);
+        }
+
+        assertError(() -> authService.login("nobody", "x", "10.0.0.9"), ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
+    }
+
+    @Test
+    void 로그인에_성공하면_아이디_실패_횟수를_지운다() {
+        given(memberRepository.findByLoginId("rabbit01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("wrong", "stored-hash")).willReturn(false);
+        given(passwordEncoder.matches("abcd1234!", "stored-hash")).willReturn(true);
+        for (int i = 0; i < 4; i++) {
+            assertError(() -> authService.login("rabbit01", "wrong", "10.0.0.1"), ErrorCode.LOGIN_FAILED);
+        }
+        authService.login("rabbit01", "abcd1234!", "10.0.0.1");
+
+        // 다시 4번 틀려도 아직 막히지 않는다
+        for (int i = 0; i < 4; i++) {
+            assertError(() -> authService.login("rabbit01", "wrong", "10.0.0.1"), ErrorCode.LOGIN_FAILED);
+        }
+    }
+
+    @Test
+    void 한_IP에서_여러_아이디로_20번_틀리면_그_IP를_막는다() {
+        given(memberRepository.findByLoginId(anyString())).willReturn(Optional.empty());
+        for (int i = 0; i < 20; i++) {
+            String id = "user" + i;
+            assertError(() -> authService.login(id, "x", "6.6.6.6"), ErrorCode.LOGIN_FAILED);
+        }
+
+        assertError(() -> authService.login("fresh", "x", "6.6.6.6"), ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
+        assertError(() -> authService.login("fresh", "x", "7.7.7.7"), ErrorCode.LOGIN_FAILED); // 다른 IP는 그대로
     }
 
     // ---------- 재발급 ----------

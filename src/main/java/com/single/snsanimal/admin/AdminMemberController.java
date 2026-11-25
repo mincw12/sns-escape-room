@@ -6,6 +6,7 @@ import com.single.snsanimal.admin.dto.AdminMemberResponse;
 import com.single.snsanimal.admin.dto.AdminPostResponse;
 import com.single.snsanimal.admin.dto.AdminReasonRequest;
 import com.single.snsanimal.admin.dto.AdminStatsResponse;
+import com.single.snsanimal.admin.dto.ForceWithdrawRequest;
 import com.single.snsanimal.admin.dto.PageResponse;
 import com.single.snsanimal.admin.dto.SanctionRequest;
 import com.single.snsanimal.admin.dto.SanctionResponse;
@@ -76,20 +77,22 @@ public class AdminMemberController {
 
     @Operation(summary = "제재", description = """
             WRITE_BAN 글쓰기 금지 / SUSPEND 계정 정지 (모든 기기 로그아웃). days = 1·7·30, 비우면 영구. 사유 필수.
+            계정 정지·영구 제재는 adminPassword(관리자 본인 비밀번호) 필수 (MEMBER_008, 15분에 5번 틀리면 AUTH_008).
             관리자(자기 자신 포함)는 제재할 수 없다 (ADMIN_007)""")
     @PostMapping("/members/{memberId}/sanctions")
     @ResponseStatus(HttpStatus.CREATED)
     public SanctionResponse sanction(@AuthenticationPrincipal AuthMember me, @PathVariable Long memberId,
                                      @Valid @RequestBody SanctionRequest request) {
-        return adminMemberService.sanction(me.memberId(), memberId, request.getType(), request.getDays(), request.getReason());
+        return adminMemberService.sanction(me.memberId(), memberId, request.getType(), request.getDays(),
+                request.getReason(), request.getAdminPassword());
     }
 
-    @Operation(summary = "강제 탈퇴", description = "사유 필수. 일반 탈퇴와 같은 처리. 관리자는 탈퇴시킬 수 없다 (ADMIN_007)")
+    @Operation(summary = "강제 탈퇴", description = "사유·adminPassword 필수. 일반 탈퇴와 같은 처리. 관리자는 탈퇴시킬 수 없다 (ADMIN_007)")
     @PostMapping("/members/{memberId}/withdraw")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void forceWithdraw(@AuthenticationPrincipal AuthMember me, @PathVariable Long memberId,
-                              @Valid @RequestBody AdminReasonRequest request) {
-        adminMemberService.forceWithdraw(me.memberId(), memberId, request.getReason());
+                              @Valid @RequestBody ForceWithdrawRequest request) {
+        adminMemberService.forceWithdraw(me.memberId(), memberId, request.getReason(), request.getAdminPassword());
     }
 
     @Operation(summary = "제재 중인 사람 목록", description = "지금 걸려 있는 제재 (최근 것부터)")

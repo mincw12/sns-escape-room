@@ -13,6 +13,7 @@ import com.single.snsanimal.member.dto.SignupRequest;
 import com.single.snsanimal.member.dto.SignupResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -43,8 +44,11 @@ public class AuthController {
     @Operation(summary = "로그인",
             description = "응답 본문의 accessToken 을 Authorization: Bearer 헤더로 사용. Refresh 토큰은 HttpOnly 쿠키로 내려간다")
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        return respondWithTokens(authService.login(request.getLoginId(), request.getPassword()), response);
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest,
+                               HttpServletResponse response) {
+        // 실패 횟수 제한용 접속 IP. 프록시(로드밸런서) 뒤에 두면 프록시 IP 가 되므로 배포 때 forward-headers 설정을 정한다 (PLAN.md 4장)
+        return respondWithTokens(
+                authService.login(request.getLoginId(), request.getPassword(), httpRequest.getRemoteAddr()), response);
     }
 
     @Operation(summary = "Access 토큰 재발급",

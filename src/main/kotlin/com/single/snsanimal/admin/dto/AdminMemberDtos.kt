@@ -60,6 +60,20 @@ data class SanctionRequest(
     @field:NotBlank(message = "사유를 적어 주세요.")
     @field:Size(max = 300, message = "사유는 300자까지 적을 수 있습니다.")
     val reason: String?,
+    /** 관리자 본인 비밀번호. 계정 정지·영구 제재일 때 필수 (토큰만 훔친 사람이 쓰지 못하게) */
+    @field:Size(max = 100)
+    val adminPassword: String?,
+)
+
+/** 강제 탈퇴: 사유와 관리자 본인 비밀번호 필수 */
+data class ForceWithdrawRequest(
+    @field:Schema(example = "광고 계정")
+    @field:NotBlank(message = "사유를 적어 주세요.")
+    @field:Size(max = 300, message = "사유는 300자까지 적을 수 있습니다.")
+    val reason: String?,
+    @field:NotBlank(message = "관리자 비밀번호를 입력해 주세요.")
+    @field:Size(max = 100)
+    val adminPassword: String?,
 )
 
 /** 제재 해제·강제 탈퇴·글 삭제의 사유. 강제 탈퇴는 필수, 나머지는 선택 */

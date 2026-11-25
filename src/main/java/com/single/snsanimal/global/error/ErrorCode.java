@@ -69,7 +69,9 @@ public enum ErrorCode {
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_005", "로그인 정보가 만료되었습니다. 다시 로그인해주세요."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_006", "접근 권한이 없습니다."),
     // 비밀번호가 맞은 뒤에만 알린다 (아이디 존재 여부가 드러나지 않게)
-    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "AUTH_007", "관리자 제재로 계정이 정지되었습니다.");
+    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "AUTH_007", "관리자 제재로 계정이 정지되었습니다."),
+    // 아이디가 있든 없든 똑같이 막는다 (막힘 여부로 아이디 존재가 드러나지 않게)
+    LOGIN_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_008", "비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 시도해주세요.");
 
     private final HttpStatus status;
     private final String code;
