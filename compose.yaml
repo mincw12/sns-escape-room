@@ -14,3 +14,12 @@ services:
     ports:
       # 호스트 포트는 비어 있는 번호로 자동 배정 → 로컬 MySQL(3306)과 충돌 없음
       - '3306'
+    volumes:
+      # DB 파일을 이름 있는 볼륨에 둔다. 이름이 없으면 `docker compose down` 뒤 `up` 때 새 빈 볼륨이 생겨
+      # 데이터가 사라진 것처럼 보인다. 지우려면 `docker compose down -v` 또는 `docker volume rm snsanimal-mysql-data`
+      - 'mysql-data:/var/lib/mysql'
+
+volumes:
+  mysql-data:
+    # 프로젝트 이름이 앞에 붙지 않게 볼륨 이름을 고정한다 (docker volume ls 에 이 이름으로 보인다)
+    name: snsanimal-mysql-data
