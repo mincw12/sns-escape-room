@@ -52,6 +52,9 @@ dependencies {
     compileOnly("org.projectlombok:lombok")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")
+    // contextLoads 가 compose.yaml 의 MySQL 로 앱 전체를 띄울 수 있게 테스트에도 넣는다
+    // (developmentOnly 는 bootRun 에만 들어가서, 없으면 테스트가 DB 접속 정보를 못 받는다)
+    testRuntimeOnly("org.springframework.boot:spring-boot-docker-compose")
     runtimeOnly("com.mysql:mysql-connector-j")
     annotationProcessor("org.projectlombok:lombok")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")

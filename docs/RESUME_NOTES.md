@@ -126,6 +126,7 @@
 |---|---|---|
 | Gradle 이 Java 21 을 못 찾음 | 툴체인 자동 탐색 경로 밖에 JDK 설치 | `-Porg.gradle.java.installations.paths=...` 로 경로 지정 |
 | DB 가 없으면 `contextLoads` 실패 | 통합 테스트가 docker compose 의 MySQL 에 의존 | `@EnabledIf` 로 Docker 가 켜져 있을 때만 실행. 나머지는 Mockito 단위 테스트로 검증 |
+| Docker 를 켜도 `contextLoads` 가 "suitable driver class" 로 실패 | `spring-boot-docker-compose` 를 `developmentOnly` 로만 넣어서 `bootRun` 에만 있고 테스트 실행 때는 없었다 → `skip.in-tests=false` 가 아무 일도 안 함 | `testRuntimeOnly` 로도 추가 (2026-11-27) |
 | 테스트에서 `progress.getMember().getId()` 가 null | 연관 엔티티를 거쳐 id 를 꺼냄 (목 객체에는 id 없음) | 이미 받은 `memberId` 파라미터를 그대로 사용 |
 | `MemberSanction.getId()` NPE | 저장 전 엔티티는 id 가 없음 (DB 가 매김) | 테스트의 `save` 목이 id 를 채워 돌려주게 함 |
 | HQL 프로젝션 별칭 오류 위험 | `null as extra`, 예약어 `key` 별칭 | `getId`/`getTotal` 별칭으로 바꾸고, 추가 열은 하위 인터페이스(`WithExtra`)로 분리 |
