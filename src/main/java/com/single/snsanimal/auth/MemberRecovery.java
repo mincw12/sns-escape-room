@@ -15,13 +15,14 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Locale;
 
 /**
  * 아이디·비밀번호 찾기용 비밀 질문과 답 (가입 시 등록, member 와 1:1, PK = member_id).
  * 답은 정규화(공백 제거 + 소문자)한 뒤 BCrypt 로 해시해서 저장한다.
- * 찾기 API(이후 작업)에서 연속 5회 실패하면 30분 잠금.
+ * 찾기(AccountRecoveryService)에서 답을 연속 5번 틀리면 30분 잠금. 아이디 찾기·비밀번호 찾기가 같은 횟수를 쓴다.
  */
 @Getter
 @Entity
@@ -29,6 +30,7 @@ import java.util.Locale;
 public class MemberRecovery extends BaseTimeEntity {
 
     public static final int MAX_FAILED_COUNT = 5;
+    public static final Duration LOCK_DURATION = Duration.ofMinutes(30);
 
     @Id
     private Long memberId;
@@ -68,5 +70,27 @@ public class MemberRecovery extends BaseTimeEntity {
      */
     public static String normalizeAnswer(String rawAnswer) {
         return rawAnswer.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    /** 30분 잠금 중인지. 잠금이 끝나면 다시 5번 기회가 생긴다 (잠글 때 횟수를 0으로 돌려 둔다) */
+    public boolean isLocked(LocalDateTime now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
+    }
+
+    /** 답이 틀렸을 때. 5번째면 30분 잠그고 true */
+    public boolean recordFailure(LocalDateTime now) {
+        failedCount++;
+        if (failedCount >= MAX_FAILED_COUNT) {
+            failedCount = 0;
+            lockedUntil = now.plus(LOCK_DURATION);
+            return true;
+        }
+        return false;
+    }
+
+    /** 답이 맞았을 때: 연속 실패 횟수를 지운다 */
+    public void recordSuccess() {
+        failedCount = 0;
+        lockedUntil = null;
     }
 }

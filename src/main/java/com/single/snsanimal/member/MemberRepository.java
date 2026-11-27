@@ -13,6 +13,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     Optional<Member> findByLoginId(String loginId);
 
+    /** 아이디 찾기 (email 은 정규화된 값). 탈퇴 회원은 이메일이 바뀌어 있어서 찾히지 않는다 */
+    Optional<Member> findByEmail(String email);
+
     boolean existsByLoginId(String loginId);
 
     boolean existsByEmail(String email);

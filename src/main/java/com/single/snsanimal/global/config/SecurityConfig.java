@@ -36,6 +36,7 @@ public class SecurityConfig {
             "/api/auth/logout",           // Refresh 쿠키로 인증 (Access 가 만료돼도 로그아웃 가능해야 함)
             "/api/auth/email-verifications/**",
             "/api/auth/recovery-questions",
+            "/api/auth/recovery/**",      // 아이디·비밀번호 찾기 (비밀 질문의 답으로 본인 확인)
             "/api/members/check-login-id",
             "/api/members/check-email",
             "/api/members/check-nickname",

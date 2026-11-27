@@ -13,6 +13,10 @@
         <p class="banner banner-info" th:if="${param.withdrawn != null}">
             탈퇴가 완료됐어요. 그동안 함께해 주셔서 고마워요.
         </p>
+        <!-- 비밀번호 찾기에서 새 비밀번호로 바꾼 뒤 /login?reset 으로 오면 표시 -->
+        <p class="banner banner-success" th:if="${param.reset != null}">
+            비밀번호를 바꿨어요. 새 비밀번호로 로그인해주세요. 다른 기기에서도 모두 로그아웃됐어요.
+        </p>
 
         <h1 class="card-title">로그인</h1>
         <p class="card-desc">같은 단계 사람들이 기다리고 있어요.</p>
@@ -32,11 +36,10 @@
             <button type="submit" class="btn btn-primary btn-block">로그인</button>
         </form>
 
-        <!-- TODO(아이디·비밀번호 찾기 작업): 화면 연결 -->
         <p class="card-links">
-            <span class="muted">아이디 찾기</span>
+            <a th:href="@{/account/find-id}">아이디 찾기</a>
             <span class="divider" aria-hidden="true">·</span>
-            <span class="muted">비밀번호 찾기</span>
+            <a th:href="@{/account/find-password}">비밀번호 찾기</a>
         </p>
         <p class="card-footer">아직 계정이 없나요? <a th:href="@{/signup}">회원가입</a></p>
     </section>

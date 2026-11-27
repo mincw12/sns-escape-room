@@ -3,8 +3,12 @@ package com.single.snsanimal.auth;
 import com.single.snsanimal.auth.dto.EmailVerificationIssueResponse;
 import com.single.snsanimal.auth.dto.EmailVerificationRequest;
 import com.single.snsanimal.auth.dto.EmailVerifyRequest;
+import com.single.snsanimal.auth.dto.FindLoginIdRequest;
+import com.single.snsanimal.auth.dto.FindLoginIdResponse;
 import com.single.snsanimal.auth.dto.LoginRequest;
+import com.single.snsanimal.auth.dto.RecoveryQuestionLookupRequest;
 import com.single.snsanimal.auth.dto.RecoveryQuestionResponse;
+import com.single.snsanimal.auth.dto.ResetPasswordRequest;
 import com.single.snsanimal.auth.dto.TokenResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.security.RefreshTokenCookie;
@@ -39,6 +43,7 @@ public class AuthController {
     private final MemberService memberService;
     private final EmailVerificationService emailVerificationService;
     private final AuthService authService;
+    private final AccountRecoveryService accountRecoveryService;
     private final RefreshTokenCookie refreshTokenCookie;
 
     @Operation(summary = "로그인",
@@ -102,6 +107,30 @@ public class AuthController {
         return Arrays.stream(RecoveryQuestion.values())
                 .map(q -> new RecoveryQuestionResponse(q.name(), q.getText()))
                 .toList();
+    }
+
+    // ---------- 아이디·비밀번호 찾기 (비밀 질문) ----------
+
+    @Operation(summary = "내 비밀 질문 보기",
+            description = "아이디 찾기는 이메일만, 비밀번호 찾기는 아이디 + 이메일. 일치하는 회원이 없으면 404, 잠금 중이면 429")
+    @PostMapping("/recovery/question")
+    public RecoveryQuestionResponse recoveryQuestion(@Valid @RequestBody RecoveryQuestionLookupRequest request) {
+        return accountRecoveryService.question(request.getEmail(), request.getLoginId());
+    }
+
+    @Operation(summary = "아이디 찾기", description = "비밀 질문의 답이 맞으면 아이디를 돌려준다. 연속 5번 틀리면 30분 잠금")
+    @PostMapping("/recovery/login-id")
+    public FindLoginIdResponse findLoginId(@Valid @RequestBody FindLoginIdRequest request) {
+        return new FindLoginIdResponse(accountRecoveryService.findLoginId(request.getEmail(), request.getAnswer()));
+    }
+
+    @Operation(summary = "비밀번호 재설정",
+            description = "비밀 질문의 답이 맞으면 새 비밀번호로 바꾸고 모든 기기에서 로그아웃시킨다. 연속 5번 틀리면 30분 잠금")
+    @PostMapping("/recovery/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        accountRecoveryService.resetPassword(request.getLoginId(), request.getEmail(), request.getAnswer(),
+                request.getNewPassword(), request.getNewPasswordConfirm());
     }
 
     @Operation(summary = "회원가입", description = "이메일 인증 완료가 필요하다. 가입 직후 status = ACTIVE")

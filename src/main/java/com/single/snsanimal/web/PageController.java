@@ -47,6 +47,20 @@ public class PageController {
         return "login";
     }
 
+    /** 아이디 찾기 · 비밀번호 찾기 (비밀 질문). 같은 화면을 mode 로 나눠 그린다 */
+    @GetMapping("/account/find-id")
+    public String findLoginId(Model model) {
+        model.addAttribute("mode", "id");
+        return "find-account";
+    }
+
+    @GetMapping("/account/find-password")
+    public String findPassword(Model model) {
+        model.addAttribute("mode", "password");
+        model.addAttribute("passwordPattern", SignupRequest.PASSWORD_REGEX);
+        return "find-account";
+    }
+
     @GetMapping("/account/withdraw")
     public String withdraw() {
         return "withdraw";

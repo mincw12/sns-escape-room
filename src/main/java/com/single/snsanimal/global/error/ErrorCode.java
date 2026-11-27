@@ -63,6 +63,11 @@ public enum ErrorCode {
     VERIFICATION_ATTEMPTS_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_004", "인증 시도 횟수를 초과했습니다. 인증번호를 다시 요청해주세요."),
     EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "EMAIL_005", "이메일 인증이 필요합니다."),
 
+    // 아이디·비밀번호 찾기 (비밀 질문)
+    RECOVERY_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "RECOVERY_001", "입력한 정보와 일치하는 회원이 없어요."),
+    RECOVERY_ANSWER_MISMATCH(HttpStatus.BAD_REQUEST, "RECOVERY_002", "비밀 질문의 답이 일치하지 않아요. 5번 틀리면 30분 동안 찾기가 막혀요."),
+    RECOVERY_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "RECOVERY_003", "비밀 질문의 답을 5번 틀렸어요. 30분 뒤에 다시 시도해주세요."),
+
     // 로그인 · 토큰
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "AUTH_001", "아이디 또는 비밀번호가 일치하지 않습니다."),
     EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_002", "로그인이 만료되었습니다."),

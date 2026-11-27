@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!-- 아이디 찾기(/account/find-id) · 비밀번호 찾기(/account/find-password) 를 한 화면으로 그린다. mode = id | password -->
+<head th:replace="~{fragments/layout :: head(${mode == 'id'} ? '아이디 찾기' : '비밀번호 찾기')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('guest')}"></div>
+
+<main class="page">
+    <section class="card" id="find-account" th:data-mode="${mode}">
+        <h1 class="card-title" th:text="${mode == 'id'} ? '아이디 찾기' : '비밀번호 찾기'">아이디 찾기</h1>
+        <p class="card-desc">가입할 때 정한 비밀 질문의 답으로 본인인지 확인해요.</p>
+
+        <!-- 1단계: 회원 확인 → 비밀 질문 보기 -->
+        <form id="lookup-form" novalidate>
+            <div class="field" th:if="${mode == 'password'}">
+                <label for="loginId">아이디</label>
+                <input id="loginId" name="loginId" type="text" autocomplete="username" maxlength="20">
+            </div>
+            <div class="field">
+                <label for="email">가입한 이메일</label>
+                <input id="email" name="email" type="email" autocomplete="email" maxlength="100">
+            </div>
+
+            <p class="form-error" id="lookup-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-primary btn-block">다음</button>
+        </form>
+
+        <!-- 2단계: 비밀 질문의 답 (+ 새 비밀번호) -->
+        <form id="answer-form" novalidate hidden>
+            <p class="recovery-question" id="question-text"></p>
+
+            <div class="field">
+                <label for="answer">답변</label>
+                <input id="answer" name="answer" type="text" maxlength="30" autocomplete="off">
+                <p class="hint">띄어쓰기와 대소문자는 구분하지 않아요. 5번 틀리면 30분 동안 막혀요.</p>
+            </div>
+
+            <th:block th:if="${mode == 'password'}">
+                <div class="field">
+                    <label for="newPassword">새 비밀번호</label>
+                    <input id="newPassword" name="newPassword" type="password" autocomplete="new-password"
+                           maxlength="20" th:data-pattern="${passwordPattern}">
+                    <p class="hint">8~20자, 영문·숫자·특수문자를 각각 1개 이상, 아이디는 넣을 수 없어요</p>
+                </div>
+                <div class="field">
+                    <label for="newPasswordConfirm">새 비밀번호 확인</label>
+                    <input id="newPasswordConfirm" name="newPasswordConfirm" type="password"
+                           autocomplete="new-password" maxlength="20">
+                </div>
+            </th:block>
+
+            <p class="form-error" id="answer-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-primary btn-block"
+                    th:text="${mode == 'id'} ? '아이디 찾기' : '비밀번호 바꾸기'">확인</button>
+            <button type="button" class="btn btn-secondary btn-block" id="back">처음으로</button>
+        </form>
+
+        <!-- 아이디 찾기 결과 -->
+        <div id="result" hidden>
+            <p class="banner banner-success">회원님의 아이디는 <strong id="found-login-id"></strong> 예요.</p>
+            <a class="btn btn-primary btn-block" th:href="@{/login}">로그인하러 가기</a>
+        </div>
+
+        <p class="card-links">
+            <a th:href="@{/account/find-id}" th:unless="${mode == 'id'}">아이디 찾기</a>
+            <a th:href="@{/account/find-password}" th:unless="${mode == 'password'}">비밀번호 찾기</a>
+            <span class="divider" aria-hidden="true">·</span>
+            <a th:href="@{/login}">로그인</a>
+        </p>
+    </section>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/find-account.js}"></script>
+</body>
+</html>

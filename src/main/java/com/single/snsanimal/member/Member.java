@@ -83,6 +83,14 @@ public class Member extends BaseTimeEntity {
         this.lastLoginAt = now;
     }
 
+    /** 비밀번호 재설정 (비밀 질문으로 본인 확인한 뒤). encodedPassword 는 BCrypt 값 */
+    public void changePassword(String encodedPassword) {
+        if (isWithdrawn()) {
+            throw new IllegalStateException("탈퇴한 회원입니다: " + id);
+        }
+        this.password = encodedPassword;
+    }
+
     /**
      * 탈퇴: 행은 지우지 않고(게시글·경험치 기록 FK 보존) 식별 정보만 바꾼다 (설계서 3.4).
      * 원래 아이디·이메일·닉네임은 호출 전에 WithdrawnMember 로 옮겨 둬야 한다.
