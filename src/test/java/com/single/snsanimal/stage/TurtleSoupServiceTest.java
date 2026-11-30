@@ -1,5 +1,6 @@
 package com.single.snsanimal.stage;
 
+import com.single.snsanimal.stage.dto.SuggestionResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
@@ -161,7 +162,7 @@ class TurtleSoupServiceTest {
     private void givenChainTable() {
         ReflectionTestUtils.setField(stage, "questionAutocomplete", true);
         given(expectedQuestionRepository.findByStage(2L)).willReturn(List.of(
-                ExpectedQuestion.of(stage, 1, "연락을 받고 나갔나요?", Verdict.YES, null),
+                ExpectedQuestion.of(stage, 1, "연락을 받고 나갔나요?", Verdict.YES, null, List.of("연락", "나갔")),
                 ExpectedQuestion.of(stage, 2, "문자였나요?", Verdict.YES, 1),
                 ExpectedQuestion.of(stage, 3, "딸과 관련이 있나요?", Verdict.YES, 2),
                 ExpectedQuestion.of(stage, 4, "날씨와 관련이 있나요?", Verdict.IRRELEVANT, null)));
@@ -184,7 +185,8 @@ class TurtleSoupServiceTest {
 
         assertThat(history.getAutocomplete()).isTrue();
         assertThat(history.getLimit()).isNull();
-        assertThat(history.getAvailableQuestions()).containsExactly("연락을 받고 나갔나요?", "날씨와 관련이 있나요?");
+        assertThat(history.getAvailableQuestions()).extracting(SuggestionResponse::getText).containsExactly("연락을 받고 나갔나요?", "날씨와 관련이 있나요?");
+        assertThat(history.getAvailableQuestions().get(0).getKeywords()).containsExactly("연락", "나갔"); // 화면이 이 낱말로 띄운다
         verify(turtleSoupQuestionRepository, never()).countByMemberIdAndStageIdAndCreatedAtGreaterThanEqual(any(), any(), any());
     }
 
@@ -200,7 +202,7 @@ class TurtleSoupServiceTest {
         assertThat(result.getAnswer().getQuestion()).isEqualTo("연락을 받고 나갔나요?"); // 목록 문장 그대로 기록
         assertThat(result.getLimit()).isNull();
         // 물은 질문은 빠지고, 새로 열린 2번이 들어온다. 3번은 2번을 물어야 열린다
-        assertThat(result.getAvailableQuestions()).containsExactly("문자였나요?", "날씨와 관련이 있나요?");
+        assertThat(result.getAvailableQuestions()).extracting(SuggestionResponse::getText).containsExactly("문자였나요?", "날씨와 관련이 있나요?");
     }
 
     @Test

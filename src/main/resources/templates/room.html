@@ -65,7 +65,7 @@
                 <ol class="chat" id="chat" aria-live="polite"></ol>
                 <form class="chat-form" id="chat-form" novalidate autocomplete="off">
                     <label class="sr-only" for="chat-input">뮤즈에게 할 말</label>
-                    <input id="chat-input" placeholder="뮤즈에게 할 말을 입력해 보세요" role="combobox"
+                    <input id="chat-input" placeholder="뮤즈의 말에 나온 낱말을 쳐 보세요" role="combobox"
                            aria-autocomplete="list" aria-controls="chat-suggest" aria-expanded="false">
                     <ul class="chat-suggest" id="chat-suggest" role="listbox" hidden></ul>
                 </form>
@@ -76,7 +76,7 @@
                 <h2 class="section-title">뮤즈에게 질문하기</h2>
                 <p class="board-desc section-desc">예나 아니오로 답할 수 있게 물어봐 주세요.</p>
                 <!-- 질문 자동완성 방(2단계)에서만 보인다: 뜨는 질문 중에서만 고를 수 있다 -->
-                <p class="hint" id="soup-mode" hidden>글자를 치면 물어볼 수 있는 질문이 떠요. 질문을 하면 새 질문이 열려요.</p>
+                <p class="hint" id="soup-mode" hidden>문제에 나온 낱말을 치면 물어볼 수 있는 질문이 떠요. 질문을 하면 새 질문이 열려요.</p>
                 <form class="row soup-form" id="soup-form" novalidate>
                     <label class="sr-only" for="soup-input">질문</label>
                     <input id="soup-input" maxlength="300" autocomplete="off" placeholder="예: 등대에 다른 사람이 있었나요?"
@@ -129,6 +129,7 @@
 <script th:src="@{/js/stages.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/inventory.js}"></script>
+<script th:src="@{/js/keywords.js}"></script>
 <script th:src="@{/js/room-dialogue.js}"></script>
 <script th:src="@{/js/room-soup.js}"></script>
 <script th:src="@{/js/room.js}"></script>

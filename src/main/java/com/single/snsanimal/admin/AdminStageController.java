@@ -95,7 +95,8 @@ public class AdminStageController {
     @Operation(summary = "바다거북 스프: 진상·예상 질문표", description = """
             2·4·6단계만 (ROOM_004). 진상은 판정관에게만 쓰이고 응답에 담기지 않는다. 통째로 바꾼다.
             questionAutocomplete = true 면 질문 자동완성 방(2단계): 질문은 parentNo 질문을 물어야 열린다 (연쇄 해금).
-            parentNo 는 앞 번호이고 답이 YES 인 질문이어야 한다 (ADMIN_005)""")
+            parentNo 는 앞 번호이고 답이 YES 인 질문이어야 한다 (ADMIN_005).
+            keywords = 열쇠 낱말. 자동완성 방에서는 질문마다 하나 이상 (그 낱말을 쳐야 질문이 뜬다, ADMIN_012)""")
     @PutMapping("/turtle-soup")
     public StageContentResultResponse updateTurtleSoup(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                                                        @Valid @RequestBody TurtleSoupContentRequest request) {
@@ -152,7 +153,8 @@ public class AdminStageController {
     }
 
     @Operation(summary = "뮤즈와의 대화 대본", description = """
-            단계 순서대로 { muse: [대사…], replies: [고를 문장…] }. 마지막 단계만 replies 가 비어 있어야 한다 (ADMIN_004).
+            단계 순서대로 { muse: [대사…], replies: [{ text: 고를 문장, keywords: [열쇠 낱말…] }…] }. 마지막 단계만 replies 가 비어 있어야 한다 (ADMIN_004).
+            고를 문장마다 열쇠 낱말이 하나 이상 있어야 한다 (플레이어가 그 낱말을 쳐야 문장이 뜬다, ADMIN_012).
             뮤즈 대사의 {nickname} 은 닉네임으로 바뀐다. 튜토리얼은 마지막 단계에서 정답을 알려 주고, 대화를 끝내야 정답을 낼 수 있다""")
     @PutMapping("/dialogue")
     public StageContentResultResponse updateDialogue(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,

@@ -105,9 +105,18 @@ data class DialogueResponse(
     val step: Int,
     /** 0 ~ step 단계의 뮤즈 대사 (단계별 묶음). {nickname} 은 닉네임으로 바뀌어 있다 */
     val museLines: List<List<String>>,
-    /** 지금 고를 수 있는 문장 (자동완성 후보). 끝났으면 빈 목록 */
-    val replies: List<String>,
+    /** 지금 고를 수 있는 문장과 열쇠 낱말 (자동완성 후보). 끝났으면 빈 목록 */
+    val replies: List<SuggestionResponse>,
     val finished: Boolean,
+)
+
+/**
+ * 자동완성 후보 하나 (대화의 고를 문장 / 2단계의 물을 수 있는 질문).
+ * 화면은 입력칸에 친 말에 keywords 중 하나가 들어 있을 때만 이 문장을 띄운다 (공백·대소문자 무시)
+ */
+data class SuggestionResponse(
+    val text: String,
+    val keywords: List<String>,
 )
 
 data class DialogueReplyRequest(
@@ -150,12 +159,12 @@ data class TurtleSoupHistoryResponse(
     val questions: List<TurtleSoupAnswerResponse>,
     val limit: QuestionLimitResponse?,
     val autocomplete: Boolean,
-    val availableQuestions: List<String>,
+    val availableQuestions: List<SuggestionResponse>,
 )
 
 /** 질문 결과 + 오늘 남은 질문 (자동완성 방은 null) + 질문한 뒤 물을 수 있는 질문 (자동완성 방만, 새로 열린 질문 포함) */
 data class TurtleSoupAskResponse(
     val answer: TurtleSoupAnswerResponse,
     val limit: QuestionLimitResponse?,
-    val availableQuestions: List<String>,
+    val availableQuestions: List<SuggestionResponse>,
 )

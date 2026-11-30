@@ -3,6 +3,7 @@ package com.single.snsanimal.stage;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.dto.QuestionLimitResponse;
+import com.single.snsanimal.stage.dto.SuggestionResponse;
 import com.single.snsanimal.stage.dto.TurtleSoupAnswerResponse;
 import com.single.snsanimal.stage.dto.TurtleSoupAskResponse;
 import com.single.snsanimal.stage.dto.TurtleSoupHistoryResponse;
@@ -112,13 +113,13 @@ public class TurtleSoupService {
                 .collect(Collectors.toSet());
     }
 
-    /** 지금 물을 수 있는 질문 글 (열렸고 아직 묻지 않은 것, 표 순서대로). 판정은 담지 않는다 */
-    static List<String> available(List<ExpectedQuestion> table, List<TurtleSoupQuestion> asked) {
+    /** 지금 물을 수 있는 질문 글과 열쇠 낱말 (열렸고 아직 묻지 않은 것, 표 순서대로). 판정은 담지 않는다 */
+    static List<SuggestionResponse> available(List<ExpectedQuestion> table, List<TurtleSoupQuestion> asked) {
         Set<Integer> opened = openedSeqs(table, asked);
         Set<Integer> askedSeqs = askedSeqs(table, asked);
         return table.stream()
                 .filter(q -> opened.contains(q.getSeq()) && !askedSeqs.contains(q.getSeq()))
-                .map(ExpectedQuestion::getQuestion)
+                .map(q -> new SuggestionResponse(q.getQuestion(), q.keywordList()))
                 .toList();
     }
 

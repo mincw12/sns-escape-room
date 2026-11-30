@@ -1575,3 +1575,13 @@ textarea:focus {
 .row-end {
     justify-content: flex-end;
 }
+
+/* 열쇠 낱말 자동완성: 맞는 후보가 없을 때의 안내 (고를 수 없다) */
+.chat-suggest-empty {
+    color: var(--color-muted);
+    cursor: default;
+}
+
+.chat-suggest-empty:hover {
+    background: none;
+}

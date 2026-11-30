@@ -1,6 +1,8 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.admin.dto.DialogueReplyRequest;
 import com.single.snsanimal.admin.dto.DialogueStepRequest;
+import com.single.snsanimal.stage.Keywords;
 import com.single.snsanimal.admin.dto.ExpectedQuestionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
 import com.single.snsanimal.admin.dto.StageContentResultResponse;
@@ -140,13 +142,17 @@ public class AdminStageService {
                 throw new BusinessException(ErrorCode.INVALID_QUESTION_TREE);
             }
         }
+        // 자동완성 방은 열쇠 낱말을 쳐야 질문이 뜬다 → 낱말이 없는 질문은 영영 물을 수 없다
+        List<List<String>> keywords = questions.stream()
+                .map(q -> keywords(q.getKeywords(), questionAutocomplete))
+                .toList();
         stage.updateTurtleSoup(truth.strip(), questionAutocomplete);
 
         expectedQuestionRepository.deleteByStage(stageId);
         for (int i = 0; i < questions.size(); i++) {
             ExpectedQuestionRequest q = questions.get(i);
-            expectedQuestionRepository.save(
-                    ExpectedQuestion.of(stage, i + 1, q.getQuestion().strip(), q.getVerdict(), q.getParentNo()));
+            expectedQuestionRepository.save(ExpectedQuestion.of(stage, i + 1, q.getQuestion().strip(), q.getVerdict(),
+                    q.getParentNo(), keywords.get(i)));
         }
         return new StageContentResultResponse(stageId, questions.size());
     }
@@ -196,7 +202,10 @@ public class AdminStageService {
         for (int stepNo = 0; stepNo < steps.size(); stepNo++) {
             DialogueStepRequest step = steps.get(stepNo);
             List<String> muse = nonBlank(step.getMuse() == null ? List.of() : step.getMuse());
-            List<String> replies = nonBlank(step.getReplies() == null ? List.of() : step.getReplies());
+            List<DialogueReplyRequest> replies = (step.getReplies() == null ? List.<DialogueReplyRequest>of() : step.getReplies())
+                    .stream()
+                    .filter(r -> r != null && r.getText() != null && !r.getText().isBlank())
+                    .toList();
             boolean last = stepNo == steps.size() - 1;
             if (muse.isEmpty() || replies.isEmpty() != last) {
                 throw new BusinessException(ErrorCode.INVALID_DIALOGUE);
@@ -204,8 +213,10 @@ public class AdminStageService {
             for (int i = 0; i < muse.size(); i++) {
                 lines.add(StageDialogueLine.of(stage, stepNo, StageDialogueLine.Kind.MUSE, i, muse.get(i)));
             }
+            List<String> texts = nonBlank(replies.stream().map(DialogueReplyRequest::getText).toList());
             for (int i = 0; i < replies.size(); i++) {
-                lines.add(StageDialogueLine.of(stage, stepNo, StageDialogueLine.Kind.REPLY, i, replies.get(i)));
+                // 열쇠 낱말을 쳐야 문장이 뜬다 → 낱말이 없는 문장은 고를 수 없다
+                lines.add(StageDialogueLine.reply(stage, stepNo, i, texts.get(i), keywords(replies.get(i).getKeywords(), true)));
             }
         }
         stageDialogueLineRepository.deleteByStage(stageId);
@@ -244,6 +255,15 @@ public class AdminStageService {
         } else {
             reward.changeToPicture(rewardName, time);
         }
+    }
+
+    /** 열쇠 낱말 정리. 형식이 틀리거나, 꼭 있어야 하는데 없으면 거절 (ADMIN_012) */
+    private static List<String> keywords(List<String> raw, boolean required) {
+        List<String> cleaned = Keywords.clean(raw);
+        if (cleaned == null || (required && cleaned.isEmpty())) {
+            throw new BusinessException(ErrorCode.INVALID_KEYWORDS);
+        }
+        return cleaned;
     }
 
     private Stage stage(Long stageId) {

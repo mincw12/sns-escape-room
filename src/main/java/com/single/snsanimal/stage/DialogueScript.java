@@ -11,17 +11,25 @@ import java.util.TreeMap;
  */
 public record DialogueScript(List<Step> steps) {
 
-    public record Step(List<String> muse, List<String> replies) {
+    public record Step(List<String> muse, List<Reply> replies) {
         public boolean isEnd() {
             return replies.isEmpty();
         }
+    }
+
+    /** 고를 수 있는 문장 + 열쇠 낱말 (이 낱말을 쳐야 자동완성에 뜬다) */
+    public record Reply(String text, List<String> keywords) {
     }
 
     public static DialogueScript from(List<StageDialogueLine> lines) {
         Map<Integer, Step> byStep = new TreeMap<>();
         for (StageDialogueLine line : lines) {
             Step step = byStep.computeIfAbsent(line.getStepNo(), n -> new Step(new ArrayList<>(), new ArrayList<>()));
-            (line.getKind() == StageDialogueLine.Kind.MUSE ? step.muse() : step.replies()).add(line.getText());
+            if (line.getKind() == StageDialogueLine.Kind.MUSE) {
+                step.muse().add(line.getText());
+            } else {
+                step.replies().add(new Reply(line.getText(), line.keywordList()));
+            }
         }
         return new DialogueScript(List.copyOf(byStep.values()));
     }

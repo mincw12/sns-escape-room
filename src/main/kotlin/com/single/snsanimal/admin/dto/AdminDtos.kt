@@ -121,6 +121,12 @@ data class ExpectedQuestionRequest(
      */
     @field:Schema(example = "1")
     val parentNo: Int?,
+    /**
+     * 열쇠 낱말 (다섯 개까지, 하나에 20자, 쉼표 없이). 질문 자동완성 방에서는 하나 이상 꼭 있어야 한다 —
+     * 플레이어가 이 낱말을 쳐야 그 질문이 뜬다 (ADMIN_012)
+     */
+    @field:Schema(example = "[\"숫자\", \"주소\"]")
+    val keywords: List<String>?,
 )
 
 /**
@@ -139,9 +145,17 @@ data class DialogueStepRequest(
     @field:NotEmpty
     @field:Size(max = 20)
     val muse: List<String>?,
-    @field:Schema(example = "[\"여기는 어디죠?\", \"당신은 누구예요?\"]")
+    @field:Valid
     @field:Size(max = 20)
-    val replies: List<String>?,
+    val replies: List<DialogueReplyRequest>?,
+)
+
+/** 플레이어가 고를 수 있는 문장 + 열쇠 낱말 (하나 이상, 이 낱말을 쳐야 자동완성에 뜬다. ADMIN_012) */
+data class DialogueReplyRequest(
+    @field:Schema(example = "여기는 어디죠?")
+    val text: String?,
+    @field:Schema(example = "[\"어디\", \"여기\"]")
+    val keywords: List<String>?,
 )
 
 /**

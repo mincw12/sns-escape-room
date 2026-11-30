@@ -1,5 +1,6 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.admin.dto.DialogueReplyRequest;
 import com.single.snsanimal.admin.dto.DialogueStepRequest;
 import com.single.snsanimal.admin.dto.ExpectedQuestionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
@@ -56,8 +57,10 @@ class AdminStageServiceTest {
     @Mock StageRewardRepository stageRewardRepository;
     @InjectMocks AdminStageService adminStageService;
 
+    /** 고를 문장마다 열쇠 낱말 하나("키")를 붙인다 */
     private static DialogueStepRequest step(List<String> muse, List<String> replies) {
-        return new DialogueStepRequest(muse, replies);
+        return new DialogueStepRequest(muse, replies == null ? null
+                : replies.stream().map(r -> new DialogueReplyRequest(r, List.of("키"))).toList());
     }
 
     @Test
@@ -121,7 +124,7 @@ class AdminStageServiceTest {
     }
 
     private static ExpectedQuestionRequest q(String question, Verdict verdict, Integer parentNo) {
-        return new ExpectedQuestionRequest(question, verdict, parentNo);
+        return new ExpectedQuestionRequest(question, verdict, parentNo, List.of("여행객"));
     }
 
     @Test
@@ -160,6 +163,67 @@ class AdminStageServiceTest {
         Stage stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", 1L);
         return stage;
+    }
+
+    // ---------- 열쇠 낱말 ----------
+
+    private static ExpectedQuestionRequest q(String question, List<String> keywords) {
+        return new ExpectedQuestionRequest(question, Verdict.YES, null, keywords);
+    }
+
+    @Test
+    void 질문의_열쇠_낱말을_정리해서_저장한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(turtleSoup()));
+
+        adminStageService.updateTurtleSoup(1L, "진상", List.of(q("표지판이 길을 알려 줬나요?", List.of(" 숫자 ", "주소", "숫자", " "))), true);
+
+        ArgumentCaptor<ExpectedQuestion> saved = ArgumentCaptor.forClass(ExpectedQuestion.class);
+        verify(expectedQuestionRepository).save(saved.capture());
+        assertThat(saved.getValue().keywordList()).containsExactly("숫자", "주소");
+    }
+
+    @Test
+    void 자동완성_방의_질문에는_열쇠_낱말이_꼭_있어야_한다_보통_방은_없어도_된다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(turtleSoup()));
+
+        assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(q("숫자였나요?", null)), true))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_KEYWORDS);
+        verify(expectedQuestionRepository, never()).deleteByStage(any());
+
+        adminStageService.updateTurtleSoup(1L, "진상", List.of(q("숫자였나요?", null)), false);
+        verify(expectedQuestionRepository).save(any());
+    }
+
+    @Test
+    void 열쇠_낱말은_다섯_개_20자까지_쉼표_없이() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(turtleSoup()));
+
+        for (List<String> bad : List.of(List.of("가", "나", "다", "라", "마", "바"), List.of("가".repeat(21)), List.of("숫자,주소"))) {
+            assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(q("숫자였나요?", bad)), false))
+                    .extracting("errorCode").isEqualTo(ErrorCode.INVALID_KEYWORDS);
+        }
+    }
+
+    @Test
+    void 대화의_고를_문장에는_열쇠_낱말이_꼭_있어야_한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        assertThatThrownBy(() -> adminStageService.updateDialogue(1L, List.of(
+                new DialogueStepRequest(List.of("안녕"), List.of(new DialogueReplyRequest("응", List.of()))),
+                step(List.of("끝"), List.of()))))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_KEYWORDS);
+        verify(stageDialogueLineRepository, never()).saveAll(any());
+
+        adminStageService.updateDialogue(1L, List.of(
+                new DialogueStepRequest(List.of("안녕"), List.of(new DialogueReplyRequest(" 응, 반가워 ", List.of("반가", "응")))),
+                step(List.of("끝"), List.of())));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<StageDialogueLine>> saved = ArgumentCaptor.forClass(List.class);
+        verify(stageDialogueLineRepository).saveAll(saved.capture());
+        StageDialogueLine reply = saved.getValue().stream()
+                .filter(l -> l.getKind() == StageDialogueLine.Kind.REPLY).findFirst().orElseThrow();
+        assertThat(reply.getText()).isEqualTo("응, 반가워");
+        assertThat(reply.keywordList()).containsExactly("반가", "응");
     }
 
     // ---------- 빈칸 정답 ----------

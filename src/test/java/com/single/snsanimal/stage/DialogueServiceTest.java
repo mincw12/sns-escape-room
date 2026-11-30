@@ -1,5 +1,6 @@
 package com.single.snsanimal.stage;
 
+import com.single.snsanimal.stage.dto.SuggestionResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
@@ -46,7 +47,7 @@ class DialogueServiceTest {
         given(stageDialogueLineRepository.findByStage(1L)).willReturn(List.of(
                 StageDialogueLine.of(stage, 0, MUSE, 0, "반가워요, {nickname}님."),
                 StageDialogueLine.of(stage, 0, MUSE, 1, "저는 뮤즈예요."),
-                StageDialogueLine.of(stage, 0, REPLY, 0, "여기는 어디죠?"),
+                StageDialogueLine.reply(stage, 0, 0, "여기는 어디죠?", List.of("어디", "여기")),
                 StageDialogueLine.of(stage, 0, REPLY, 1, "당신은 누구예요?"),
                 StageDialogueLine.of(stage, 1, MUSE, 0, "신서울이에요."),
                 StageDialogueLine.of(stage, 1, REPLY, 0, "알겠어요."),
@@ -63,7 +64,8 @@ class DialogueServiceTest {
         assertThat(view.getTotalSteps()).isEqualTo(3);
         assertThat(view.getStep()).isZero();
         assertThat(view.getMuseLines()).containsExactly(List.of("반가워요, 도우미님.", "저는 뮤즈예요.")); // {nickname} 치환
-        assertThat(view.getReplies()).containsExactly("여기는 어디죠?", "당신은 누구예요?");
+        assertThat(view.getReplies()).extracting(SuggestionResponse::getText).containsExactly("여기는 어디죠?", "당신은 누구예요?");
+        assertThat(view.getReplies().get(0).getKeywords()).containsExactly("어디", "여기");
         assertThat(view.getFinished()).isFalse();
         assertThat(view.toString()).doesNotContain("시작"); // 뒷부분 대본(정답)은 미리 보내지 않는다
     }

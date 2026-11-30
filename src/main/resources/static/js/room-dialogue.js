@@ -1,17 +1,13 @@
 /**
  * 뮤즈와의 대화 (PLAN.md 5-7). room.html 의 #dialogue 영역을 채운다. room.js 가 RoomDialogue.start() 를 부른다.
  * - 서버는 지금 단계까지의 뮤즈 대사와, 지금 고를 수 있는 문장(replies)만 준다
- * - 플레이어가 글자를 치면 replies 중 맞는 문장을 자동완성으로 제안한다 ("제가 설계한 대화라서, 하실 말씀을 미리 알아요")
- *   아무것도 안 맞아도 뮤즈는 자기 문장을 제안한다 (대본 밖의 말은 할 수 없다)
+ * - 플레이어가 친 말에 열쇠 낱말이 들어 있는 문장만 자동완성으로 제안한다 (keywords.js).
+ *   아무것도 안 치면 안 뜨고, 맞는 문장이 없으면 뮤즈의 말에서 낱말을 찾아 보라고 안내한다 (대본 밖의 말은 할 수 없다)
  * - 고른 문장은 서버에 번호로 보내고 다음 단계를 받는다. 고른 문장 자체는 서버에 저장하지 않으므로 브라우저에 기억해 둔다
  */
 const RoomDialogue = (() => {
     const $ = (id) => document.getElementById(id);
-
-    /** 비교용: 공백·대소문자 무시 */
-    function plain(text) {
-        return text.replace(/\s+/g, '').toLowerCase();
-    }
+    const NO_MATCH = '그 낱말로는 할 수 있는 말이 없어요. 뮤즈의 말에 나온 낱말을 쳐 보세요.';
 
     function bubble(text, who) {
         const li = document.createElement('li');
@@ -62,16 +58,17 @@ const RoomDialogue = (() => {
         }
 
         function candidates() {
-            const typed = plain(input.value);
-            const matched = state.replies
-                .map((text, index) => ({ text, index }))
-                .filter(({ text }) => typed && plain(text).includes(typed));
-            // 글자가 하나도 안 맞으면 뮤즈가 준비한 문장을 전부 제안한다
-            return matched.length ? matched : state.replies.map((text, index) => ({ text, index }));
+            return Keywords.match(input.value, state.replies);
         }
 
         function openSuggest() {
             const items = candidates();
+            if (Keywords.showEmpty(input.value, items)) {
+                suggest.replaceChildren(Keywords.emptyItem(NO_MATCH));
+                suggest.hidden = false;
+                input.setAttribute('aria-expanded', 'true');
+                return;
+            }
             suggest.replaceChildren(...items.map(({ text, index }, i) => {
                 const li = document.createElement('li');
                 li.className = 'chat-suggest-item';
@@ -98,7 +95,7 @@ const RoomDialogue = (() => {
         async function choose(index) {
             if (sending) return;
             sending = true;
-            const text = state.replies[index];
+            const text = state.replies[index].text;
             try {
                 const next = await Api.post('/api/rooms/current/dialogue', { replyIndex: index });
                 const mine = chosenReplies();
@@ -123,10 +120,9 @@ const RoomDialogue = (() => {
         input.addEventListener('focus', openSuggest);
         input.addEventListener('blur', closeSuggest);
         input.addEventListener('keydown', (e) => {
-            const items = [...suggest.children];
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const items = candidates();
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
                 e.preventDefault();
-                if (suggest.hidden) openSuggest();
                 active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
                 openSuggest();
             } else if (e.key === 'Escape') {

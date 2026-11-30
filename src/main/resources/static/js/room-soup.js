@@ -3,15 +3,11 @@
  * 뮤즈는 예 / 아니오 / 상관없음 / 그건 답할 수 없어요 중 하나로만 답한다. 진상은 서버에만 있다.
  * - 보통 방 (4·6단계): 자유롭게 질문한다. 단계마다 하루 30번 (자정에 초기화). 판정하지 못한 질문은 세지 않는다
  * - 질문 자동완성 방 (2단계 = 질문 연습 방): 서버가 준 '열린' 질문(availableQuestions) 중에서만 고른다.
+ *   친 말에 그 질문의 열쇠 낱말이 들어 있을 때만 뜬다 (keywords.js). 아무것도 안 치면 안 뜬다.
  *   질문을 하면 서버가 새로 열린 질문까지 담은 목록을 돌려준다 (연쇄 해금). 하루 제한 없음
  */
 const RoomSoup = (() => {
     const $ = (id) => document.getElementById(id);
-
-    /** 비교용: 공백·대소문자·문장부호 무시 */
-    function plain(text) {
-        return text.replace(/[\s?？!！.。,，~…]+/g, '').toLowerCase();
-    }
 
     function row(item) {
         const li = document.createElement('li');
@@ -34,7 +30,7 @@ const RoomSoup = (() => {
         const list = $('soup-list');
         const suggest = $('soup-suggest');
         let autocomplete = false;
-        let available = []; // 자동완성 방: 지금 물을 수 있는 질문 글
+        let available = []; // 자동완성 방: 지금 물을 수 있는 질문 { text, keywords }
         let active = -1;    // 키보드로 고르는 중인 후보
 
         function renderLimit(limit) {
@@ -58,15 +54,21 @@ const RoomSoup = (() => {
 
         // ---------- 자동완성 (2단계) ----------
 
+        /** 친 말에 열쇠 낱말이 들어 있는 열린 질문만 (아무것도 안 치면 없음) */
         function candidates() {
-            const typed = plain(input.value);
-            return typed ? available.filter((q) => plain(q).includes(typed)) : available;
+            return Keywords.match(input.value, available);
         }
 
         function openSuggest() {
             if (!autocomplete) return;
             const items = candidates();
-            suggest.replaceChildren(...items.map((text, i) => {
+            if (Keywords.showEmpty(input.value, items)) {
+                suggest.replaceChildren(Keywords.emptyItem('그 낱말로 물어볼 수 있는 질문이 아직 없어요.'));
+                suggest.hidden = false;
+                input.setAttribute('aria-expanded', 'true');
+                return;
+            }
+            suggest.replaceChildren(...items.map(({ text }, i) => {
                 const li = document.createElement('li');
                 li.className = 'chat-suggest-item';
                 li.setAttribute('role', 'option');
@@ -129,7 +131,7 @@ const RoomSoup = (() => {
             if (autocomplete) {
                 $('soup-mode').hidden = false;
                 input.setAttribute('role', 'combobox');
-                input.placeholder = '글자를 쳐서 질문을 골라 주세요';
+                input.placeholder = '문제에 나온 낱말을 쳐 보세요';
                 setAvailable(history.availableQuestions);
             }
         } catch (e) {
@@ -144,7 +146,7 @@ const RoomSoup = (() => {
         input.addEventListener('blur', closeSuggest);
         input.addEventListener('keydown', (e) => {
             if (!autocomplete) return;
-            const items = [...suggest.children];
+            const items = candidates();
             if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
                 e.preventDefault();
                 active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
@@ -160,8 +162,8 @@ const RoomSoup = (() => {
             if (autocomplete) {
                 const items = candidates();
                 const pick = items[active] || items[0];
-                if (pick) ask(pick);
-                else showError('뜨는 질문 중에서만 고를 수 있어요.');
+                if (pick) ask(pick.text);
+                else showError('뜨는 질문 중에서만 고를 수 있어요. 문제에 나온 낱말을 쳐 보세요.');
                 return;
             }
             const question = input.value.trim();

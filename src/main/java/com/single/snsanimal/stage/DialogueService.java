@@ -3,6 +3,7 @@ package com.single.snsanimal.stage;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.dto.DialogueResponse;
+import com.single.snsanimal.stage.dto.SuggestionResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,9 @@ public class DialogueService {
                 .map(s -> s.muse().stream().map(line -> line.replace(NICKNAME_TOKEN, nickname)).toList())
                 .toList();
         DialogueScript.Step current = script.steps().get(step);
-        return new DialogueResponse(script.steps().size(), step, museLines, current.replies(), current.isEnd());
+        List<SuggestionResponse> replies = current.replies().stream()
+                .map(r -> new SuggestionResponse(r.text(), r.keywords()))
+                .toList();
+        return new DialogueResponse(script.steps().size(), step, museLines, replies, current.isEnd());
     }
 }
