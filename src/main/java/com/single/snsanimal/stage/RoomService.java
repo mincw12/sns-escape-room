@@ -8,6 +8,7 @@ import com.single.snsanimal.stage.dto.HintsResponse;
 import com.single.snsanimal.stage.dto.RoomImageResponse;
 import com.single.snsanimal.stage.dto.RoomResponse;
 import com.single.snsanimal.stage.dto.StageResponse;
+import com.single.snsanimal.stage.dto.StageWordResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,7 @@ public class RoomService {
     private final StageDialogueLineRepository stageDialogueLineRepository;
     private final StageImageRepository stageImageRepository;
     private final InventoryService inventoryService;
+    private final StageWordRepository stageWordRepository;
     private final Clock clock;
 
     /** 지금 진행 중인 방, 문제, 뮤즈의 말, 남은 시도, 연 힌트. 모든 방을 탈출했으면 빈 응답 */
@@ -58,7 +60,10 @@ public class RoomService {
                             hints(progress),
                             stageDialogueLineRepository.existsByStageId(stage.getId()),
                             images(stage.getId()),
-                            stage.getAnswerTemplate());
+                            stage.getAnswerTemplate(),
+                            stageWordRepository.findByStage(stage.getId()).stream()
+                                    .map(w -> new StageWordResponse(w.getWord(), w.getAngle(), w.getDistance()))
+                                    .toList());
                 })
                 .orElseGet(RoomResponse::allCleared);
     }

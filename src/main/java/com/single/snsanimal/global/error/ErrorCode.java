@@ -56,6 +56,7 @@ public enum ErrorCode {
     CANNOT_MANAGE_ADMIN(HttpStatus.FORBIDDEN, "ADMIN_007", "관리자(자기 자신 포함)는 제재하거나 탈퇴시킬 수 없습니다."),
     SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_008", "걸려 있는 제재를 찾을 수 없습니다."),
     INVALID_REWARD(HttpStatus.BAD_REQUEST, "ADMIN_010", "보상 형식이 올바르지 않습니다. 카드(CARD)는 바늘(hand)만, 그림(PICTURE)은 시계 시각(clockTime)만 넣을 수 있고, 카드에는 바늘이 꼭 필요합니다."),
+    INVALID_WORDS(HttpStatus.BAD_REQUEST, "ADMIN_013", "단어 형식이 올바르지 않습니다. 단어는 30자까지, 각도는 0 이상 360 미만, 거리는 1.05~3 이고, 방마다 40개까지입니다."),
     INVALID_KEYWORDS(HttpStatus.BAD_REQUEST, "ADMIN_012", "열쇠 낱말 형식이 올바르지 않습니다. 하나에 20자, 다섯 개까지, 쉼표 없이 적고, 대화의 고를 문장과 질문 자동완성 방의 질문에는 하나 이상 있어야 합니다."),
     INVALID_ANSWER_BLANKS(HttpStatus.BAD_REQUEST, "ADMIN_011", "빈칸 정답 형식이 올바르지 않습니다. 문장의 빈칸은 {1}, {2} … 로 1 부터 한 번씩(10개까지) 적고, blanks 는 빈칸 수만큼 각각 허용 표현을 하나 이상 넣어야 합니다."),
     INVALID_IMAGE(HttpStatus.BAD_REQUEST, "ADMIN_009", "이미지는 PNG·JPEG·WebP 만, 한 장 2MB 이하, 방마다 3장까지 올릴 수 있고 장마다 설명 글(200자 이하)이 필요합니다."),

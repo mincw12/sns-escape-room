@@ -9,6 +9,8 @@
  */
 (async () => {
     const $ = (id) => document.getElementById(id);
+    /** 7단계 정답칸 글자 수 (명세 8-5: _ _ _) */
+    const FINALE_LETTERS = 3;
 
     if (!await Api.restoreSession()) {
         location.replace('/login');
@@ -29,6 +31,15 @@
         $('room-chat-link').hidden = !me || !me.snsUnlocked;
     });
 
+    // 7단계(마무리)에 들어오면 화면이 다크 모드로 바뀐다. 새로고침해도 다시 다크로 시작한다 (명세 8-1, theme.js).
+    // 다른 방이면 남아 있는 강제 테마를 푼다 (다른 기기에서 7단계를 깬 경우 등)
+    const isFinale = room.stage && room.stage.stageType === 'FINALE';
+    if (isFinale) {
+        Theme.force('dark');
+    } else if (Theme.isForced()) {
+        Theme.release();
+    }
+
     // 부의 마지막 방까지 탈출한 경우
     if (!room.stage) {
         $('room-done').hidden = false;
@@ -36,6 +47,7 @@
     }
 
     const stage = room.stage;
+    MetaWords.init(room.words); // 7단계 단어: 밝은 모드에서만 화면 가운데 둘레에 그린다
     $('room-stage').textContent = Stages.caption(stage);
     $('room-title').textContent = Stages.name(stage);
     $('puzzle-text').textContent = room.puzzle; // 줄바꿈은 CSS(pre-wrap)로 살린다
@@ -139,7 +151,41 @@
     const input = $('answer-input');
     const submit = $('answer-submit');
     const message = $('answer-message');
-    const blankInputs = renderBlanks(room.answerTemplate);
+    const blankInputs = room.answerTemplate
+        ? renderBlanks(room.answerTemplate)
+        : (isFinale ? renderLetters(FINALE_LETTERS) : []);
+    const letterMode = !room.answerTemplate && isFinale;
+
+    /**
+     * 7단계 정답칸: 글자 하나씩 n 칸 (_ _ _). (명세 8-5).
+     * 한 글자를 치면 다음 칸으로, 빈 칸에서 지우기를 누르면 앞 칸으로. 낼 때는 이어 붙여 한 줄 정답(answer)으로 낸다
+     */
+    function renderLetters(n) {
+        const box = $('answer-blanks');
+        const inputs = [];
+        for (let i = 0; i < n; i++) {
+            const letter = document.createElement('input');
+            letter.className = 'letter-input';
+            letter.maxLength = 1;
+            letter.autocomplete = 'off';
+            letter.setAttribute('autocapitalize', 'characters');
+            letter.setAttribute('aria-label', `${i + 1}번째 글자`);
+            letter.addEventListener('input', () => {
+                letter.value = letter.value.trim().slice(-1);
+                if (letter.value && inputs[i + 1]) inputs[i + 1].focus();
+            });
+            letter.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && !letter.value && inputs[i - 1]) inputs[i - 1].focus();
+            });
+            box.append(letter);
+            inputs.push(letter);
+        }
+        box.classList.add('answer-letters');
+        box.hidden = false;
+        input.hidden = true;
+        submit.closest('.row').classList.add('row-end');
+        return inputs;
+    }
 
     /**
      * 빈칸 정답 문장 ("{1}은 {2} 중이었고 …")을 그리고, 빈칸마다 입력칸을 넣는다. 한 줄 입력칸은 숨긴다.
@@ -235,6 +281,11 @@
         if (result.reward) {
             Toast.show(Inventory.addedMessage(result.reward.name));
         }
+        // 7단계를 깨면 강제 다크를 풀고 사용자가 고른 테마로 돌아간다. 단어도 지운다
+        if (isFinale) {
+            MetaWords.clear();
+            Theme.release();
+        }
     }
 
     function openAnswerForm() {
@@ -248,13 +299,19 @@
         event.preventDefault();
         const empty = answerFields().find((field) => !field.value.trim());
         if (empty) {
-            showMessage(blankInputs.length ? '빈칸을 모두 채워 주세요.' : '정답을 입력해주세요.', 'error');
+            showMessage(letterMode ? '모든 칸에 글자를 넣어 주세요.'
+                : (blankInputs.length ? '빈칸을 모두 채워 주세요.' : '정답을 입력해주세요.'), 'error');
             empty.focus();
             return;
         }
-        const body = blankInputs.length
-            ? { blanks: blankInputs.map((field) => field.value) }
-            : { answer: input.value };
+        let body;
+        if (letterMode) {
+            body = { answer: blankInputs.map((field) => field.value.trim()).join('') };
+        } else if (blankInputs.length) {
+            body = { blanks: blankInputs.map((field) => field.value) };
+        } else {
+            body = { answer: input.value };
+        }
 
         sending = true;
         renderAttempts();
@@ -265,8 +322,9 @@
                 return;
             }
             attempts = result.attempts;
-            // 한 줄 정답은 지우고, 빈칸은 일부만 고칠 수 있게 남겨 둔다
+            // 한 줄 정답과 글자 칸은 지우고, 빈칸 문장은 일부만 고칠 수 있게 남겨 둔다
             if (!blankInputs.length) input.value = '';
+            if (letterMode) blankInputs.forEach((field) => { field.value = ''; });
             showMessage('정답이 아니에요.', 'error');
         } catch (e) {
             showMessage(e.message, 'error');

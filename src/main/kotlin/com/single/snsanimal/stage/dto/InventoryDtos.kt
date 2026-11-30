@@ -24,6 +24,15 @@ data class InventoryItemResponse(
     val clockTime: String?,
     /** 그림 파일 (/api/inventory/{stageId}/image). 그림이 아직 없으면 null */
     val image: InventoryImageResponse?,
+    /** 그림 속 시계 위치. 있으면 확대 화면에서 시계를 화면 한가운데에 놓는다 (7단계) */
+    val clock: ClockPositionResponse?,
+)
+
+/** 그림 속 시계: 중심 x(그림 너비 대비 0~1), y(높이 대비 0~1), 반지름(너비 대비) */
+data class ClockPositionResponse(
+    val x: Double,
+    val y: Double,
+    val radius: Double,
 )
 
 data class InventoryImageResponse(

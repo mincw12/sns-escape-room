@@ -31,12 +31,24 @@ data class RoomResponse(
      * 정답 값은 담겨 있지 않다
      */
     val answerTemplate: String?,
+    /**
+     * 7단계 메타 퍼즐: 확대한 그림 둘레에 놓는 단어 (그 방에 있을 때만, 없으면 빈 목록).
+     * 화면은 밝은 모드에서만 그린다 (다크 모드에서는 렌더링하지 않는다, 명세 8-1)
+     */
+    val words: List<StageWordResponse>,
 ) {
     companion object {
         @JvmStatic
-        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null)
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf())
     }
 }
+
+/** 단어 하나: angle = 12시 0°, 시계방향 / distance = 확대 원 반지름 대비 */
+data class StageWordResponse(
+    val word: String,
+    val angle: Double,
+    val distance: Double,
+)
 
 /**
  * 방 이미지 한 장. 이미지 파일은 url (/api/rooms/current/images/{seq}) 로 받는다 — 로그인 토큰이 필요하므로

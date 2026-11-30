@@ -2,6 +2,7 @@ package com.single.snsanimal.stage;
 
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.stage.dto.ClockPositionResponse;
 import com.single.snsanimal.stage.dto.InventoryImageResponse;
 import com.single.snsanimal.stage.dto.InventoryItemResponse;
 import com.single.snsanimal.stage.dto.InventoryResponse;
@@ -66,7 +67,10 @@ public class InventoryService {
                 reward.getName(),
                 reward.getHand(),
                 reward.getClockTime() == null ? null : reward.getClockTime().format(CLOCK),
-                reward.getKind() == StageReward.Kind.PICTURE ? pictureImage(stage.getId()) : null);
+                reward.getKind() == StageReward.Kind.PICTURE ? pictureImage(stage.getId()) : null,
+                reward.hasClockPosition()
+                        ? new ClockPositionResponse(reward.getClockX(), reward.getClockY(), reward.getClockRadius())
+                        : null);
     }
 
     private InventoryImageResponse pictureImage(Long stageId) {

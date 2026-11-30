@@ -7,6 +7,7 @@ import com.single.snsanimal.admin.dto.StageAnswerResponse;
 import com.single.snsanimal.admin.dto.StageContentRequest;
 import com.single.snsanimal.admin.dto.StageContentResultResponse;
 import com.single.snsanimal.admin.dto.StageRewardRequest;
+import com.single.snsanimal.admin.dto.StageWordsRequest;
 import com.single.snsanimal.admin.dto.TurtleSoupContentRequest;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
@@ -14,6 +15,7 @@ import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.stage.StageImage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -116,10 +118,14 @@ public class AdminStageController {
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public StageContentResultResponse replaceImages(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                                                     @RequestPart(value = "files", required = false) List<MultipartFile> files,
-                                                    @RequestParam(value = "alts", required = false) List<String> alts)
+                                                    // Swagger 화면에 입력칸을 보여 주려고 남겨 둔다. 값은 아래 httpRequest 에서 읽는다
+                                                    @RequestParam(value = "alts", required = false) List<String> alts,
+                                                    HttpServletRequest httpRequest)
             throws IOException {
         List<MultipartFile> fileList = files == null ? List.of() : files;
-        List<String> altList = alts == null ? List.of() : alts;
+        // @RequestParam List<String> 은 값 하나를 쉼표로 쪼갠다 ("길가, 지도 …" → 두 개) → 원래 값 그대로 읽는다
+        String[] rawAlts = httpRequest.getParameterValues("alts");
+        List<String> altList = rawAlts == null ? List.of() : List.of(rawAlts);
         if (fileList.size() != altList.size() || fileList.size() > StageImage.MAX_PER_STAGE) {
             throw new BusinessException(ErrorCode.INVALID_IMAGE);
         }
@@ -139,17 +145,36 @@ public class AdminStageController {
 
     @Operation(summary = "방 보상", description = """
             방을 깨면 보관함에 들어가는 물품 (방마다 하나, 있으면 바꾼다).
-            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 그 방의 1번 이미지: clockTime("12:10:30")은 그림에 겹칠 시계 (비우면 없음).
+            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 그 방의 1번 이미지: clockTime("12:10:30")은 그림 속 시각(참고용).
+            PICTURE 는 clockX·clockY(시계 중심, 그림 너비·높이 대비 0~1)와 clockRadius(너비 대비)를 함께 넣으면
+            7단계 확대 화면에서 시계를 화면 한가운데에 놓는다 (셋 다 넣거나 셋 다 비운다).
             ADMIN_010 형식 오류""")
     @PutMapping("/reward")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateReward(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                              @Valid @RequestBody StageRewardRequest request) {
         adminStageService.updateReward(stageId, request.getKind(), request.getName(), request.getHand(),
-                request.getClockTime());
+                request.getClockTime(),
+                new AdminStageService.ClockPosition(request.getClockX(), request.getClockY(), request.getClockRadius()));
         // 어떤 바늘·시각인지는 7단계 풀이 재료라서 기록에 남기지 않는다
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_REWARD, AdminActionLog.TargetType.STAGE, stageId,
                 "보상 설정 (" + request.getKind() + ")");
+    }
+
+    @Operation(summary = "7단계 메타 퍼즐 단어", description = """
+            확대한 그림 둘레에 놓는 단어. 통째로 바꾼다. angle = 12시 0°, 시계방향 (0 이상 360 미만),
+            distance = 확대 원 반지름 대비 (1.05~3). 화면은 밝은 모드에서만 그린다. 응답에는 개수만. ADMIN_013 형식 오류""")
+    @PutMapping("/words")
+    public StageContentResultResponse updateWords(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
+                                                  @Valid @RequestBody StageWordsRequest request) {
+        List<AdminStageService.WordInput> words = request.getWords().stream()
+                .map(w -> new AdminStageService.WordInput(w.getWord(), w.getAngle(), w.getDistance()))
+                .toList();
+        StageContentResultResponse result = adminStageService.updateWords(stageId, words);
+        // 단어와 위치는 풀이 재료라서 기록에 남기지 않는다
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_WORDS, AdminActionLog.TargetType.STAGE, stageId,
+                "단어 " + result.getCount() + "개");
+        return result;
     }
 
     @Operation(summary = "뮤즈와의 대화 대본", description = """

@@ -1485,41 +1485,100 @@ textarea:focus {
     fill: var(--color-text);
 }
 
-/* 확대: 화면 가운데. 7단계에서 둘레에 단어가 오도록 그림을 화면의 56% 안으로 제한한다 */
+/*
+   확대: 화면 정가운데 (명세 8-1). 7단계에서 둘레에 단어(.meta-words)가 오므로
+   - 그림은 화면 짧은 변의 48% 원(반지름 24%, inventory.js ZOOM_RATIO)으로, 정확히 화면 중심에 둔다
+   - 이름과 닫기 버튼은 위쪽 막대에 둔다 (그림 아래에 두면 단어와 겹친다)
+   - 배경은 테마 배경색으로 덮는다 (밝은 모드에서 단어 글자가 잘 보이게)
+*/
 .inventory-zoom {
     position: fixed;
     inset: 0;
     z-index: 50;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    background: rgba(0, 0, 0, 0.55);
+    background: color-mix(in srgb, var(--color-bg) 94%, transparent);
 }
 
 .inventory-zoom[hidden] {
     display: none;
 }
 
+.inventory-zoom-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+}
+
+.inventory-zoom-caption {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
 .inventory-zoom-figure {
+    position: absolute;
+    left: 50%;
+    top: 50%;
     margin: 0;
-    text-align: center;
+    transform: translate(-50%, -50%);
 }
 
 .inventory-zoom-figure img {
     display: block;
-    width: 56vmin;
-    height: 56vmin;
+    width: 48vmin;
+    height: 48vmin;
     object-fit: contain;
     background: var(--color-surface);
     border-radius: 8px;
 }
 
-.inventory-zoom-figure figcaption {
-    margin-top: 6px;
-    font-size: 13px;
-    color: #fff;
+/* 시계 위치가 있는 그림: 시계 중심이 원의 중심 (크기·배경 위치는 inventory.js 가 계산) */
+.zoom-circle {
+    border-radius: 50%;
+    background-color: var(--color-surface);
+    background-repeat: no-repeat;
+    box-shadow: var(--shadow);
+}
+
+/* 7단계 단어 (명세 8-3): 모두 같은 글꼴·크기·색. 확대 화면 위에 보이고 클릭을 막지 않는다 */
+.meta-words {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    pointer-events: none;
+}
+
+.meta-word {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    color: var(--color-text);
+}
+
+/* 7단계 정답칸: 글자 하나씩 (명세 8-5) */
+.answer-letters {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    line-height: normal;
+}
+
+.letter-input {
+    width: 48px;
+    height: 56px;
+    padding: 0;
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
 }
 
 /* ---------- 토스트 (명세 1-2) ---------- */

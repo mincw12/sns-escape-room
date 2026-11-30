@@ -176,6 +176,40 @@ data class StageRewardRequest(
     @field:Schema(example = "12:10:30")
     @field:Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", message = "시각은 HH:mm:ss 형식이어야 합니다.")
     val clockTime: String?,
+    /**
+     * PICTURE 만: 그림 속 시계 중심 (그림 너비 대비 0~1). 7단계 확대 화면에서 이 점을 화면 한가운데에 놓는다.
+     * clockX · clockY · clockRadius 는 셋 다 넣거나 셋 다 비운다
+     */
+    @field:Schema(example = "0.5")
+    val clockX: Double?,
+    /** PICTURE 만: 그림 속 시계 중심 (그림 높이 대비 0~1) */
+    @field:Schema(example = "0.204")
+    val clockY: Double?,
+    /** PICTURE 만: 그림 속 시계 반지름 (그림 너비 대비, 0.5 미만) */
+    @field:Schema(example = "0.072")
+    val clockRadius: Double?,
+)
+
+/**
+ * 7단계 메타 퍼즐 단어 (명세 8-3). 보낸 값으로 통째로 바꾼다. 정답·오답·가짜 구분은 보내지 않는다
+ * (화면에서 겉모습으로 구분되면 안 된다)
+ */
+data class StageWordsRequest(
+    @field:Valid
+    @field:NotNull
+    @field:Size(max = 40)
+    val words: List<StageWordRequest>?,
+)
+
+data class StageWordRequest(
+    @field:Schema(example = "ALPHA")
+    val word: String?,
+    /** 12시 = 0°, 시계방향. 0 이상 360 미만 */
+    @field:Schema(example = "4")
+    val angle: Double?,
+    /** 확대 원 반지름 대비 거리 (1.05~3) */
+    @field:Schema(example = "1.4")
+    val distance: Double?,
 )
 
 /**

@@ -52,6 +52,18 @@ public class StageReward {
     @Column(name = "clock_time")
     private LocalTime clockTime;
 
+    /** PICTURE 만: 그림 속 시계 중심 (그림 너비 대비 0~1). 확대 화면에서 이 점을 화면 한가운데에 놓는다 */
+    @Column(name = "clock_x")
+    private Double clockX;
+
+    /** PICTURE 만: 그림 속 시계 중심 (그림 높이 대비 0~1) */
+    @Column(name = "clock_y")
+    private Double clockY;
+
+    /** PICTURE 만: 그림 속 시계 반지름 (그림 너비 대비 0~1) */
+    @Column(name = "clock_radius")
+    private Double clockRadius;
+
     private StageReward(Stage stage) {
         this.stage = stage;
     }
@@ -73,6 +85,7 @@ public class StageReward {
         this.name = name;
         this.hand = hand;
         this.clockTime = null;
+        changeClockPosition(null, null, null);
     }
 
     public void changeToPicture(String name, LocalTime clockTime) {
@@ -80,5 +93,16 @@ public class StageReward {
         this.name = name;
         this.hand = null;
         this.clockTime = clockTime;
+    }
+
+    /** 그림 속 시계 위치 (셋 다 있거나 셋 다 없다) */
+    public void changeClockPosition(Double x, Double y, Double radius) {
+        this.clockX = x;
+        this.clockY = y;
+        this.clockRadius = radius;
+    }
+
+    public boolean hasClockPosition() {
+        return clockX != null && clockY != null && clockRadius != null;
     }
 }

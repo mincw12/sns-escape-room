@@ -28,10 +28,16 @@
             <p class="hint" id="inventory-status" role="status"></p>
             <ul class="inventory-list" id="inventory-list"></ul>
         </dialog>
-        <!-- 물품 확대: 화면 가운데. 7단계에서는 이 둘레에 단어가 보인다 (확대 창이 단어를 가리지 않게 크기를 제한) -->
+        <!--
+            물품 확대: 화면 정가운데. 시계 위치가 있는 그림은 시계가 화면 정가운데에 오도록 둥글게 잘라 보여 준다.
+            7단계에서는 이 둘레에 단어가 보이므로 (명세 8-1), 이름과 닫기 버튼은 화면 위쪽 막대에 둔다
+        -->
         <div class="inventory-zoom" id="inventory-zoom" hidden>
-            <figure class="inventory-zoom-figure" id="inventory-zoom-figure"></figure>
-            <button type="button" class="btn btn-secondary inventory-zoom-close" id="inventory-zoom-close">닫기</button>
+            <div class="inventory-zoom-bar">
+                <span class="inventory-zoom-caption" id="inventory-zoom-caption"></span>
+                <button type="button" class="btn btn-secondary" id="inventory-zoom-close">닫기</button>
+            </div>
+            <div class="inventory-zoom-figure" id="inventory-zoom-figure"></div>
         </div>
 
         <section class="room" id="room" hidden>
@@ -129,6 +135,7 @@
 <script th:src="@{/js/stages.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/inventory.js}"></script>
+<script th:src="@{/js/meta-words.js}"></script>
 <script th:src="@{/js/keywords.js}"></script>
 <script th:src="@{/js/room-dialogue.js}"></script>
 <script th:src="@{/js/room-soup.js}"></script>

@@ -46,6 +46,7 @@ class RoomServiceTest {
     @Mock StageDialogueLineRepository stageDialogueLineRepository;
     @Mock StageImageRepository stageImageRepository;
     @Mock InventoryService inventoryService;
+    @Mock StageWordRepository stageWordRepository;
 
     RoomService roomService;
     Member member;
@@ -56,7 +57,7 @@ class RoomServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         roomService = new RoomService(stageProgressRepository, stageRepository, stageAnswerRepository,
-                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, inventoryService, clock);
+                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, inventoryService, stageWordRepository, clock);
         member = Member.signup("user1", "user1@test.com", "hash", "user1");
         ReflectionTestUtils.setField(member, "id", 1L);
         first = stage(1L, 1, StageType.TUTORIAL);
@@ -321,7 +322,7 @@ class RoomServiceTest {
     @Test
     void 맞히면_받은_보상을_알려_주고_틀리면_알려_주지_않는다() {
         InventoryItemResponse card = new InventoryItemResponse(1L, 1, 1, StageReward.Kind.CARD, "시침",
-                ClockHand.HOUR, null, null);
+                ClockHand.HOUR, null, null, null);
         given(inventoryService.rewardOf(first)).willReturn(card);
         givenLocked(progress(null));
         given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
@@ -395,6 +396,20 @@ class RoomServiceTest {
         assertThatThrownBy(() -> roomService.submit(1L, null, List.of("여행객", "캠핑")))
                 .extracting("errorCode").isEqualTo(ErrorCode.ANSWER_NOT_READY);
         verify(answerAttemptRepository, never()).save(any());
+    }
+
+    @Test
+    void 방_조회에_그_방의_7단계_단어를_담는다() {
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+        given(stageWordRepository.findByStage(1L)).willReturn(List.of(StageWord.of(first, 1, "ALPHA", 4.0, 1.4)));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getWords()).singleElement().satisfies(w -> {
+            assertThat(w.getWord()).isEqualTo("ALPHA");
+            assertThat(w.getAngle()).isEqualTo(4.0);
+            assertThat(w.getDistance()).isEqualTo(1.4);
+        });
     }
 
     @Test

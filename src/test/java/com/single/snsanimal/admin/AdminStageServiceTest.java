@@ -25,6 +25,8 @@ import com.single.snsanimal.stage.StageRepository;
 import com.single.snsanimal.stage.ClockHand;
 import com.single.snsanimal.stage.StageReward;
 import com.single.snsanimal.stage.StageRewardRepository;
+import com.single.snsanimal.stage.StageWord;
+import com.single.snsanimal.stage.StageWordRepository;
 import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +57,7 @@ class AdminStageServiceTest {
     @Mock StageDialogueLineRepository stageDialogueLineRepository;
     @Mock StageImageRepository stageImageRepository;
     @Mock StageRewardRepository stageRewardRepository;
+    @Mock StageWordRepository stageWordRepository;
     @InjectMocks AdminStageService adminStageService;
 
     /** 고를 문장마다 열쇠 낱말 하나("키")를 붙인다 */
@@ -272,6 +275,67 @@ class AdminStageServiceTest {
         assertThat(stage.getAnswerTemplate()).isNull();
         verify(stageAnswerRepository).deleteBlankAnswers(1L);
         verify(stageAnswerRepository, never()).saveAll(any());
+    }
+
+    // ---------- 7단계: 시계 위치 · 단어 ----------
+
+    @Test
+    void 그림_보상에_시계_위치를_저장한다_셋_다_있거나_셋_다_없어야_한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+        given(stageRewardRepository.findById(1L)).willReturn(Optional.empty());
+
+        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "2단계 그림", null, "12:10:30",
+                new AdminStageService.ClockPosition(0.5, 0.204, 0.072));
+
+        ArgumentCaptor<StageReward> saved = ArgumentCaptor.forClass(StageReward.class);
+        verify(stageRewardRepository).save(saved.capture());
+        assertThat(saved.getValue().hasClockPosition()).isTrue();
+        assertThat(saved.getValue().getClockY()).isEqualTo(0.204);
+
+        for (AdminStageService.ClockPosition bad : List.of(
+                new AdminStageService.ClockPosition(0.5, null, 0.07),   // 하나 빠짐
+                new AdminStageService.ClockPosition(1.2, 0.5, 0.07),    // 그림 밖
+                new AdminStageService.ClockPosition(0.5, 0.5, 0.6))) {  // 반지름이 너무 큼
+            assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", null, null, bad))
+                    .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
+        }
+        // 카드에는 시계 위치를 넣을 수 없다
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "시침", ClockHand.HOUR, null,
+                new AdminStageService.ClockPosition(0.5, 0.5, 0.07)))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
+    }
+
+    @Test
+    void 단어를_순서대로_통째로_바꾼다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        StageContentResultResponse result = adminStageService.updateWords(1L, List.of(
+                new AdminStageService.WordInput(" ALPHA ", 4.0, 1.4),
+                new AdminStageService.WordInput("BRAVO", 25.0, 1.2)));
+
+        assertThat(result.getCount()).isEqualTo(2);
+        verify(stageWordRepository).deleteByStage(1L);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<StageWord>> saved = ArgumentCaptor.forClass(List.class);
+        verify(stageWordRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(StageWord::getSeq, StageWord::getWord, StageWord::getAngle, StageWord::getDistance)
+                .containsExactly(tuple(1, "ALPHA", 4.0, 1.4), tuple(2, "BRAVO", 25.0, 1.2));
+    }
+
+    @Test
+    void 단어_각도는_0이상_360미만_거리는_원_바깥() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        for (AdminStageService.WordInput bad : List.of(
+                new AdminStageService.WordInput("A", 360.0, 1.4),
+                new AdminStageService.WordInput("A", -1.0, 1.4),
+                new AdminStageService.WordInput("A", 10.0, 0.9),   // 확대 원 안쪽
+                new AdminStageService.WordInput(" ", 10.0, 1.4),
+                new AdminStageService.WordInput("A", null, 1.4))) {
+            assertThatThrownBy(() -> adminStageService.updateWords(1L, List.of(bad)))
+                    .extracting("errorCode").isEqualTo(ErrorCode.INVALID_WORDS);
+        }
+        verify(stageWordRepository, never()).deleteByStage(any());
     }
 
     // ---------- 보상 ----------

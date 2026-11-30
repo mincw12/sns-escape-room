@@ -69,6 +69,21 @@ class InventoryServiceTest {
     }
 
     @Test
+    void 그림_속_시계_위치가_있으면_함께_준다() {
+        Stage second = stage(2L, 2);
+        StageReward picture = StageReward.picture(second, "2단계 그림", null);
+        picture.changeClockPosition(0.5, 0.204, 0.072);
+        given(stageRewardRepository.findEarned(7L)).willReturn(List.of(picture));
+        given(stageImageRepository.findInfos(2L)).willReturn(List.of());
+
+        InventoryItemResponse item = inventoryService.inventory(7L).getItems().get(0);
+
+        assertThat(item.getClock().getX()).isEqualTo(0.5);
+        assertThat(item.getClock().getY()).isEqualTo(0.204);
+        assertThat(item.getClock().getRadius()).isEqualTo(0.072);
+    }
+
+    @Test
     void 그림이_아직_없으면_그림_주소는_비워_둔다() {
         Stage second = stage(2L, 2);
         given(stageRewardRepository.findEarned(7L)).willReturn(List.of(StageReward.picture(second, "2단계 그림", null)));

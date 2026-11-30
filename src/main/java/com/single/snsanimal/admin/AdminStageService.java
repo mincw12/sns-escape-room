@@ -25,6 +25,8 @@ import com.single.snsanimal.stage.StageImageRepository;
 import com.single.snsanimal.stage.StageRepository;
 import com.single.snsanimal.stage.StageReward;
 import com.single.snsanimal.stage.StageRewardRepository;
+import com.single.snsanimal.stage.StageWord;
+import com.single.snsanimal.stage.StageWordRepository;
 import com.single.snsanimal.stage.ClockHand;
 import com.single.snsanimal.stage.Verdict;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +54,7 @@ public class AdminStageService {
     private final StageDialogueLineRepository stageDialogueLineRepository;
     private final StageImageRepository stageImageRepository;
     private final StageRewardRepository stageRewardRepository;
+    private final StageWordRepository stageWordRepository;
 
     /**
      * 정답 표기를 정규화해서 저장한다.
@@ -229,11 +232,33 @@ public class AdminStageService {
      * 카드는 바늘이 꼭 있어야 하고 시각은 없다. 그림은 바늘이 없고 시각은 있어도 없어도 된다 (없으면 시계를 안 그린다).
      */
     public void updateReward(Long stageId, StageReward.Kind kind, String name, ClockHand hand, String clockTime) {
+        updateReward(stageId, kind, name, hand, clockTime, null);
+    }
+
+    /** 그림 속 시계 위치: 중심(그림 너비·높이 대비 0~1)과 반지름(너비 대비) */
+    public record ClockPosition(Double x, Double y, Double radius) {
+        boolean isEmpty() {
+            return x == null && y == null && radius == null;
+        }
+
+        boolean isValid() {
+            return x != null && y != null && radius != null
+                    && x > 0 && x < 1 && y > 0 && y < 1 && radius > 0 && radius < 0.5;
+        }
+    }
+
+    /**
+     * 방 보상 + 그림 속 시계 위치 (7단계 확대 화면에서 시계를 화면 한가운데에 놓는다, 명세 7·8).
+     * 시계 위치는 그림만, 셋(x, y, radius)이 다 있거나 다 없어야 한다.
+     */
+    public void updateReward(Long stageId, StageReward.Kind kind, String name, ClockHand hand, String clockTime,
+                             ClockPosition clock) {
         Stage stage = stage(stageId);
         String rewardName = blankToNull(name);
+        ClockPosition position = clock == null ? new ClockPosition(null, null, null) : clock;
         boolean valid = rewardName != null && rewardName.length() <= StageReward.MAX_NAME_LENGTH && switch (kind) {
-            case CARD -> hand != null && clockTime == null;
-            case PICTURE -> hand == null;
+            case CARD -> hand != null && clockTime == null && position.isEmpty();
+            case PICTURE -> hand == null && (position.isEmpty() || position.isValid());
         };
         if (!valid) {
             throw new BusinessException(ErrorCode.INVALID_REWARD);
@@ -247,14 +272,48 @@ public class AdminStageService {
 
         StageReward reward = stageRewardRepository.findById(stageId).orElse(null);
         if (reward == null) {
-            stageRewardRepository.save(kind == StageReward.Kind.CARD
+            reward = kind == StageReward.Kind.CARD
                     ? StageReward.card(stage, rewardName, hand)
-                    : StageReward.picture(stage, rewardName, time));
+                    : StageReward.picture(stage, rewardName, time);
+            stageRewardRepository.save(reward);
         } else if (kind == StageReward.Kind.CARD) {
             reward.changeToCard(rewardName, hand);
         } else {
             reward.changeToPicture(rewardName, time);
         }
+        if (kind == StageReward.Kind.PICTURE) {
+            reward.changeClockPosition(position.x(), position.y(), position.radius());
+        }
+    }
+
+    /** 7단계 단어 하나 (관리자 입력) */
+    public record WordInput(String word, Double angle, Double distance) {
+    }
+
+    /**
+     * 7단계 메타 퍼즐 단어를 통째로 바꾼다 (명세 8-3). count = 단어 수.
+     * 각도는 0 이상 360 미만 (12시 = 0°, 시계방향), 거리는 확대 원 반지름 대비 1.05~3 (원과 겹치지 않게).
+     */
+    public StageContentResultResponse updateWords(Long stageId, List<WordInput> words) {
+        Stage stage = stage(stageId);
+        List<WordInput> list = words == null ? List.of() : words;
+        if (list.size() > StageWord.MAX_PER_STAGE) {
+            throw new BusinessException(ErrorCode.INVALID_WORDS);
+        }
+        List<StageWord> rows = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            WordInput w = list.get(i);
+            String word = w == null ? null : blankToNull(w.word());
+            if (word == null || word.length() > StageWord.MAX_LENGTH
+                    || w.angle() == null || w.angle() < 0 || w.angle() >= 360
+                    || w.distance() == null || w.distance() < StageWord.MIN_DISTANCE || w.distance() > StageWord.MAX_DISTANCE) {
+                throw new BusinessException(ErrorCode.INVALID_WORDS);
+            }
+            rows.add(StageWord.of(stage, i + 1, word, w.angle(), w.distance()));
+        }
+        stageWordRepository.deleteByStage(stageId);
+        stageWordRepository.saveAll(rows);
+        return new StageContentResultResponse(stageId, rows.size());
     }
 
     /** 열쇠 낱말 정리. 형식이 틀리거나, 꼭 있어야 하는데 없으면 거절 (ADMIN_012) */
