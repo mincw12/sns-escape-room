@@ -5,6 +5,8 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- 두 테마를 직접 지원한다고 알려서, 브라우저 강제 다크 모드(삼성 인터넷·크롬 안드로이드)가 화면을 뒤집지 않게 한다 -->
+    <meta name="color-scheme" content="light dark">
     <title th:text="${title} + ' · snsAnimal'">snsAnimal</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <!-- 화면을 그리기 전에 다크/라이트를 정하려고 defer 없이 head 에서 부른다 -->
