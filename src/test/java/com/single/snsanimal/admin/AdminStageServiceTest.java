@@ -162,6 +162,54 @@ class AdminStageServiceTest {
         return stage;
     }
 
+    // ---------- 빈칸 정답 ----------
+
+    @Test
+    void 빈칸_정답은_문장과_정규화한_허용_표현을_통째로_바꾼다() {
+        Stage stage = stage();
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage));
+
+        StageContentResultResponse result = adminStageService.updateAnswerBlanks(1L, " {1}은 {2} 중이었다 ",
+                List.of(List.of("여행객", " 관광객 ", "여행 객"), List.of("캠핑", "캠핑 대회")));
+
+        assertThat(result.getCount()).isEqualTo(2);
+        assertThat(stage.getAnswerTemplate()).isEqualTo("{1}은 {2} 중이었다");
+        verify(stageAnswerRepository).deleteBlankAnswers(1L);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<StageAnswer>> saved = ArgumentCaptor.forClass(List.class);
+        verify(stageAnswerRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(StageAnswer::getBlankNo, StageAnswer::getAnswer)
+                .containsExactly(tuple(1, "여행객"), tuple(1, "관광객"), tuple(2, "캠핑"), tuple(2, "캠핑대회"));
+    }
+
+    @Test
+    void 빈칸_번호가_빠지거나_겹치거나_표현이_없으면_거절한다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+        List<List<String>> two = List.of(List.of("여행객"), List.of("캠핑"));
+
+        for (String template : List.of("{1}은 캠핑 중이었다", "{1}은 {3} 중이었다", "{1}은 {1} 중이었다", "빈칸 없음")) {
+            assertThatThrownBy(() -> adminStageService.updateAnswerBlanks(1L, template, two))
+                    .extracting("errorCode").isEqualTo(ErrorCode.INVALID_ANSWER_BLANKS);
+        }
+        assertThatThrownBy(() -> adminStageService.updateAnswerBlanks(1L, "{1}은 {2} 중이었다",
+                List.of(List.of("여행객"), List.of(" "))))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_ANSWER_BLANKS);
+        verify(stageAnswerRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void 문장을_비우면_빈칸_정답을_지운다() {
+        Stage stage = stage();
+        ReflectionTestUtils.setField(stage, "answerTemplate", "{1}");
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage));
+
+        adminStageService.updateAnswerBlanks(1L, " ", null);
+
+        assertThat(stage.getAnswerTemplate()).isNull();
+        verify(stageAnswerRepository).deleteBlankAnswers(1L);
+        verify(stageAnswerRepository, never()).saveAll(any());
+    }
+
     // ---------- 보상 ----------
 
     @Test
@@ -216,8 +264,8 @@ class AdminStageServiceTest {
     @Test
     void 정규화한_값으로_저장하고_응답에는_개수만_담는다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
-        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, false)).willReturn(2L);
-        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, true)).willReturn(0L);
+        given(stageAnswerRepository.countAnswers(1L, false)).willReturn(2L);
+        given(stageAnswerRepository.countAnswers(1L, true)).willReturn(0L);
 
         StageAnswerResponse response = adminStageService.addAnswer(1L, " Moon Light ", false);
 
@@ -231,8 +279,8 @@ class AdminStageServiceTest {
     @Test
     void 필터_전용_단어는_따로_표시해서_저장하고_개수도_따로_센다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
-        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, false)).willReturn(1L);
-        given(stageAnswerRepository.countByStageIdAndFilterOnly(1L, true)).willReturn(3L);
+        given(stageAnswerRepository.countAnswers(1L, false)).willReturn(1L);
+        given(stageAnswerRepository.countAnswers(1L, true)).willReturn(3L);
 
         StageAnswerResponse response = adminStageService.addAnswer(1L, "등 불", true);
 
@@ -267,7 +315,7 @@ class AdminStageServiceTest {
     @Test
     void 이미_있는_정답이면_거절한다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
-        given(stageAnswerRepository.existsByStageIdAndAnswer(1L, "달빛")).willReturn(true);
+        given(stageAnswerRepository.existsAnswer(1L, false, "달빛")).willReturn(true);
 
         assertThatThrownBy(() -> adminStageService.addAnswer(1L, "달 빛", false))
                 .isInstanceOf(BusinessException.class)

@@ -164,6 +164,19 @@ data class StageRewardRequest(
     val clockTime: String?,
 )
 
+/**
+ * 빈칸 정답 (1부 작업 명세 1-4). 보낸 값으로 통째로 바꾼다. template 을 비우면 빈칸 정답을 지운다.
+ * template: 화면에 보일 문장, 빈칸 자리는 {1}, {2} … / blanks: 빈칸 순서대로 허용 표현 목록
+ */
+data class AnswerBlanksRequest(
+    @field:Schema(example = "{1}은 {2} 중이었고, {3}는 {4}를 챙겼다")
+    @field:Size(max = 300)
+    val template: String?,
+    @field:Schema(example = "[[\"여행객\", \"관광객\"], [\"캠핑\", \"야영\"], [\"안내자\", \"길잡이\"], [\"지도\", \"물\"]]")
+    @field:Size(max = 10)
+    val blanks: List<List<String>>?,
+)
+
 /** 콘텐츠 등록 결과 (원고 내용은 다시 돌려주지 않는다) */
 data class StageContentResultResponse(
     val stageId: Long,

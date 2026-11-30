@@ -32,16 +32,33 @@ public class StageAnswer {
     @JoinColumn(name = "stage_id", nullable = false, updatable = false)
     private Stage stage;
 
+    /** 빈칸 정답이면 몇 번째 빈칸의 허용 표현인지 (1 부터). 0 = 문장 전체 정답 또는 필터 전용 단어 */
+    @Column(nullable = false, updatable = false)
+    private int blankNo;
+
     @Column(nullable = false, length = 100, updatable = false)
     private String answer;
 
     @Column(nullable = false, updatable = false)
     private boolean filterOnly;
 
-    private StageAnswer(Stage stage, String normalizedAnswer, boolean filterOnly) {
+    private StageAnswer(Stage stage, int blankNo, String normalizedAnswer, boolean filterOnly) {
         this.stage = stage;
+        this.blankNo = blankNo;
         this.answer = normalizedAnswer;
         this.filterOnly = filterOnly;
+    }
+
+    private StageAnswer(Stage stage, String normalizedAnswer, boolean filterOnly) {
+        this(stage, 0, normalizedAnswer, filterOnly);
+    }
+
+    /**
+     * 빈칸 정답의 허용 표현. 흔한 말(여행객, 물 …)이 많아서 스포 필터에는 쓰지 않는다.
+     * @param blankNo 1 부터
+     */
+    public static StageAnswer blank(Stage stage, int blankNo, String normalizedAnswer) {
+        return new StageAnswer(stage, blankNo, normalizedAnswer, false);
     }
 
     /** 정답. normalizedAnswer 는 AnswerNormalizer 를 거친 값 */

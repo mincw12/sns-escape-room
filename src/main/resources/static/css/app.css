@@ -1551,3 +1551,27 @@ textarea:focus {
 .toast-out {
     opacity: 0;
 }
+
+/* ---------- 빈칸 정답 (명세 1-4) ---------- */
+.answer-sentence {
+    margin: 0 0 10px;
+    line-height: 2.4; /* 줄이 바뀌어도 입력칸끼리 겹치지 않게 */
+    overflow-wrap: anywhere;
+}
+
+.blank-input {
+    width: 7em;
+    height: 36px;
+    margin: 0 4px;
+    padding: 0 8px;
+    text-align: center;
+    vertical-align: baseline;
+}
+
+.answer-form input[hidden] {
+    display: none;
+}
+
+.row-end {
+    justify-content: flex-end;
+}

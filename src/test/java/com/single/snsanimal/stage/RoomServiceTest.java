@@ -329,6 +329,82 @@ class RoomServiceTest {
         assertThat(roomService.submit(1L, "달빛").getReward()).isSameAs(card);
     }
 
+    // ---------- 빈칸 정답 ----------
+
+    private static StageAnswerRepository.BlankAnswer blank(int no, String answer) {
+        return new StageAnswerRepository.BlankAnswer() {
+            public int getBlankNo() { return no; }
+            public String getAnswer() { return answer; }
+        };
+    }
+
+    /** 1단계를 "{1}은 {2} 중이었다" 빈칸 방으로 */
+    private StageProgress givenBlankRoom() {
+        ReflectionTestUtils.setField(first, "answerTemplate", "{1}은 {2} 중이었다");
+        StageProgress progress = progress(null);
+        given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress));
+        given(stageAnswerRepository.findBlankAnswers(1L)).willReturn(List.of(
+                blank(1, "여행객"), blank(1, "관광객"), blank(2, "캠핑"), blank(2, "캠핑대회")));
+        return progress;
+    }
+
+    @Test
+    void 빈칸_방은_모든_빈칸이_허용_표현이면_정답_띄어쓰기는_무시() {
+        givenBlankRoom();
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        AnswerResultResponse result = roomService.submit(1L, null, List.of(" 관광객 ", "캠핑 대회"));
+
+        assertThat(result.getCorrect()).isTrue();
+        ArgumentCaptor<AnswerAttempt> saved = ArgumentCaptor.forClass(AnswerAttempt.class);
+        verify(answerAttemptRepository).save(saved.capture());
+        assertThat(saved.getValue().getSubmitted()).isEqualTo("관광객 / 캠핑 대회");
+    }
+
+    @Test
+    void 빈칸_하나라도_틀리면_오답이고_횟수를_쓴다() {
+        givenBlankRoom();
+
+        AnswerResultResponse result = roomService.submit(1L, null, List.of("여행객", "등산"));
+
+        assertThat(result.getCorrect()).isFalse();
+        assertThat(result.getAttempts().getRemaining()).isEqualTo(9);
+        verify(answerAttemptRepository).save(any());
+    }
+
+    @Test
+    void 빈칸_수가_다르거나_빈_칸이_있으면_횟수를_깎지_않고_거절한다() {
+        ReflectionTestUtils.setField(first, "answerTemplate", "{1}은 {2} 중이었다");
+        given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress(null)));
+
+        assertThatThrownBy(() -> roomService.submit(1L, null, List.of("여행객")))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> roomService.submit(1L, null, List.of("여행객", " ")))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> roomService.submit(1L, "여행객은 캠핑 중이었다", null)) // 빈칸 방에 한 줄로 냄
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+        verify(answerAttemptRepository, never()).save(any());
+    }
+
+    @Test
+    void 허용_표현이_없는_빈칸이_있으면_정답_미등록() {
+        ReflectionTestUtils.setField(first, "answerTemplate", "{1}은 {2} 중이었다");
+        given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress(null)));
+        given(stageAnswerRepository.findBlankAnswers(1L)).willReturn(List.of(blank(1, "여행객")));
+
+        assertThatThrownBy(() -> roomService.submit(1L, null, List.of("여행객", "캠핑")))
+                .extracting("errorCode").isEqualTo(ErrorCode.ANSWER_NOT_READY);
+        verify(answerAttemptRepository, never()).save(any());
+    }
+
+    @Test
+    void 방_조회에_빈칸_문장을_담는다() {
+        ReflectionTestUtils.setField(first, "answerTemplate", "{1}은 {2} 중이었다");
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+
+        assertThat(roomService.currentRoom(1L).getAnswerTemplate()).isEqualTo("{1}은 {2} 중이었다");
+    }
+
     @Test
     void 틀리면_보상이_없다() {
         givenLocked(progress(null));

@@ -40,6 +40,13 @@ public class Stage {
     @Column(length = 200)
     private String question;
 
+    /**
+     * 빈칸 정답 문장 (1부 작업 명세 1-4). 빈칸 자리는 {1}, {2} … — 정답 값은 없으므로 화면에 그대로 내려준다.
+     * 있으면 빈칸마다 따로 내고 빈칸별 허용 표현(StageAnswer.blankNo)으로 판정한다. 없으면 정답 한 줄로 판정한다
+     */
+    @Column(length = AnswerTemplate.MAX_LENGTH)
+    private String answerTemplate;
+
     /** 뮤즈의 말: 방에 들어왔을 때 */
     @Column(length = 1000)
     private String museIntro;
@@ -61,6 +68,15 @@ public class Stage {
 
     public boolean isTurtleSoup() {
         return stageType == StageType.TURTLE_SOUP;
+    }
+
+    public boolean hasAnswerTemplate() {
+        return answerTemplate != null;
+    }
+
+    /** 관리자: 빈칸 정답 문장 (null 이면 빈칸 정답을 쓰지 않는다) */
+    public void updateAnswerTemplate(String answerTemplate) {
+        this.answerTemplate = answerTemplate;
     }
 
     /** 관리자: 방 내용 바꾸기 */

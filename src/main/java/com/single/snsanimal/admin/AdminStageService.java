@@ -7,6 +7,7 @@ import com.single.snsanimal.admin.dto.StageContentResultResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.AnswerNormalizer;
+import com.single.snsanimal.stage.AnswerTemplate;
 import com.single.snsanimal.stage.ExpectedQuestion;
 import com.single.snsanimal.stage.ExpectedQuestionRepository;
 import com.single.snsanimal.stage.ImageFormat;
@@ -63,14 +64,50 @@ public class AdminStageService {
         if (normalized.isEmpty() || normalized.length() > 100) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-        if (stageAnswerRepository.existsByStageIdAndAnswer(stageId, normalized)) {
+        if (stageAnswerRepository.existsAnswer(stageId, filterOnly, normalized)) {
             throw new BusinessException(ErrorCode.DUPLICATE_STAGE_ANSWER);
         }
 
         stageAnswerRepository.save(StageAnswer.of(stage, normalized, filterOnly));
         return new StageAnswerResponse(stageId,
-                stageAnswerRepository.countByStageIdAndFilterOnly(stageId, false),
-                stageAnswerRepository.countByStageIdAndFilterOnly(stageId, true));
+                stageAnswerRepository.countAnswers(stageId, false),
+                stageAnswerRepository.countAnswers(stageId, true));
+    }
+
+    /**
+     * 빈칸 정답 (1부 작업 명세 1-4): 화면에 보여 줄 문장과 빈칸마다의 허용 표현을 통째로 바꾼다. count = 빈칸 수.
+     * 문장의 빈칸은 {1}, {2} … 로 1 부터 한 번씩. 표현은 정규화해서 저장하고, 한 빈칸 안에서 겹치면 하나로 친다.
+     * template 이 비어 있으면 빈칸 정답을 지운다 (그 방은 문장 전체 정답으로 판정).
+     */
+    public StageContentResultResponse updateAnswerBlanks(Long stageId, String template, List<List<String>> blanks) {
+        Stage stage = stage(stageId);
+        stageAnswerRepository.deleteBlankAnswers(stageId);
+        if (template == null || template.isBlank()) {
+            stage.updateAnswerTemplate(null);
+            return new StageContentResultResponse(stageId, 0);
+        }
+
+        String sentence = template.strip();
+        List<List<String>> lists = blanks == null ? List.of() : blanks;
+        if (!AnswerTemplate.isValid(sentence, lists.size())) {
+            throw new BusinessException(ErrorCode.INVALID_ANSWER_BLANKS);
+        }
+        List<StageAnswer> rows = new ArrayList<>();
+        for (int i = 0; i < lists.size(); i++) {
+            List<String> accepted = (lists.get(i) == null ? List.<String>of() : lists.get(i)).stream()
+                    .map(AnswerNormalizer::normalize)
+                    .filter(a -> !a.isEmpty())
+                    .distinct()
+                    .toList();
+            if (accepted.isEmpty() || accepted.stream().anyMatch(a -> a.length() > 100)) {
+                throw new BusinessException(ErrorCode.INVALID_ANSWER_BLANKS);
+            }
+            int blankNo = i + 1;
+            accepted.forEach(a -> rows.add(StageAnswer.blank(stage, blankNo, a)));
+        }
+        stage.updateAnswerTemplate(sentence);
+        stageAnswerRepository.saveAll(rows);
+        return new StageContentResultResponse(stageId, lists.size());
     }
 
     /** 문제 글·맞혀야 할 것·뮤즈의 말·힌트를 통째로 바꾼다. count = 힌트 수 */

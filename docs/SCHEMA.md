@@ -13,6 +13,7 @@
 | `V3__create_board.sql` | 게시판: 전체 게시판(`stage_id`·`review_part_no` 모두 NULL), 단계별 채팅방(`post.stage_id`), 후기 채팅방(`post.review_part_no`). `post.spoiler`·`comment.spoiler` = 깬 뒤에 쓴 글 |
 | `V4__seed_stage.sql` | 1부 방 7개 (1 튜토리얼, 2·4·6 바다거북 스프, 3·5 퍼즐, 7 마무리), 퍼즐은 자리표시 |
 | `V5__create_stage_reward.sql` | 방 보상(`stage_reward`: 방마다 하나, CARD 바늘 카드 `hand` / PICTURE 그 방 1번 이미지 + 시계 시각 `clock_time`). 회원별 보관함은 저장하지 않고 탈출 기록(`stage_progress` ESCAPED)으로 계산. 내용은 7단계 풀이 재료라 시드에 넣지 않고 관리자 API 로 |
+| `V6__add_answer_blanks.sql` | 빈칸 정답: `stage.answer_template`(화면에 보일 문장, 빈칸 자리 `{1}` `{2}` …, 정답 값 없음), `stage_answer.blank_no`(몇 번째 빈칸의 허용 표현인지, 0 = 문장 전체 정답·필터 전용 단어). UNIQUE 를 `(stage_id, blank_no, filter_only, answer)` 로. 빈칸 표현은 흔한 말이 많아 스포 필터에 쓰지 않는다 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

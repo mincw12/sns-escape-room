@@ -36,7 +36,10 @@ public class AnswerAttempt extends BaseCreatedEntity {
     private Stage stage;
 
     /** 사용자가 낸 값 (정규화 전 원문) */
-    @Column(nullable = false, length = 100, updatable = false)
+    /** 제출 원문 컬럼 길이. 빈칸 정답은 빈칸을 " / " 로 이어 이 길이까지 남긴다 */
+    public static final int MAX_SUBMITTED_LENGTH = 100;
+
+    @Column(nullable = false, length = MAX_SUBMITTED_LENGTH, updatable = false)
     private String submitted;
 
     @Column(nullable = false, updatable = false)

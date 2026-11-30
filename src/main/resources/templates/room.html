@@ -91,6 +91,8 @@
 
             <!-- 정답 제출. 퍼즐 밖에 두어서 퍼즐을 접어도 낼 수 있다. 맞았는지는 서버만 판단한다 -->
             <form class="answer-form" id="answer-form" novalidate hidden>
+                <!-- 빈칸 정답 방(2단계 등): 문장 안에 빈칸마다 입력칸. room.js 가 answerTemplate 으로 그린다 -->
+                <p class="answer-sentence" id="answer-blanks" hidden></p>
                 <label class="sr-only" for="answer-input">정답</label>
                 <div class="row">
                     <input id="answer-input" name="answer" maxlength="100" autocomplete="off"

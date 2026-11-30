@@ -46,12 +46,13 @@ public class RoomController {
 
     @Operation(summary = "정답 제출", description = """
             공백 제거·소문자로 맞춰 비교한다. 첫 시도부터 1시간 동안 10번까지.
+            빈칸 정답 방(answerTemplate 있음)은 blanks 에 빈칸 순서대로 내고, 모든 빈칸이 맞아야 정답. 아니면 answer 한 줄.
             맞히면 뮤즈의 말(풀었을 때)과 함께 지금 방을 탈출하고 다음 방에 들어간다 (nextStage, 부의 마지막 방이면 null).
             ROOM_001 진행 중인 방 없음 · ROOM_002 정답 미등록 · ROOM_003 횟수 초과 · ROOM_009 튜토리얼 대화 미완료 (모두 기록되지 않음)""")
     @PostMapping("/answers")
     public AnswerResultResponse submit(@AuthenticationPrincipal AuthMember me,
                                        @Valid @RequestBody AnswerSubmitRequest request) {
-        return roomService.submit(me.memberId(), request.getAnswer());
+        return roomService.submit(me.memberId(), request.getAnswer(), request.getBlanks());
     }
 
     @Operation(summary = "힌트 하나 더 열기", description = "앞에서부터 하나씩. 연 힌트 전부를 돌려준다. ROOM_006 더 없음")

@@ -139,6 +139,41 @@
     const input = $('answer-input');
     const submit = $('answer-submit');
     const message = $('answer-message');
+    const blankInputs = renderBlanks(room.answerTemplate);
+
+    /**
+     * 빈칸 정답 문장 ("{1}은 {2} 중이었고 …")을 그리고, 빈칸마다 입력칸을 넣는다. 한 줄 입력칸은 숨긴다.
+     * 빈칸 번호 순서대로 입력칸 목록을 돌려준다 (빈칸 방이 아니면 빈 목록)
+     */
+    function renderBlanks(template) {
+        if (!template) return [];
+        const sentence = $('answer-blanks');
+        const inputs = [];
+        template.split(/(\{\d+\})/).forEach((part) => {
+            const blank = part.match(/^\{(\d+)\}$/);
+            if (!blank) {
+                if (part) sentence.append(document.createTextNode(part)); // 글자로만 넣는다 (XSS 방지)
+                return;
+            }
+            const box = document.createElement('input');
+            box.className = 'blank-input';
+            box.maxLength = 50;
+            box.autocomplete = 'off';
+            box.dataset.blank = blank[1];
+            box.setAttribute('aria-label', `빈칸 ${blank[1]}`);
+            sentence.append(box);
+            inputs.push(box);
+        });
+        sentence.hidden = false;
+        input.hidden = true;
+        submit.closest('.row').classList.add('row-end');
+        return inputs.sort((a, b) => Number(a.dataset.blank) - Number(b.dataset.blank));
+    }
+
+    /** 입력칸 전부 (한 줄 입력칸 + 빈칸) */
+    function answerFields() {
+        return blankInputs.length ? blankInputs : [input];
+    }
     let attempts = room.attempts;
     let resetTimer = null;
     let sending = false;
@@ -157,7 +192,7 @@
                 : ` · ${hhmm(attempts.resetAt)}에 초기화`;
         }
         $('attempt-status').textContent = text;
-        input.disabled = blocked;
+        answerFields().forEach((field) => { field.disabled = blocked; });
         submit.disabled = blocked || sending;
 
         // 초기화 시각이 되면 다시 10번 (서버도 같은 규칙: 구간이 끝난 뒤 첫 시도가 새 구간)
@@ -211,23 +246,27 @@
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const answer = input.value;
-        if (!answer.trim()) {
-            showMessage('정답을 입력해주세요.', 'error');
-            input.focus();
+        const empty = answerFields().find((field) => !field.value.trim());
+        if (empty) {
+            showMessage(blankInputs.length ? '빈칸을 모두 채워 주세요.' : '정답을 입력해주세요.', 'error');
+            empty.focus();
             return;
         }
+        const body = blankInputs.length
+            ? { blanks: blankInputs.map((field) => field.value) }
+            : { answer: input.value };
 
         sending = true;
         renderAttempts();
         try {
-            const result = await Api.post('/api/rooms/current/answers', { answer });
+            const result = await Api.post('/api/rooms/current/answers', body);
             if (result.correct) {
                 showSuccess(result);
                 return;
             }
             attempts = result.attempts;
-            input.value = '';
+            // 한 줄 정답은 지우고, 빈칸은 일부만 고칠 수 있게 남겨 둔다
+            if (!blankInputs.length) input.value = '';
             showMessage('정답이 아니에요.', 'error');
         } catch (e) {
             showMessage(e.message, 'error');
@@ -247,7 +286,8 @@
             sending = false;
             if (!form.hidden) {
                 renderAttempts();
-                if (!input.disabled) input.focus();
+                const first = answerFields()[0];
+                if (!first.disabled) first.focus();
             }
         }
     });

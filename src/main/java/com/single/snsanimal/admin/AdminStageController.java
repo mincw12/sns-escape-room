@@ -1,5 +1,6 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.admin.dto.AnswerBlanksRequest;
 import com.single.snsanimal.admin.dto.DialogueScriptRequest;
 import com.single.snsanimal.admin.dto.StageAnswerRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
@@ -72,6 +73,22 @@ public class AdminStageController {
         audit.record(me.memberId(), AdminActionLog.Action.ADD_STAGE_ANSWER, AdminActionLog.TargetType.STAGE, stageId,
                 (filterOnly ? "스포 필터 단어 추가" : "정답 표기 추가")
                         + " (이제 정답 " + result.getAnswerCount() + "개, 필터 단어 " + result.getFilterWordCount() + "개)");
+        return result;
+    }
+
+    @Operation(summary = "빈칸 정답", description = """
+            화면에 보일 문장(template, 빈칸 자리는 {1}, {2} …)과 빈칸마다의 허용 표현(blanks). 통째로 바꾼다.
+            있으면 이 방은 빈칸마다 따로 내고 모든 빈칸이 맞아야 정답. template 을 비우면 지운다.
+            빈칸 표현은 스포 필터에 쓰지 않는다 (흔한 말이 많아서) — 거를 표현은 정답 API 에 filterOnly 로 따로 넣는다.
+            응답에는 빈칸 수만 담는다. ADMIN_011 형식 오류""")
+    @PutMapping("/answer-blanks")
+    public StageContentResultResponse updateAnswerBlanks(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
+                                                         @Valid @RequestBody AnswerBlanksRequest request) {
+        StageContentResultResponse result = adminStageService.updateAnswerBlanks(stageId, request.getTemplate(),
+                request.getBlanks());
+        // 허용 표현은 정답이라 기록에 남기지 않는다
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_ANSWER_BLANKS, AdminActionLog.TargetType.STAGE, stageId,
+                "빈칸 정답 " + result.getCount() + "칸");
         return result;
     }
 

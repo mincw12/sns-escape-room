@@ -26,10 +26,15 @@ data class RoomResponse(
     val hasDialogue: Boolean,
     /** 문제 글 아래에 보여 줄 이미지 (보여 주는 순서). 이미지 파일은 url 로 따로 받는다 */
     val images: List<RoomImageResponse>,
+    /**
+     * 빈칸 정답 문장 (빈칸 자리는 {1}, {2} …). 있으면 빈칸마다 입력칸을 두고 blanks 로 낸다. 없으면 answer 한 줄로 낸다.
+     * 정답 값은 담겨 있지 않다
+     */
+    val answerTemplate: String?,
 ) {
     companion object {
         @JvmStatic
-        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf())
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null)
     }
 }
 
@@ -60,11 +65,17 @@ data class HintsResponse(
     val opened: List<String>,
 )
 
+/**
+ * 정답 제출. 빈칸 정답 방(방 응답의 answerTemplate 이 있음)은 blanks 에 빈칸 순서대로, 아니면 answer 한 줄로 낸다.
+ * 비어 있으면 횟수를 깎지 않고 거절한다 (INVALID_INPUT)
+ */
 data class AnswerSubmitRequest(
     @field:Schema(example = "등불")
-    @field:NotBlank(message = "정답을 입력해주세요.")
     @field:Size(max = 100, message = "정답은 100자까지 입력할 수 있어요.")
     val answer: String?,
+    @field:Schema(example = "[\"여행객\", \"캠핑\", \"안내자\", \"지도\"]")
+    @field:Size(max = 10)
+    val blanks: List<String>?,
 )
 
 /**

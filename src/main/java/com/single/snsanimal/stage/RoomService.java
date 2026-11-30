@@ -15,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 방탈출: 지금 있는 방 조회 + 정답 제출 + 힌트 (PLAN.md 5-2, 5-3).
@@ -27,6 +30,8 @@ import java.util.List;
 public class RoomService {
 
     private static final String IMAGE_URL = "/api/rooms/current/images/";
+    /** 빈칸 하나에 낼 수 있는 글자 수 */
+    static final int MAX_BLANK_LENGTH = 50;
 
     private final StageProgressRepository stageProgressRepository;
     private final StageRepository stageRepository;
@@ -52,7 +57,8 @@ public class RoomService {
                             attemptStatus(progress, usedInWindow(progress, now), now),
                             hints(progress),
                             stageDialogueLineRepository.existsByStageId(stage.getId()),
-                            images(stage.getId()));
+                            images(stage.getId()),
+                            stage.getAnswerTemplate());
                 })
                 .orElseGet(RoomResponse::allCleared);
     }
@@ -66,18 +72,24 @@ public class RoomService {
      */
     @Transactional
     public AnswerResultResponse submit(Long memberId, String submitted) {
-        String normalized = AnswerNormalizer.normalize(submitted);
-        if (normalized.isEmpty()) {
+        return submit(memberId, submitted, null);
+    }
+
+    /**
+     * 정답 제출. 빈칸 정답 방(stage.answerTemplate)이면 blanks 로, 아니면 answer 로 판정한다.
+     * 빈칸 방은 빈칸 수만큼 모두 채워야 하고, 빈칸마다 허용 표현 중 하나면 맞다 (모든 빈칸이 맞아야 정답).
+     */
+    @Transactional
+    public AnswerResultResponse submit(Long memberId, String answer, List<String> blanks) {
+        boolean hasBlanks = blanks != null && blanks.stream().anyMatch(b -> !AnswerNormalizer.normalize(b).isEmpty());
+        if (AnswerNormalizer.normalize(answer).isEmpty() && !hasBlanks) {
             throw new BusinessException(ErrorCode.INVALID_INPUT); // 공백뿐인 입력은 횟수를 깎지 않는다
         }
 
         StageProgress progress = lockCurrent(memberId);
         Stage stage = progress.getStage();
+        Judged judged = stage.hasAnswerTemplate() ? judgeBlanks(stage, blanks) : judgeWhole(stage, answer);
 
-        List<String> answers = stageAnswerRepository.findAcceptedAnswers(stage.getId()); // 필터 전용 단어는 정답이 아니다
-        if (answers.isEmpty()) {
-            throw new BusinessException(ErrorCode.ANSWER_NOT_READY);
-        }
         // 튜토리얼은 정답을 대화 끝에 알려 준다 → 대화를 끝내야 낼 수 있다 (PLAN.md 5-7)
         if (stage.getStageType() == StageType.TUTORIAL && !dialogueFinished(progress)) {
             throw new BusinessException(ErrorCode.TUTORIAL_NOT_FINISHED);
@@ -90,15 +102,57 @@ public class RoomService {
         }
 
         progress.startWindowIfClosed(now);
-        boolean correct = answers.contains(normalized);
-        answerAttemptRepository.save(AnswerAttempt.of(progress.getMember(), stage, submitted, correct));
+        answerAttemptRepository.save(AnswerAttempt.of(progress.getMember(), stage, judged.submitted(), judged.correct()));
 
-        if (!correct) {
+        if (!judged.correct()) {
             return new AnswerResultResponse(false, attemptStatus(progress, used + 1, now), null, null, null);
         }
         StageResponse next = escape(progress, stage, now);
         // 보상은 따로 저장하지 않는다: 탈출 기록이 곧 보관함이다. 화면 알림(토스트)용으로 무엇을 받았는지만 알려 준다
         return new AnswerResultResponse(true, null, stage.getMuseSolved(), next, inventoryService.rewardOf(stage));
+    }
+
+    /** 판정 결과. submitted = 제출 기록에 남길 원문 */
+    private record Judged(String submitted, boolean correct) {
+    }
+
+    /** 정답 한 줄. 필터 전용 단어·빈칸 표현은 정답이 아니다 */
+    private Judged judgeWhole(Stage stage, String answer) {
+        String normalized = AnswerNormalizer.normalize(answer);
+        if (normalized.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        List<String> answers = stageAnswerRepository.findAcceptedAnswers(stage.getId());
+        if (answers.isEmpty()) {
+            throw new BusinessException(ErrorCode.ANSWER_NOT_READY);
+        }
+        return new Judged(answer, answers.contains(normalized));
+    }
+
+    /** 빈칸 정답. 빈칸 수가 다르거나 빈 칸이 있으면 횟수를 깎지 않고 거절한다 */
+    private Judged judgeBlanks(Stage stage, List<String> blanks) {
+        int count = AnswerTemplate.blankCount(stage.getAnswerTemplate());
+        if (blanks == null || blanks.size() != count
+                || blanks.stream().anyMatch(b -> b == null || b.length() > MAX_BLANK_LENGTH
+                || AnswerNormalizer.normalize(b).isEmpty())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Map<Integer, Set<String>> accepted = stageAnswerRepository.findBlankAnswers(stage.getId()).stream()
+                .collect(Collectors.groupingBy(StageAnswerRepository.BlankAnswer::getBlankNo,
+                        Collectors.mapping(StageAnswerRepository.BlankAnswer::getAnswer, Collectors.toSet())));
+        boolean correct = true;
+        for (int i = 0; i < count; i++) {
+            Set<String> forBlank = accepted.get(i + 1);
+            if (forBlank == null || forBlank.isEmpty()) {
+                throw new BusinessException(ErrorCode.ANSWER_NOT_READY);
+            }
+            correct &= forBlank.contains(AnswerNormalizer.normalize(blanks.get(i)));
+        }
+        String submitted = blanks.stream().map(String::strip).collect(Collectors.joining(" / "));
+        if (submitted.length() > AnswerAttempt.MAX_SUBMITTED_LENGTH) {
+            submitted = submitted.substring(0, AnswerAttempt.MAX_SUBMITTED_LENGTH);
+        }
+        return new Judged(submitted, correct);
     }
 
     /** 힌트를 하나 더 연다 (앞에서부터). 연 힌트 전부를 돌려준다 */
