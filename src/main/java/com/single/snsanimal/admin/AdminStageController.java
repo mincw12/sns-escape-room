@@ -5,6 +5,7 @@ import com.single.snsanimal.admin.dto.StageAnswerRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
 import com.single.snsanimal.admin.dto.StageContentRequest;
 import com.single.snsanimal.admin.dto.StageContentResultResponse;
+import com.single.snsanimal.admin.dto.StageRewardRequest;
 import com.single.snsanimal.admin.dto.TurtleSoupContentRequest;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
@@ -116,6 +117,21 @@ public class AdminStageController {
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_IMAGES, AdminActionLog.TargetType.STAGE, stageId,
                 "이미지 " + result.getCount() + "장");
         return result;
+    }
+
+    @Operation(summary = "방 보상", description = """
+            방을 깨면 보관함에 들어가는 물품 (방마다 하나, 있으면 바꾼다).
+            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 그 방의 1번 이미지: clockTime("12:10:30")은 그림에 겹칠 시계 (비우면 없음).
+            ADMIN_010 형식 오류""")
+    @PutMapping("/reward")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateReward(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
+                             @Valid @RequestBody StageRewardRequest request) {
+        adminStageService.updateReward(stageId, request.getKind(), request.getName(), request.getHand(),
+                request.getClockTime());
+        // 어떤 바늘·시각인지는 7단계 풀이 재료라서 기록에 남기지 않는다
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_REWARD, AdminActionLog.TargetType.STAGE, stageId,
+                "보상 설정 (" + request.getKind() + ")");
     }
 
     @Operation(summary = "뮤즈와의 대화 대본", description = """

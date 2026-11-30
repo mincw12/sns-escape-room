@@ -35,6 +35,7 @@ public class RoomService {
     private final StageHintRepository stageHintRepository;
     private final StageDialogueLineRepository stageDialogueLineRepository;
     private final StageImageRepository stageImageRepository;
+    private final InventoryService inventoryService;
     private final Clock clock;
 
     /** 지금 진행 중인 방, 문제, 뮤즈의 말, 남은 시도, 연 힌트. 모든 방을 탈출했으면 빈 응답 */
@@ -93,9 +94,11 @@ public class RoomService {
         answerAttemptRepository.save(AnswerAttempt.of(progress.getMember(), stage, submitted, correct));
 
         if (!correct) {
-            return new AnswerResultResponse(false, attemptStatus(progress, used + 1, now), null, null);
+            return new AnswerResultResponse(false, attemptStatus(progress, used + 1, now), null, null, null);
         }
-        return new AnswerResultResponse(true, null, stage.getMuseSolved(), escape(progress, stage, now));
+        StageResponse next = escape(progress, stage, now);
+        // 보상은 따로 저장하지 않는다: 탈출 기록이 곧 보관함이다. 화면 알림(토스트)용으로 무엇을 받았는지만 알려 준다
+        return new AnswerResultResponse(true, null, stage.getMuseSolved(), next, inventoryService.rewardOf(stage));
     }
 
     /** 힌트를 하나 더 연다 (앞에서부터). 연 힌트 전부를 돌려준다 */

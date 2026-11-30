@@ -1374,3 +1374,180 @@ textarea:focus {
     justify-content: flex-end;
     margin-top: 8px;
 }
+
+/* ---------- 보관함 (1부 작업 명세 1-1) ---------- */
+.room-tools {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 10px;
+}
+
+.inventory-dialog {
+    width: min(520px, calc(100vw - 32px));
+    padding: 18px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.inventory-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.inventory-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.inventory-head .section-title {
+    margin: 0;
+}
+
+.inventory-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.inventory-item {
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+    text-align: center;
+}
+
+.inventory-item-name {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.inventory-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 8px;
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: 12px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+}
+
+.inventory-picture {
+    padding: 0;
+    cursor: pointer;
+}
+
+.inventory-picture:disabled {
+    cursor: default;
+}
+
+.inventory-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* 바늘 카드: 시침 짧고 굵게, 분침 길게, 초침 가늘고 빨갛게 (명세 7) */
+.card-clock {
+    width: 100%;
+    height: 100%;
+}
+
+.card-clock-face {
+    fill: var(--color-surface);
+    stroke: var(--color-text);
+    stroke-width: 2;
+}
+
+.card-clock-tick {
+    stroke: var(--color-muted);
+    stroke-width: 2;
+}
+
+.card-clock-hand {
+    stroke: var(--color-text);
+}
+
+.card-clock-hand-second {
+    stroke: #e03131;
+}
+
+.card-clock-pin {
+    fill: var(--color-text);
+}
+
+/* 확대: 화면 가운데. 7단계에서 둘레에 단어가 오도록 그림을 화면의 56% 안으로 제한한다 */
+.inventory-zoom {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.inventory-zoom[hidden] {
+    display: none;
+}
+
+.inventory-zoom-figure {
+    margin: 0;
+    text-align: center;
+}
+
+.inventory-zoom-figure img {
+    display: block;
+    width: 56vmin;
+    height: 56vmin;
+    object-fit: contain;
+    background: var(--color-surface);
+    border-radius: 8px;
+}
+
+.inventory-zoom-figure figcaption {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #fff;
+}
+
+/* ---------- 토스트 (명세 1-2) ---------- */
+.toast-box {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 60;
+    display: grid;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.toast {
+    margin: 0;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-surface);
+    background: var(--color-text);
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+    transition: opacity 0.3s;
+}
+
+.toast-out {
+    opacity: 0;
+}

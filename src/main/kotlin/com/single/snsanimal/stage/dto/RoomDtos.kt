@@ -70,13 +70,15 @@ data class AnswerSubmitRequest(
 /**
  * 정답 제출 결과. 맞혔는지만 알려주고 정답 값은 담지 않는다.
  * - 틀림: correct = false, attempts = 남은 횟수
- * - 맞힘: correct = true, museSolved = 뮤즈의 말(풀었을 때), nextStage = 들어간 다음 방 (부의 마지막 방이었으면 null)
+ * - 맞힘: correct = true, museSolved = 뮤즈의 말(풀었을 때), nextStage = 들어간 다음 방 (부의 마지막 방이었으면 null),
+ *         reward = 보관함에 들어간 보상 (보상이 없는 방이면 null)
  */
 data class AnswerResultResponse(
     val correct: Boolean,
     val attempts: AttemptStatusResponse?,
     val museSolved: String?,
     val nextStage: StageResponse?,
+    val reward: InventoryItemResponse?,
 )
 
 // ---------- 뮤즈와의 대화 (PLAN.md 5-7) ----------

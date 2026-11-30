@@ -16,6 +16,24 @@
     <div class="feed-wrap">
         <p class="muted" id="room-loading">방 정보를 불러오는 중…</p>
 
+        <!-- 보관함 (1부 작업 명세 1-1): 방을 깰 때마다 보상이 들어간다. 밝은·다크 모드 상관없이 항상 보인다 -->
+        <div class="room-tools" id="room-tools" hidden>
+            <button type="button" class="btn btn-secondary" id="inventory-open" aria-haspopup="dialog">🎒 보관함</button>
+        </div>
+        <dialog class="inventory-dialog" id="inventory" aria-labelledby="inventory-title">
+            <div class="inventory-head">
+                <h2 class="section-title" id="inventory-title">보관함</h2>
+                <button type="button" class="btn-text" id="inventory-close">닫기</button>
+            </div>
+            <p class="hint" id="inventory-status" role="status"></p>
+            <ul class="inventory-list" id="inventory-list"></ul>
+        </dialog>
+        <!-- 물품 확대: 화면 가운데. 7단계에서는 이 둘레에 단어가 보인다 (확대 창이 단어를 가리지 않게 크기를 제한) -->
+        <div class="inventory-zoom" id="inventory-zoom" hidden>
+            <figure class="inventory-zoom-figure" id="inventory-zoom-figure"></figure>
+            <button type="button" class="btn btn-secondary inventory-zoom-close" id="inventory-zoom-close">닫기</button>
+        </div>
+
         <section class="room" id="room" hidden>
             <div class="room-bar">
                 <div class="room-bar-text">
@@ -107,6 +125,8 @@
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/stages.js}"></script>
+<script th:src="@{/js/toast.js}"></script>
+<script th:src="@{/js/inventory.js}"></script>
 <script th:src="@{/js/room-dialogue.js}"></script>
 <script th:src="@{/js/room-soup.js}"></script>
 <script th:src="@{/js/room.js}"></script>

@@ -1,11 +1,14 @@
 package com.single.snsanimal.admin.dto
 
+import com.single.snsanimal.stage.ClockHand
+import com.single.snsanimal.stage.StageReward
 import com.single.snsanimal.stage.Verdict
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
@@ -139,6 +142,26 @@ data class DialogueStepRequest(
     @field:Schema(example = "[\"여기는 어디죠?\", \"당신은 누구예요?\"]")
     @field:Size(max = 20)
     val replies: List<String>?,
+)
+
+/**
+ * 방을 깨면 보관함에 들어가는 보상 (1부 작업 명세 1-1). 방마다 하나, 보낸 값으로 바꾼다.
+ * - CARD: hand 필수 (HOUR / MINUTE / SECOND), clockTime 은 보내지 않는다
+ * - PICTURE: 그 방의 1번 이미지. clockTime("12:10:30")은 그림 위에 겹쳐 그릴 시계 (비우면 시계 없음), hand 는 보내지 않는다
+ */
+data class StageRewardRequest(
+    @field:Schema(example = "CARD")
+    @field:NotNull
+    val kind: StageReward.Kind?,
+    @field:Schema(example = "시침")
+    @field:NotBlank
+    @field:Size(max = StageReward.MAX_NAME_LENGTH)
+    val name: String?,
+    @field:Schema(example = "HOUR")
+    val hand: ClockHand?,
+    @field:Schema(example = "12:10:30")
+    @field:Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", message = "시각은 HH:mm:ss 형식이어야 합니다.")
+    val clockTime: String?,
 )
 
 /** 콘텐츠 등록 결과 (원고 내용은 다시 돌려주지 않는다) */

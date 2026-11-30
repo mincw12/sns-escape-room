@@ -21,6 +21,10 @@ import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageAnswer;
 import com.single.snsanimal.stage.StageAnswerRepository;
 import com.single.snsanimal.stage.StageRepository;
+import com.single.snsanimal.stage.ClockHand;
+import com.single.snsanimal.stage.StageReward;
+import com.single.snsanimal.stage.StageRewardRepository;
+import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -49,6 +53,7 @@ class AdminStageServiceTest {
     @Mock ExpectedQuestionRepository expectedQuestionRepository;
     @Mock StageDialogueLineRepository stageDialogueLineRepository;
     @Mock StageImageRepository stageImageRepository;
+    @Mock StageRewardRepository stageRewardRepository;
     @InjectMocks AdminStageService adminStageService;
 
     private static DialogueStepRequest step(List<String> muse, List<String> replies) {
@@ -155,6 +160,57 @@ class AdminStageServiceTest {
         Stage stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", 1L);
         return stage;
+    }
+
+    // ---------- 보상 ----------
+
+    @Test
+    void 보상이_없으면_새로_만든다_카드는_바늘_그림은_시각() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+        given(stageRewardRepository.findById(1L)).willReturn(Optional.empty());
+
+        adminStageService.updateReward(1L, StageReward.Kind.CARD, " 시침 ", ClockHand.HOUR, null);
+        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "2단계 그림", null, "12:10:30");
+
+        ArgumentCaptor<StageReward> saved = ArgumentCaptor.forClass(StageReward.class);
+        verify(stageRewardRepository, times(2)).save(saved.capture());
+        StageReward card = saved.getAllValues().get(0);
+        assertThat(card.getName()).isEqualTo("시침");
+        assertThat(card.getHand()).isEqualTo(ClockHand.HOUR);
+        assertThat(card.getClockTime()).isNull();
+        StageReward picture = saved.getAllValues().get(1);
+        assertThat(picture.getKind()).isEqualTo(StageReward.Kind.PICTURE);
+        assertThat(picture.getClockTime()).isEqualTo(LocalTime.of(12, 10, 30));
+        assertThat(picture.getHand()).isNull();
+    }
+
+    @Test
+    void 보상이_있으면_바꾼다() {
+        Stage stage = stage();
+        StageReward reward = StageReward.card(stage, "시침", ClockHand.HOUR);
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage));
+        given(stageRewardRepository.findById(1L)).willReturn(Optional.of(reward));
+
+        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", null, null);
+
+        assertThat(reward.getKind()).isEqualTo(StageReward.Kind.PICTURE);
+        assertThat(reward.getHand()).isNull();
+        verify(stageRewardRepository, never()).save(any());
+    }
+
+    @Test
+    void 카드에는_바늘이_꼭_있고_시각은_없다_그림에는_바늘이_없다() {
+        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
+
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "시침", null, null))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "시침", ClockHand.HOUR, "12:10:30"))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", ClockHand.HOUR, null))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "  ", null, null))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
+        verify(stageRewardRepository, never()).save(any());
     }
 
     @Test

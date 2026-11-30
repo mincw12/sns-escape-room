@@ -4,6 +4,7 @@ import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.stage.dto.AnswerResultResponse;
+import com.single.snsanimal.stage.dto.InventoryItemResponse;
 import com.single.snsanimal.stage.dto.RoomResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ class RoomServiceTest {
     @Mock StageHintRepository stageHintRepository;
     @Mock StageDialogueLineRepository stageDialogueLineRepository;
     @Mock StageImageRepository stageImageRepository;
+    @Mock InventoryService inventoryService;
 
     RoomService roomService;
     Member member;
@@ -54,7 +56,7 @@ class RoomServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         roomService = new RoomService(stageProgressRepository, stageRepository, stageAnswerRepository,
-                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, clock);
+                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, inventoryService, clock);
         member = Member.signup("user1", "user1@test.com", "hash", "user1");
         ReflectionTestUtils.setField(member, "id", 1L);
         first = stage(1L, 1, StageType.TUTORIAL);
@@ -314,6 +316,25 @@ class RoomServiceTest {
         AnswerResultResponse result = roomService.submit(1L, "달빛");
 
         assertThat(result.getMuseSolved()).isEqualTo("정답이에요!");
+    }
+
+    @Test
+    void 맞히면_받은_보상을_알려_주고_틀리면_알려_주지_않는다() {
+        InventoryItemResponse card = new InventoryItemResponse(1L, 1, 1, StageReward.Kind.CARD, "시침",
+                ClockHand.HOUR, null, null);
+        given(inventoryService.rewardOf(first)).willReturn(card);
+        givenLocked(progress(null));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        assertThat(roomService.submit(1L, "달빛").getReward()).isSameAs(card);
+    }
+
+    @Test
+    void 틀리면_보상이_없다() {
+        givenLocked(progress(null));
+
+        assertThat(roomService.submit(1L, "햇빛").getReward()).isNull();
+        verify(inventoryService, never()).rewardOf(any());
     }
 
     @Test

@@ -40,6 +40,7 @@ public enum ErrorCode {
     QUESTION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_010", "오늘은 이 방에서 질문을 모두 썼어요. 내일 다시 물어봐 주세요."),
     QUESTION_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "ROOM_011", "이 방에서는 자동완성으로 뜨는 질문만 할 수 있어요. 질문칸에 글자를 쳐서 골라 주세요."),
     IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_012", "이 방에 그 이미지가 없어요."),
+    ITEM_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_013", "보관함에 그 그림이 없어요."),
     NO_MORE_HINTS(HttpStatus.CONFLICT, "ROOM_006", "더 열 수 있는 힌트가 없어요."),
     NO_DIALOGUE(HttpStatus.NOT_FOUND, "ROOM_007", "이 방에는 뮤즈와의 대화가 없어요."),
     DIALOGUE_FINISHED(HttpStatus.CONFLICT, "ROOM_008", "대화가 이미 끝났어요."),
@@ -54,7 +55,8 @@ public enum ErrorCode {
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_006", "회원을 찾을 수 없습니다."),
     CANNOT_MANAGE_ADMIN(HttpStatus.FORBIDDEN, "ADMIN_007", "관리자(자기 자신 포함)는 제재하거나 탈퇴시킬 수 없습니다."),
     SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_008", "걸려 있는 제재를 찾을 수 없습니다."),
-    INVALID_IMAGE(HttpStatus.BAD_REQUEST, "ADMIN_009", "이미지는 PNG·JPEG·WebP 만, 한 장 2MB 이하, 방마다 3장까지 올릴 수 있고 장마다 설명 글(200자 이하)이 필요합니다."),
+    INVALID_REWARD(HttpStatus.BAD_REQUEST, "ADMIN_010", "보상 형식이 올바르지 않습니다. 카드(CARD)는 바늘(hand)만, 그림(PICTURE)은 시계 시각(clockTime)만 넣을 수 있고, 카드에는 바늘이 꼭 필요합니다."),
+    INVALID_IMAGE(HttpStatus.BAD_REQUEST, "ADMIN_009","이미지는 PNG·JPEG·WebP 만, 한 장 2MB 이하, 방마다 3장까지 올릴 수 있고 장마다 설명 글(200자 이하)이 필요합니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

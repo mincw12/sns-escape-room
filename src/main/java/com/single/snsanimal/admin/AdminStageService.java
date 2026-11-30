@@ -20,11 +20,16 @@ import com.single.snsanimal.stage.StageHintRepository;
 import com.single.snsanimal.stage.StageImage;
 import com.single.snsanimal.stage.StageImageRepository;
 import com.single.snsanimal.stage.StageRepository;
+import com.single.snsanimal.stage.StageReward;
+import com.single.snsanimal.stage.StageRewardRepository;
+import com.single.snsanimal.stage.ClockHand;
 import com.single.snsanimal.stage.Verdict;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,6 +48,7 @@ public class AdminStageService {
     private final ExpectedQuestionRepository expectedQuestionRepository;
     private final StageDialogueLineRepository stageDialogueLineRepository;
     private final StageImageRepository stageImageRepository;
+    private final StageRewardRepository stageRewardRepository;
 
     /**
      * 정답 표기를 정규화해서 저장한다.
@@ -168,6 +174,39 @@ public class AdminStageService {
         stageDialogueLineRepository.deleteByStage(stageId);
         stageDialogueLineRepository.saveAll(lines);
         return new StageContentResultResponse(stageId, steps.size());
+    }
+
+    /**
+     * 방 보상을 정한다 (방마다 하나, 있으면 바꾼다). 1부 작업 명세 1-1.
+     * 카드는 바늘이 꼭 있어야 하고 시각은 없다. 그림은 바늘이 없고 시각은 있어도 없어도 된다 (없으면 시계를 안 그린다).
+     */
+    public void updateReward(Long stageId, StageReward.Kind kind, String name, ClockHand hand, String clockTime) {
+        Stage stage = stage(stageId);
+        String rewardName = blankToNull(name);
+        boolean valid = rewardName != null && rewardName.length() <= StageReward.MAX_NAME_LENGTH && switch (kind) {
+            case CARD -> hand != null && clockTime == null;
+            case PICTURE -> hand == null;
+        };
+        if (!valid) {
+            throw new BusinessException(ErrorCode.INVALID_REWARD);
+        }
+        LocalTime time;
+        try {
+            time = clockTime == null ? null : LocalTime.parse(clockTime);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(ErrorCode.INVALID_REWARD);
+        }
+
+        StageReward reward = stageRewardRepository.findById(stageId).orElse(null);
+        if (reward == null) {
+            stageRewardRepository.save(kind == StageReward.Kind.CARD
+                    ? StageReward.card(stage, rewardName, hand)
+                    : StageReward.picture(stage, rewardName, time));
+        } else if (kind == StageReward.Kind.CARD) {
+            reward.changeToCard(rewardName, hand);
+        } else {
+            reward.changeToPicture(rewardName, time);
+        }
     }
 
     private Stage stage(Long stageId) {

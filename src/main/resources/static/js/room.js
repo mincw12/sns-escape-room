@@ -3,6 +3,7 @@
  * - 방은 'N단계'로만 부른다 (stages.js). 게시판은 없다
  * - 문제 + 맞혀야 할 것 + 뮤즈의 말 + 힌트 (퍼즐 접기는 방마다 브라우저에 기억)
  * - 단계 종류별: 튜토리얼·퍼즐 = 뮤즈와의 대화 (room-dialogue.js), 바다거북 스프 = 질문 (room-soup.js)
+ * - 보관함 (inventory.js): 맞히면 받은 보상을 토스트로 알린다 (toast.js)
  * - 정답 제출: 접혀 있어도 제출 가능. 맞았는지는 서버만 판단한다. 튜토리얼은 대화를 끝내야 정답칸이 열린다
  * - 남은 시도: "남은 시도 7/10 · 11:05에 초기화". 초기화 시각이 되면 화면에서 다시 10번으로 바꾼다
  */
@@ -22,6 +23,7 @@
         return;
     }
     $('room-loading').hidden = true;
+    Inventory.init(); // 보관함은 모든 방을 깬 뒤에도 보인다
 
     Api.me().then((me) => {
         $('room-chat-link').hidden = !me || !me.snsUnlocked;
@@ -195,6 +197,9 @@
         }
         $('answer-success').hidden = false;
         $('answer-next').focus();
+        if (result.reward) {
+            Toast.show(Inventory.addedMessage(result.reward.name));
+        }
     }
 
     function openAnswerForm() {

@@ -1,7 +1,8 @@
 # B안 스키마
 
 > 2026-11-24 작성, 2026-11-26 갱신. 파일은 `src/main/resources/db/migration` 에 있다.
-> 배포 전이라 V1~V4 를 그 자리에서 고친다 (V5 없음). 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
+> 배포 전이라 V1~V4 를 그 자리에서 고쳐 왔다. 2026-12-01 부터는 로컬 테스트 계정을 살리려고 새 표는 V5 처럼 새 파일로 더한다.
+> 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
 
 ## 파일
 
@@ -11,6 +12,7 @@
 | `V2__create_stage.sql` | 방(`stage`: 부·단계·종류, 문제 글, 맞혀야 할 것, 뮤즈의 말, 바다거북 스프 진상, 질문 자동완성 여부), 정답(`stage_answer`: 정답 표기 + 스포 필터 전용 단어 `filter_only`), 힌트(`stage_hint`), 방 이미지(`stage_image`: 3장까지, MEDIUMBLOB), 예상 질문표(`stage_expected_question`: 연쇄 해금용 부모 질문 `parent_seq`), 뮤즈 대화 대본(`stage_dialogue`), 진행 상태(`stage_progress`: 시도 구간·대화 위치·연 힌트 수), 정답 제출 기록(`answer_attempt`), 바다거북 스프 질문 기록(`turtle_soup_question`) |
 | `V3__create_board.sql` | 게시판: 전체 게시판(`stage_id`·`review_part_no` 모두 NULL), 단계별 채팅방(`post.stage_id`), 후기 채팅방(`post.review_part_no`). `post.spoiler`·`comment.spoiler` = 깬 뒤에 쓴 글 |
 | `V4__seed_stage.sql` | 1부 방 7개 (1 튜토리얼, 2·4·6 바다거북 스프, 3·5 퍼즐, 7 마무리), 퍼즐은 자리표시 |
+| `V5__create_stage_reward.sql` | 방 보상(`stage_reward`: 방마다 하나, CARD 바늘 카드 `hand` / PICTURE 그 방 1번 이미지 + 시계 시각 `clock_time`). 회원별 보관함은 저장하지 않고 탈출 기록(`stage_progress` ESCAPED)으로 계산. 내용은 7단계 풀이 재료라 시드에 넣지 않고 관리자 API 로 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신
