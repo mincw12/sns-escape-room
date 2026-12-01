@@ -145,7 +145,7 @@ const Inventory = (() => {
         });
     }
 
-    /** "보관함에 '시침'이 추가됐어요" — 받침에 따라 이/가 */
+    /** "보관함에 '1단계 힌트'가 추가됐어요" — 받침에 따라 이/가 */
     function addedMessage(name) {
         const last = name.charCodeAt(name.length - 1);
         let particle = '이(가)';

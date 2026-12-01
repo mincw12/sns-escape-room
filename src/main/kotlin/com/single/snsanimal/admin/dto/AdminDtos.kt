@@ -167,7 +167,7 @@ data class StageRewardRequest(
     @field:Schema(example = "CARD")
     @field:NotNull
     val kind: StageReward.Kind?,
-    @field:Schema(example = "시침")
+    @field:Schema(example = "1단계 힌트")
     @field:NotBlank
     @field:Size(max = StageReward.MAX_NAME_LENGTH)
     val name: String?,

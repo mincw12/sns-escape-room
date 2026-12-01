@@ -18,7 +18,7 @@ data class InventoryItemResponse(
     val partNo: Int,
     val stageNo: Int,
     val kind: StageReward.Kind,
-    /** 보관함에 보이는 이름 ('시침', '2단계 그림') */
+    /** 보관함에 보이는 이름 ('1단계 힌트', '2단계 그림') */
     val name: String,
     val hand: ClockHand?,
     val clockTime: String?,
