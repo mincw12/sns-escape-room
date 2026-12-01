@@ -1895,3 +1895,92 @@ textarea:focus {
         content: attr(data-label) " ";
     }
 }
+
+/* ---------- 내 정보: 업적 창 (2026-12-02, achievements.js) ---------- */
+.achievements-card {
+    margin-top: 16px;
+}
+
+.achievements-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.achievements-heading {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.achievements-count {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.achievement-group + .achievement-group {
+    margin-top: 16px;
+}
+
+.achievement-group-title {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-muted);
+}
+
+.achievement-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.achievement {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    opacity: 0.55;
+}
+
+.achievement.is-earned {
+    opacity: 1;
+    background: var(--color-primary-soft);
+    border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-border));
+}
+
+.achievement-icon {
+    flex-shrink: 0;
+    width: 32px;
+    font-size: 22px;
+    text-align: center;
+}
+
+.achievement-body {
+    min-width: 0;
+}
+
+.achievement-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.achievement-desc,
+.achievement-date {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.achievement-date {
+    font-size: 12px;
+}

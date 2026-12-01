@@ -44,6 +44,9 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     /** 오늘 단 댓글 수 (통계, 지운 댓글 포함) */
     long countByCreatedAtGreaterThanEqual(java.time.LocalDateTime from);
 
+    /** 이 회원이 단 댓글 중 지우지 않은 것 (업적: 수다쟁이) */
+    long countByMemberIdAndDeletedAtIsNull(Long memberId);
+
     /**
      * 글별 댓글 수: 피드 한 페이지의 글들을 쿼리 한 번으로 (글마다 세면 N+1).
      * 댓글 목록(findPage)과 같은 조건으로 센다: 남에게 숨긴 댓글은 빼되 내 댓글은 세고, 스포글 숨기기면 스포 댓글을 뺀다

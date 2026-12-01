@@ -10,6 +10,7 @@ import com.single.snsanimal.member.MemberRole;
 import com.single.snsanimal.member.SanctionPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,7 @@ public class CommentService {
     private final BoardViewAssembler assembler;
     private final SanctionPolicy sanctionPolicy;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /** @param hideSpoilers 스포 댓글(깬 뒤에 단 댓글)을 아예 뺄지 ('스포글 숨기기' 버튼) */
     public CommentPageResponse list(Long memberId, Long postId, Long cursor, Integer size, boolean hideSpoilers) {
@@ -58,6 +60,7 @@ public class CommentService {
         }
         Comment comment = commentRepository.save(
                 Comment.write(post, memberRepository.getReferenceById(memberId), text, spoiler));
+        events.publishEvent(new CommentWrittenEvent(memberId, LocalDateTime.now(clock)));
         return assembler.comment(comment, memberId);
     }
 

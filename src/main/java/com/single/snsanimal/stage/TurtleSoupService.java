@@ -8,6 +8,7 @@ import com.single.snsanimal.stage.dto.TurtleSoupAnswerResponse;
 import com.single.snsanimal.stage.dto.TurtleSoupAskResponse;
 import com.single.snsanimal.stage.dto.TurtleSoupHistoryResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +49,7 @@ public class TurtleSoupService {
     private final TurtleSoupQuestionRepository turtleSoupQuestionRepository;
     private final TurtleSoupJudge judge;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /** 이 방에서 내가 한 질문과 판정 (오래된 순) + 오늘 남은 질문 (자동완성 방은 null) + 지금 물을 수 있는 질문 (자동완성 방만) */
     public TurtleSoupHistoryResponse history(Long memberId) {
@@ -86,6 +88,7 @@ public class TurtleSoupService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.JUDGE_UNAVAILABLE));
         TurtleSoupQuestion saved = turtleSoupQuestionRepository.save(
                 TurtleSoupQuestion.of(progress.getMember(), stage, question, verdict));
+        events.publishEvent(new QuestionAskedEvent(memberId, LocalDateTime.now(clock)));
         return new TurtleSoupAskResponse(toResponse(saved), limit(asked + 1), List.of());
     }
 
@@ -103,6 +106,7 @@ public class TurtleSoupService {
         // 목록의 문장 그대로 기록한다 (띄어쓰기·문장부호가 달라도 같은 질문으로 친다)
         TurtleSoupQuestion saved = turtleSoupQuestionRepository.save(
                 TurtleSoupQuestion.of(progress.getMember(), stage, matched.getQuestion(), matched.getVerdict()));
+        events.publishEvent(new QuestionAskedEvent(memberId, LocalDateTime.now(clock)));
         List<TurtleSoupQuestion> askedNow = new ArrayList<>(asked);
         askedNow.add(saved);
         return new TurtleSoupAskResponse(toResponse(saved), null, available(table, askedNow));

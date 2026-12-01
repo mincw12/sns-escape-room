@@ -298,6 +298,7 @@
         if (result.reward) {
             Toast.show(Inventory.addedMessage(result.reward.name));
         }
+        Achievements.check(); // 탈출로 얻은 업적 (첫 걸음 · 한밤의 탈출 등)
         // 7단계를 깨면 강제 다크를 풀고 사용자가 고른 테마로 돌아간다. 단어도 지운다
         if (isFinale) {
             MetaClock.clear();

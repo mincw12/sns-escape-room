@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,6 +58,7 @@ public class BoardService {
     private final SanctionPolicy sanctionPolicy;
     private final BoardViewAssembler assembler;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /**
      * 내가 들어갈 수 있는 게시판: 전체 게시판 + 1부 채팅방 (들어간 적 있는 단계의 채팅방, 다 깬 부의 후기 채팅방).
@@ -156,7 +158,9 @@ public class BoardService {
             }
             case REVIEW -> Post.writeToReview(board.partNo(), author, text);
         };
-        return assembler.post(postRepository.save(post), memberId);
+        Post saved = postRepository.save(post);
+        events.publishEvent(new PostWrittenEvent(memberId, now()));
+        return assembler.post(saved, memberId);
     }
 
     /** 수정은 작성자 본인만. 게시판 접근 권한도 다시 확인한다. 전체 게시판 글은 제목도 같이 (필수) */
@@ -204,8 +208,10 @@ public class BoardService {
      */
     @Transactional
     public LikeResponse like(Long memberId, Long postId) {
-        findAccessiblePost(memberId, postId);
-        postLikeRepository.insertIfAbsent(postId, memberId, now());
+        Post post = findAccessiblePost(memberId, postId);
+        if (postLikeRepository.insertIfAbsent(postId, memberId, now()) > 0) { // 새로 눌렀을 때만 (다시 보낸 PUT 은 아님)
+            events.publishEvent(new PostLikedEvent(post.getMember().getId(), memberId, now()));
+        }
         return new LikeResponse(true, postLikeRepository.countByPostId(postId));
     }
 

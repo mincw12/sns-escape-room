@@ -35,6 +35,7 @@ class TurtleSoupServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 25, 15, 0);
     private static final LocalDateTime MIDNIGHT = LocalDateTime.of(2026, 11, 25, 0, 0);
 
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     @Mock StageProgressRepository stageProgressRepository;
     @Mock ExpectedQuestionRepository expectedQuestionRepository;
     @Mock TurtleSoupQuestionRepository turtleSoupQuestionRepository;
@@ -48,7 +49,7 @@ class TurtleSoupServiceTest {
         // 판정관은 실제 구현(예상 질문표)을 쓴다
         service = new TurtleSoupService(stageProgressRepository, expectedQuestionRepository,
                 turtleSoupQuestionRepository, new ExpectedQuestionJudge(),
-                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), events);
         stage = BeanUtils.instantiateClass(Stage.class);
         ReflectionTestUtils.setField(stage, "id", 2L);
         ReflectionTestUtils.setField(stage, "stageType", StageType.TURTLE_SOUP);

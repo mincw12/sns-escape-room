@@ -205,6 +205,7 @@ const Feed = (() => {
             input.disabled = true;
             try {
                 const created = await Api.post(`/api/posts/${post.id}/comments`, { content });
+                if (typeof Achievements !== 'undefined') Achievements.check();
                 // 오래된 순 목록이라, 아직 안 불러온 댓글이 남아 있으면 끝에 붙이지 않는다 (더보기로 나중에 보임)
                 if (!comments.hasNext) role(card, 'comment-list').append(renderComment(card, created));
                 const count = role(card, 'comment-count');
@@ -273,6 +274,7 @@ const Feed = (() => {
         $('composer-submit').disabled = true;
         try {
             const post = await Api.post(`/api/boards/${state.boardKey}/posts`, { content });
+            if (typeof Achievements !== 'undefined') Achievements.check();
             $('feed').prepend(renderPost(post));
             $('feed-empty').hidden = true;
             composerText.value = '';

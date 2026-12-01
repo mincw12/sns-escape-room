@@ -42,4 +42,13 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
     /** 이 중 내가 좋아요한 글 id */
     @Query("select l.post.id from PostLike l where l.member.id = :memberId and l.post.id in :postIds")
     List<Long> findLikedPostIds(@Param("memberId") Long memberId, @Param("postIds") Collection<Long> postIds);
+
+    /**
+     * 이 글쓴이가 다른 사람에게 받은 좋아요 수 (지우지 않은 글, 자기가 누른 것은 빼고). 업적: 인기 글쓴이
+     */
+    @Query("""
+            select count(l) from PostLike l
+            where l.post.member.id = :authorId and l.post.deletedAt is null and l.member.id <> :authorId
+            """)
+    long countReceivedByAuthor(@Param("authorId") Long authorId);
 }

@@ -108,6 +108,7 @@ const RoomSoup = (() => {
             try {
                 const result = await Api.post('/api/rooms/current/questions', { question });
                 list.append(row(result.answer));
+                Achievements.check();
                 renderLimit(result.limit);
                 if (autocomplete) setAvailable(result.availableQuestions);
                 input.value = '';

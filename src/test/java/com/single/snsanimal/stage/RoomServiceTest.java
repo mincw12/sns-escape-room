@@ -38,6 +38,7 @@ class RoomServiceTest {
     /** 테스트의 "지금" = 10:30 */
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 24, 10, 30);
 
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     @Mock StageProgressRepository stageProgressRepository;
     @Mock StageRepository stageRepository;
     @Mock StageAnswerRepository stageAnswerRepository;
@@ -57,7 +58,7 @@ class RoomServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         roomService = new RoomService(stageProgressRepository, stageRepository, stageAnswerRepository,
-                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, inventoryService, stageWordRepository, clock);
+                answerAttemptRepository, stageHintRepository, stageDialogueLineRepository, stageImageRepository, inventoryService, stageWordRepository, clock, events);
         member = Member.signup("user1", "user1@test.com", "hash", "user1");
         ReflectionTestUtils.setField(member, "id", 1L);
         first = stage(1L, 1, StageType.TUTORIAL);
@@ -306,6 +307,18 @@ class RoomServiceTest {
         assertThat(result.getNextStage()).isNull();
         assertThat(progress.getStatus()).isEqualTo(StageProgressStatus.ESCAPED);
         verify(stageProgressRepository, never()).save(any());
+    }
+
+    @Test
+    void 맞히면_탈출_이벤트를_알리고_틀리면_알리지_않는다() {
+        givenLocked(progress(null));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.empty());
+
+        roomService.submit(1L, "별빛");
+        verify(events, never()).publishEvent(any(Object.class));
+
+        roomService.submit(1L, "달빛");
+        verify(events).publishEvent(new StageEscapedEvent(1L, 1, 1, true, NOW)); // 다음 방이 없음 = 그 부의 마지막 방
     }
 
     @Test

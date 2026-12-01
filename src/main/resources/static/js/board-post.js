@@ -153,6 +153,7 @@
             const comment = await Api.post(`/api/posts/${postId}/comments`, { content });
             $('comment-list').append(renderComment(comment));
             $('comment-count').textContent = Number($('comment-count').textContent) + 1;
+            Achievements.check();
             input.value = '';
             showError('');
         } catch (e) {

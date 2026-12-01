@@ -37,10 +37,21 @@
 
         <p class="form-error" id="form-error" role="alert" hidden></p>
     </section>
+
+    <!-- 업적 창: 분류별, 못 얻은 업적은 흐리게 + 조건, 숨은 업적은 '???' (achievements.js) -->
+    <section class="card achievements-card" id="achievements-card" aria-labelledby="achievements-title" hidden>
+        <div class="achievements-head">
+            <h2 class="achievements-heading" id="achievements-title">업적</h2>
+            <span class="achievements-count" id="achievements-count"></span>
+        </div>
+        <div id="achievements"></div>
+    </section>
 </main>
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/toast.js}"></script>
+<script th:src="@{/js/achievements.js}"></script>
 <script th:src="@{/js/stages.js}"></script>
 <script th:src="@{/js/home.js}"></script>
 </body>

@@ -62,6 +62,7 @@ class BoardServiceTest {
     /** 나는 아직 못 간 단계 */
     private static final long LATER_ROOM = 4L;
 
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     @Mock PostRepository postRepository;
     @Mock PostLikeRepository postLikeRepository;
     @Mock PostViewRepository postViewRepository;
@@ -80,7 +81,7 @@ class BoardServiceTest {
         boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository, stageRepository,
                 stageProgressRepository, new BoardAccessPolicy(stageProgressRepository),
                 new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
-                assembler, clock);
+                assembler, clock, events);
         // 기본: 나와 OTHER 모두 1단계를 깼고, ROOM 단계를 진행 중이다. 그 밖의 (회원, 단계) 는 들어간 적 없다
         lenient().when(stageProgressRepository.hasClearedTutorial(anyLong())).thenReturn(true);
         lenient().when(stageProgressRepository.hasEnteredStageRoom(ME, ROOM)).thenReturn(true);
@@ -484,5 +485,25 @@ class BoardServiceTest {
         verify(postLikeRepository).insertIfAbsent(10L, ME, NOW);
         assertThat(response.getLiked()).isTrue();
         assertThat(response.getLikeCount()).isEqualTo(3L);
+    }
+
+    // ---------- 이벤트 (업적) ----------
+
+    @Test
+    void 좋아요를_새로_눌렀을_때만_글쓴이에게_좋아요_이벤트를_알린다() {
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, ROOM)));
+        given(postLikeRepository.insertIfAbsent(10L, ME, NOW)).willReturn(1, 0);
+
+        boardService.like(ME, 10L);
+        boardService.like(ME, 10L); // 이미 눌러 둔 것을 다시 보냄
+
+        verify(events, org.mockito.Mockito.times(1)).publishEvent(new PostLikedEvent(OTHER, ME, NOW));
+    }
+
+    @Test
+    void 글을_쓰면_글_이벤트를_알린다() {
+        boardService.write(ME, BoardRef.stage(ROOM), null, "안녕");
+
+        verify(events).publishEvent(new PostWrittenEvent(ME, NOW));
     }
 }

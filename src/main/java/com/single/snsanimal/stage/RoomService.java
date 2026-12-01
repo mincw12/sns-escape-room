@@ -10,6 +10,7 @@ import com.single.snsanimal.stage.dto.RoomResponse;
 import com.single.snsanimal.stage.dto.StageResponse;
 import com.single.snsanimal.stage.dto.StageWordResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +45,7 @@ public class RoomService {
     private final InventoryService inventoryService;
     private final StageWordRepository stageWordRepository;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /** 지금 진행 중인 방, 문제, 뮤즈의 말, 남은 시도, 연 힌트. 모든 방을 탈출했으면 빈 응답 */
     public RoomResponse currentRoom(Long memberId) {
@@ -113,6 +115,8 @@ public class RoomService {
             return new AnswerResultResponse(false, attemptStatus(progress, used + 1, now), null, null, null, null);
         }
         StageResponse next = escape(progress, stage, now);
+        // 업적 등은 이 이벤트를 받아서 처리한다 (같은 트랜잭션)
+        events.publishEvent(new StageEscapedEvent(memberId, stage.getPartNo(), stage.getStageNo(), next == null, now));
         // 보상은 따로 저장하지 않는다: 탈출 기록이 곧 보관함이다. 화면 알림(토스트)용으로 무엇을 받았는지만 알려 준다
         // 진상은 맞힌 사람에게만, 이 응답에서 처음 공개한다 (1부 작업명세 2-3)
         String truth = stage.isTurtleSoup() ? stage.getTruth() : null;
