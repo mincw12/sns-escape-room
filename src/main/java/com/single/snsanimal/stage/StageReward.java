@@ -13,12 +13,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalTime;
-
 /**
  * 방을 깨면 보관함에 들어가는 보상 (방마다 하나, 1부 작업 명세 1-1).
  * - CARD: 바늘 카드. hand 가 어느 바늘인지. 화면이 직접 그린다 (이미지 없음)
- * - PICTURE: 그 방의 1번 이미지. clockTime 은 그림 위에 겹쳐 그릴 시계 시각 (없으면 시계 없음)
+ * - PICTURE: 그 방의 1번 이미지 (바늘은 그림에 직접 그려 둔다). 보관함에서 누르면 그림 전체를 크게 보여 준다
+ * kind 와 hand 의 짝은 DB CHECK 로도 막는다 (ck_stage_reward_hand, V10)
  * 회원별로 저장하지 않는다 — 탈출한 방의 보상이 곧 그 회원의 보관함이다.
  */
 @Getter
@@ -49,21 +48,6 @@ public class StageReward {
     @Column(length = 10)
     private ClockHand hand;
 
-    @Column(name = "clock_time")
-    private LocalTime clockTime;
-
-    /** PICTURE 만: 그림 속 시계 중심 (그림 너비 대비 0~1). 확대 화면에서 이 점을 화면 한가운데에 놓는다 */
-    @Column(name = "clock_x")
-    private Double clockX;
-
-    /** PICTURE 만: 그림 속 시계 중심 (그림 높이 대비 0~1) */
-    @Column(name = "clock_y")
-    private Double clockY;
-
-    /** PICTURE 만: 그림 속 시계 반지름 (그림 너비 대비 0~1) */
-    @Column(name = "clock_radius")
-    private Double clockRadius;
-
     private StageReward(Stage stage) {
         this.stage = stage;
     }
@@ -74,9 +58,9 @@ public class StageReward {
         return reward;
     }
 
-    public static StageReward picture(Stage stage, String name, LocalTime clockTime) {
+    public static StageReward picture(Stage stage, String name) {
         StageReward reward = new StageReward(stage);
-        reward.changeToPicture(name, clockTime);
+        reward.changeToPicture(name);
         return reward;
     }
 
@@ -84,25 +68,11 @@ public class StageReward {
         this.kind = Kind.CARD;
         this.name = name;
         this.hand = hand;
-        this.clockTime = null;
-        changeClockPosition(null, null, null);
     }
 
-    public void changeToPicture(String name, LocalTime clockTime) {
+    public void changeToPicture(String name) {
         this.kind = Kind.PICTURE;
         this.name = name;
         this.hand = null;
-        this.clockTime = clockTime;
-    }
-
-    /** 그림 속 시계 위치 (셋 다 있거나 셋 다 없다) */
-    public void changeClockPosition(Double x, Double y, Double radius) {
-        this.clockX = x;
-        this.clockY = y;
-        this.clockRadius = radius;
-    }
-
-    public boolean hasClockPosition() {
-        return clockX != null && clockY != null && clockRadius != null;
     }
 }

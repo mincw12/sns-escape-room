@@ -1,6 +1,8 @@
 package com.single.snsanimal.stage;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,11 +12,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -55,9 +60,16 @@ public class StageDialogueLine {
     @Column(nullable = false, length = 500)
     private String text;
 
-    /** REPLY 만: 열쇠 낱말 (쉼표로 이음). 이 낱말을 쳐야 그 문장이 자동완성에 뜬다 ({@link Keywords}) */
-    @Column(length = Keywords.COLUMN_LENGTH)
-    private String keywords;
+    /**
+     * REPLY 만: 열쇠 낱말. 이 낱말을 쳐야 그 문장이 자동완성에 뜬다 ({@link Keywords}).
+     * 낱말 하나 = 행 하나 (stage_dialogue_keyword, V10 정규화)
+     */
+    @ElementCollection
+    @CollectionTable(name = "stage_dialogue_keyword", joinColumns = @JoinColumn(name = "dialogue_id"))
+    @OrderColumn(name = "seq")
+    @Column(name = "keyword", nullable = false, length = Keywords.MAX_LENGTH)
+    @BatchSize(size = 100)
+    private List<String> keywords = new ArrayList<>();
 
     private StageDialogueLine(Stage stage, int stepNo, Kind kind, int seq, String text, List<String> keywords) {
         this.stage = stage;
@@ -65,7 +77,7 @@ public class StageDialogueLine {
         this.kind = kind;
         this.seq = seq;
         this.text = text;
-        this.keywords = Keywords.join(keywords);
+        this.keywords = new ArrayList<>(keywords);
     }
 
     public static StageDialogueLine of(Stage stage, int stepNo, Kind kind, int seq, String text) {
@@ -78,6 +90,6 @@ public class StageDialogueLine {
     }
 
     public List<String> keywordList() {
-        return Keywords.split(keywords);
+        return List.copyOf(keywords);
     }
 }

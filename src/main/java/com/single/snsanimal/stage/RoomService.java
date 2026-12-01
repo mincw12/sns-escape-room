@@ -62,7 +62,7 @@ public class RoomService {
                             images(stage.getId()),
                             stage.getAnswerTemplate(),
                             stageWordRepository.findByStage(stage.getId()).stream()
-                                    .map(w -> new StageWordResponse(w.getWord(), w.getAngle(), w.getDistance()))
+                                    .map(w -> new StageWordResponse(w.getWord(), w.getAngle()))
                                     .toList());
                 })
                 .orElseGet(RoomResponse::allCleared);

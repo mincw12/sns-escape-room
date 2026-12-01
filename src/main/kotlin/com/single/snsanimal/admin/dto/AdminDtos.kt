@@ -8,7 +8,6 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
@@ -160,8 +159,8 @@ data class DialogueReplyRequest(
 
 /**
  * 방을 깨면 보관함에 들어가는 보상 (1부 작업 명세 1-1). 방마다 하나, 보낸 값으로 바꾼다.
- * - CARD: hand 필수 (HOUR / MINUTE / SECOND), clockTime 은 보내지 않는다
- * - PICTURE: 그 방의 1번 이미지. clockTime("12:10:30")은 그림 위에 겹쳐 그릴 시계 (비우면 시계 없음), hand 는 보내지 않는다
+ * - CARD: hand 필수 (HOUR / MINUTE / SECOND)
+ * - PICTURE: 그 방의 1번 이미지 (바늘은 그림에 그려 둔다). hand 는 보내지 않는다
  */
 data class StageRewardRequest(
     @field:Schema(example = "CARD")
@@ -171,23 +170,9 @@ data class StageRewardRequest(
     @field:NotBlank
     @field:Size(max = StageReward.MAX_NAME_LENGTH)
     val name: String?,
+    /** CARD 만 (필수). PICTURE 는 비운다 */
     @field:Schema(example = "HOUR")
     val hand: ClockHand?,
-    @field:Schema(example = "12:10:30")
-    @field:Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", message = "시각은 HH:mm:ss 형식이어야 합니다.")
-    val clockTime: String?,
-    /**
-     * PICTURE 만: 그림 속 시계 중심 (그림 너비 대비 0~1). 7단계 확대 화면에서 이 점을 화면 한가운데에 놓는다.
-     * clockX · clockY · clockRadius 는 셋 다 넣거나 셋 다 비운다
-     */
-    @field:Schema(example = "0.5")
-    val clockX: Double?,
-    /** PICTURE 만: 그림 속 시계 중심 (그림 높이 대비 0~1) */
-    @field:Schema(example = "0.204")
-    val clockY: Double?,
-    /** PICTURE 만: 그림 속 시계 반지름 (그림 너비 대비, 0.5 미만) */
-    @field:Schema(example = "0.072")
-    val clockRadius: Double?,
 )
 
 /**
@@ -207,9 +192,6 @@ data class StageWordRequest(
     /** 12시 = 0°, 시계방향. 0 이상 360 미만 */
     @field:Schema(example = "4")
     val angle: Double?,
-    /** 확대 원 반지름 대비 거리 (1.05~3) */
-    @field:Schema(example = "1.4")
-    val distance: Double?,
 )
 
 /**

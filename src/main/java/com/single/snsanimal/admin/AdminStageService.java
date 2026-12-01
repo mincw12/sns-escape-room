@@ -33,8 +33,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalTime;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -229,44 +227,16 @@ public class AdminStageService {
 
     /**
      * 방 보상을 정한다 (방마다 하나, 있으면 바꾼다). 1부 작업 명세 1-1.
-     * 카드는 바늘이 꼭 있어야 하고 시각은 없다. 그림은 바늘이 없고 시각은 있어도 없어도 된다 (없으면 시계를 안 그린다).
+     * 카드는 바늘이 꼭 있어야 하고, 그림은 바늘이 없다 (DB CHECK ck_stage_reward_hand 와 같은 규칙).
      */
-    public void updateReward(Long stageId, StageReward.Kind kind, String name, ClockHand hand, String clockTime) {
-        updateReward(stageId, kind, name, hand, clockTime, null);
-    }
-
-    /** 그림 속 시계 위치: 중심(그림 너비·높이 대비 0~1)과 반지름(너비 대비) */
-    public record ClockPosition(Double x, Double y, Double radius) {
-        boolean isEmpty() {
-            return x == null && y == null && radius == null;
-        }
-
-        boolean isValid() {
-            return x != null && y != null && radius != null
-                    && x > 0 && x < 1 && y > 0 && y < 1 && radius > 0 && radius < 0.5;
-        }
-    }
-
-    /**
-     * 방 보상 + 그림 속 시계 위치 (7단계 확대 화면에서 시계를 화면 한가운데에 놓는다, 명세 7·8).
-     * 시계 위치는 그림만, 셋(x, y, radius)이 다 있거나 다 없어야 한다.
-     */
-    public void updateReward(Long stageId, StageReward.Kind kind, String name, ClockHand hand, String clockTime,
-                             ClockPosition clock) {
+    public void updateReward(Long stageId, StageReward.Kind kind, String name, ClockHand hand) {
         Stage stage = stage(stageId);
         String rewardName = blankToNull(name);
-        ClockPosition position = clock == null ? new ClockPosition(null, null, null) : clock;
         boolean valid = rewardName != null && rewardName.length() <= StageReward.MAX_NAME_LENGTH && switch (kind) {
-            case CARD -> hand != null && clockTime == null && position.isEmpty();
-            case PICTURE -> hand == null && (position.isEmpty() || position.isValid());
+            case CARD -> hand != null;
+            case PICTURE -> hand == null;
         };
         if (!valid) {
-            throw new BusinessException(ErrorCode.INVALID_REWARD);
-        }
-        LocalTime time;
-        try {
-            time = clockTime == null ? null : LocalTime.parse(clockTime);
-        } catch (DateTimeParseException e) {
             throw new BusinessException(ErrorCode.INVALID_REWARD);
         }
 
@@ -274,25 +244,22 @@ public class AdminStageService {
         if (reward == null) {
             reward = kind == StageReward.Kind.CARD
                     ? StageReward.card(stage, rewardName, hand)
-                    : StageReward.picture(stage, rewardName, time);
+                    : StageReward.picture(stage, rewardName);
             stageRewardRepository.save(reward);
         } else if (kind == StageReward.Kind.CARD) {
             reward.changeToCard(rewardName, hand);
         } else {
-            reward.changeToPicture(rewardName, time);
-        }
-        if (kind == StageReward.Kind.PICTURE) {
-            reward.changeClockPosition(position.x(), position.y(), position.radius());
+            reward.changeToPicture(rewardName);
         }
     }
 
     /** 7단계 단어 하나 (관리자 입력) */
-    public record WordInput(String word, Double angle, Double distance) {
+    public record WordInput(String word, Double angle) {
     }
 
     /**
      * 7단계 메타 퍼즐 단어를 통째로 바꾼다 (명세 8-3). count = 단어 수.
-     * 각도는 0 이상 360 미만 (12시 = 0°, 시계방향), 거리는 확대 원 반지름 대비 1.05~3 (원과 겹치지 않게).
+     * 각도는 0 이상 360 미만 (12시 = 0°, 시계방향, DB CHECK ck_stage_word_angle). 화면은 시계판 바깥 고리 하나에 놓는다.
      */
     public StageContentResultResponse updateWords(Long stageId, List<WordInput> words) {
         Stage stage = stage(stageId);
@@ -305,11 +272,10 @@ public class AdminStageService {
             WordInput w = list.get(i);
             String word = w == null ? null : blankToNull(w.word());
             if (word == null || word.length() > StageWord.MAX_LENGTH
-                    || w.angle() == null || w.angle() < 0 || w.angle() >= 360
-                    || w.distance() == null || w.distance() < StageWord.MIN_DISTANCE || w.distance() > StageWord.MAX_DISTANCE) {
+                    || w.angle() == null || w.angle() < 0 || w.angle() >= 360) {
                 throw new BusinessException(ErrorCode.INVALID_WORDS);
             }
-            rows.add(StageWord.of(stage, i + 1, word, w.angle(), w.distance()));
+            rows.add(StageWord.of(stage, i + 1, word, w.angle()));
         }
         stageWordRepository.deleteByStage(stageId);
         stageWordRepository.saveAll(rows);

@@ -1,6 +1,8 @@
 package com.single.snsanimal.stage;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,11 +12,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -48,9 +53,16 @@ public class ExpectedQuestion {
     /** 먼저 물어야 하는 질문의 seq (같은 방). null = 처음부터 열려 있다 */
     private Integer parentSeq;
 
-    /** 열쇠 낱말 (쉼표로 이음). 질문 자동완성 방에서 이 낱말을 쳐야 질문이 뜬다 ({@link Keywords}) */
-    @Column(length = Keywords.COLUMN_LENGTH)
-    private String keywords;
+    /**
+     * 열쇠 낱말. 질문 자동완성 방에서 이 낱말을 쳐야 질문이 뜬다 ({@link Keywords}).
+     * 낱말 하나 = 행 하나 (stage_expected_question_keyword, V10 정규화). 질문표를 한 번에 읽을 때 묶어서 읽는다 (BatchSize)
+     */
+    @ElementCollection
+    @CollectionTable(name = "stage_expected_question_keyword", joinColumns = @JoinColumn(name = "question_id"))
+    @OrderColumn(name = "seq")
+    @Column(name = "keyword", nullable = false, length = Keywords.MAX_LENGTH)
+    @BatchSize(size = 100)
+    private List<String> keywords = new ArrayList<>();
 
     private ExpectedQuestion(Stage stage, int seq, String question, Verdict verdict, Integer parentSeq,
                              List<String> keywords) {
@@ -59,7 +71,7 @@ public class ExpectedQuestion {
         this.question = question;
         this.verdict = verdict;
         this.parentSeq = parentSeq;
-        this.keywords = Keywords.join(keywords);
+        this.keywords = new ArrayList<>(keywords);
     }
 
     public static ExpectedQuestion of(Stage stage, int seq, String question, Verdict verdict) {
@@ -76,6 +88,6 @@ public class ExpectedQuestion {
     }
 
     public List<String> keywordList() {
-        return Keywords.split(keywords);
+        return List.copyOf(keywords);
     }
 }

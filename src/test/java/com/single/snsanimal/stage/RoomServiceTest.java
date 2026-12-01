@@ -322,7 +322,7 @@ class RoomServiceTest {
     @Test
     void 맞히면_받은_보상을_알려_주고_틀리면_알려_주지_않는다() {
         InventoryItemResponse card = new InventoryItemResponse(1L, 1, 1, StageReward.Kind.CARD, "시침",
-                ClockHand.HOUR, null, null, null);
+                ClockHand.HOUR, null);
         given(inventoryService.rewardOf(first)).willReturn(card);
         givenLocked(progress(null));
         given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
@@ -429,14 +429,13 @@ class RoomServiceTest {
     @Test
     void 방_조회에_그_방의_7단계_단어를_담는다() {
         given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
-        given(stageWordRepository.findByStage(1L)).willReturn(List.of(StageWord.of(first, 1, "ALPHA", 4.0, 1.4)));
+        given(stageWordRepository.findByStage(1L)).willReturn(List.of(StageWord.of(first, 1, "ALPHA", 4.0)));
 
         RoomResponse room = roomService.currentRoom(1L);
 
         assertThat(room.getWords()).singleElement().satisfies(w -> {
             assertThat(w.getWord()).isEqualTo("ALPHA");
             assertThat(w.getAngle()).isEqualTo(4.0);
-            assertThat(w.getDistance()).isEqualTo(1.4);
         });
     }
 

@@ -43,11 +43,10 @@ data class RoomResponse(
     }
 }
 
-/** 단어 하나: angle = 12시 0°, 시계방향 / distance = 확대 원 반지름 대비 */
+/** 단어 하나: angle = 12시 0°, 시계방향. 화면이 시계판 바깥 고리에서 이 방향으로 놓는다 */
 data class StageWordResponse(
     val word: String,
     val angle: Double,
-    val distance: Double,
 )
 
 /**

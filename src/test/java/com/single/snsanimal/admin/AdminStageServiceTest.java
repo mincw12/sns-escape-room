@@ -27,7 +27,6 @@ import com.single.snsanimal.stage.StageReward;
 import com.single.snsanimal.stage.StageRewardRepository;
 import com.single.snsanimal.stage.StageWord;
 import com.single.snsanimal.stage.StageWordRepository;
-import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -198,10 +197,10 @@ class AdminStageServiceTest {
     }
 
     @Test
-    void 열쇠_낱말은_다섯_개_20자까지_쉼표_없이() {
+    void 열쇠_낱말은_다섯_개_20자까지() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(turtleSoup()));
 
-        for (List<String> bad : List.of(List.of("가", "나", "다", "라", "마", "바"), List.of("가".repeat(21)), List.of("숫자,주소"))) {
+        for (List<String> bad : List.of(List.of("가", "나", "다", "라", "마", "바"), List.of("가".repeat(21)))) {
             assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(q("숫자였나요?", bad)), false))
                     .extracting("errorCode").isEqualTo(ErrorCode.INVALID_KEYWORDS);
         }
@@ -277,61 +276,34 @@ class AdminStageServiceTest {
         verify(stageAnswerRepository, never()).saveAll(any());
     }
 
-    // ---------- 7단계: 시계 위치 · 단어 ----------
-
-    @Test
-    void 그림_보상에_시계_위치를_저장한다_셋_다_있거나_셋_다_없어야_한다() {
-        given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
-        given(stageRewardRepository.findById(1L)).willReturn(Optional.empty());
-
-        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "2단계 그림", null, "12:10:30",
-                new AdminStageService.ClockPosition(0.5, 0.204, 0.072));
-
-        ArgumentCaptor<StageReward> saved = ArgumentCaptor.forClass(StageReward.class);
-        verify(stageRewardRepository).save(saved.capture());
-        assertThat(saved.getValue().hasClockPosition()).isTrue();
-        assertThat(saved.getValue().getClockY()).isEqualTo(0.204);
-
-        for (AdminStageService.ClockPosition bad : List.of(
-                new AdminStageService.ClockPosition(0.5, null, 0.07),   // 하나 빠짐
-                new AdminStageService.ClockPosition(1.2, 0.5, 0.07),    // 그림 밖
-                new AdminStageService.ClockPosition(0.5, 0.5, 0.6))) {  // 반지름이 너무 큼
-            assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", null, null, bad))
-                    .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
-        }
-        // 카드에는 시계 위치를 넣을 수 없다
-        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "시침", ClockHand.HOUR, null,
-                new AdminStageService.ClockPosition(0.5, 0.5, 0.07)))
-                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
-    }
+    // ---------- 7단계: 단어 ----------
 
     @Test
     void 단어를_순서대로_통째로_바꾼다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
 
         StageContentResultResponse result = adminStageService.updateWords(1L, List.of(
-                new AdminStageService.WordInput(" ALPHA ", 4.0, 1.4),
-                new AdminStageService.WordInput("BRAVO", 25.0, 1.2)));
+                new AdminStageService.WordInput(" ALPHA ", 4.0),
+                new AdminStageService.WordInput("BRAVO", 22.0)));
 
         assertThat(result.getCount()).isEqualTo(2);
         verify(stageWordRepository).deleteByStage(1L);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<StageWord>> saved = ArgumentCaptor.forClass(List.class);
         verify(stageWordRepository).saveAll(saved.capture());
-        assertThat(saved.getValue()).extracting(StageWord::getSeq, StageWord::getWord, StageWord::getAngle, StageWord::getDistance)
-                .containsExactly(tuple(1, "ALPHA", 4.0, 1.4), tuple(2, "BRAVO", 25.0, 1.2));
+        assertThat(saved.getValue()).extracting(StageWord::getSeq, StageWord::getWord, StageWord::getAngle)
+                .containsExactly(tuple(1, "ALPHA", 4.0), tuple(2, "BRAVO", 22.0));
     }
 
     @Test
-    void 단어_각도는_0이상_360미만_거리는_원_바깥() {
+    void 단어_각도는_0이상_360미만() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
 
         for (AdminStageService.WordInput bad : List.of(
-                new AdminStageService.WordInput("A", 360.0, 1.4),
-                new AdminStageService.WordInput("A", -1.0, 1.4),
-                new AdminStageService.WordInput("A", 10.0, 0.9),   // 확대 원 안쪽
-                new AdminStageService.WordInput(" ", 10.0, 1.4),
-                new AdminStageService.WordInput("A", null, 1.4))) {
+                new AdminStageService.WordInput("A", 360.0),
+                new AdminStageService.WordInput("A", -1.0),
+                new AdminStageService.WordInput(" ", 10.0),
+                new AdminStageService.WordInput("A", null))) {
             assertThatThrownBy(() -> adminStageService.updateWords(1L, List.of(bad)))
                     .extracting("errorCode").isEqualTo(ErrorCode.INVALID_WORDS);
         }
@@ -341,33 +313,31 @@ class AdminStageServiceTest {
     // ---------- 보상 ----------
 
     @Test
-    void 보상이_없으면_새로_만든다_카드는_바늘_그림은_시각() {
+    void 보상이_없으면_새로_만든다_카드는_바늘_그림은_바늘_없음() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
         given(stageRewardRepository.findById(1L)).willReturn(Optional.empty());
 
-        adminStageService.updateReward(1L, StageReward.Kind.CARD, " 시침 ", ClockHand.HOUR, null);
-        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "2단계 그림", null, "12:10:30");
+        adminStageService.updateReward(1L, StageReward.Kind.CARD, " 1단계 힌트 ", ClockHand.HOUR);
+        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "2단계 그림", null);
 
         ArgumentCaptor<StageReward> saved = ArgumentCaptor.forClass(StageReward.class);
         verify(stageRewardRepository, times(2)).save(saved.capture());
         StageReward card = saved.getAllValues().get(0);
-        assertThat(card.getName()).isEqualTo("시침");
+        assertThat(card.getName()).isEqualTo("1단계 힌트");
         assertThat(card.getHand()).isEqualTo(ClockHand.HOUR);
-        assertThat(card.getClockTime()).isNull();
         StageReward picture = saved.getAllValues().get(1);
         assertThat(picture.getKind()).isEqualTo(StageReward.Kind.PICTURE);
-        assertThat(picture.getClockTime()).isEqualTo(LocalTime.of(12, 10, 30));
         assertThat(picture.getHand()).isNull();
     }
 
     @Test
     void 보상이_있으면_바꾼다() {
         Stage stage = stage();
-        StageReward reward = StageReward.card(stage, "시침", ClockHand.HOUR);
+        StageReward reward = StageReward.card(stage, "1단계 힌트", ClockHand.HOUR);
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage));
         given(stageRewardRepository.findById(1L)).willReturn(Optional.of(reward));
 
-        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", null, null);
+        adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", null);
 
         assertThat(reward.getKind()).isEqualTo(StageReward.Kind.PICTURE);
         assertThat(reward.getHand()).isNull();
@@ -375,16 +345,14 @@ class AdminStageServiceTest {
     }
 
     @Test
-    void 카드에는_바늘이_꼭_있고_시각은_없다_그림에는_바늘이_없다() {
+    void 카드에는_바늘이_꼭_있고_그림에는_바늘이_없다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(stage()));
 
-        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "시침", null, null))
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "1단계 힌트", null))
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
-        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.CARD, "시침", ClockHand.HOUR, "12:10:30"))
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", ClockHand.HOUR))
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
-        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "그림", ClockHand.HOUR, null))
-                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
-        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "  ", null, null))
+        assertThatThrownBy(() -> adminStageService.updateReward(1L, StageReward.Kind.PICTURE, "  ", null))
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REWARD);
         verify(stageRewardRepository, never()).save(any());
     }

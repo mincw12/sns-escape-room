@@ -146,30 +146,26 @@ public class AdminStageController {
 
     @Operation(summary = "방 보상", description = """
             방을 깨면 보관함에 들어가는 물품 (방마다 하나, 있으면 바꾼다).
-            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 그 방의 1번 이미지: clockTime("12:10:30")은 그림 속 시각(참고용).
-            PICTURE 는 clockX·clockY(시계 중심, 그림 너비·높이 대비 0~1)와 clockRadius(너비 대비)를 함께 넣으면
-            7단계 확대 화면에서 시계를 화면 한가운데에 놓는다 (셋 다 넣거나 셋 다 비운다).
+            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 그 방의 1번 이미지: hand 없음.
             ADMIN_010 형식 오류""")
     @PutMapping("/reward")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateReward(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                              @Valid @RequestBody StageRewardRequest request) {
-        adminStageService.updateReward(stageId, request.getKind(), request.getName(), request.getHand(),
-                request.getClockTime(),
-                new AdminStageService.ClockPosition(request.getClockX(), request.getClockY(), request.getClockRadius()));
-        // 어떤 바늘·시각인지는 7단계 풀이 재료라서 기록에 남기지 않는다
+        adminStageService.updateReward(stageId, request.getKind(), request.getName(), request.getHand());
+        // 어떤 바늘인지는 7단계 풀이 재료라서 기록에 남기지 않는다
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_REWARD, AdminActionLog.TargetType.STAGE, stageId,
                 "보상 설정 (" + request.getKind() + ")");
     }
 
     @Operation(summary = "7단계 메타 퍼즐 단어", description = """
-            확대한 그림 둘레에 놓는 단어. 통째로 바꾼다. angle = 12시 0°, 시계방향 (0 이상 360 미만),
-            distance = 확대 원 반지름 대비 (1.05~3). 화면은 밝은 모드에서만 그린다. 응답에는 개수만. ADMIN_013 형식 오류""")
+            7단계 돌리는 시계 둘레에 놓는 단어. 통째로 바꾼다. angle = 12시 0°, 시계방향 (0 이상 360 미만).
+            화면은 시계판 바깥 고리 하나에, 밝은 모드에서만 그린다. 응답에는 개수만. ADMIN_013 형식 오류""")
     @PutMapping("/words")
     public StageContentResultResponse updateWords(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                                                   @Valid @RequestBody StageWordsRequest request) {
         List<AdminStageService.WordInput> words = request.getWords().stream()
-                .map(w -> new AdminStageService.WordInput(w.getWord(), w.getAngle(), w.getDistance()))
+                .map(w -> new AdminStageService.WordInput(w.getWord(), w.getAngle()))
                 .toList();
         StageContentResultResponse result = adminStageService.updateWords(stageId, words);
         // 단어와 위치는 풀이 재료라서 기록에 남기지 않는다
