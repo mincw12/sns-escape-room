@@ -1,5 +1,6 @@
 package com.single.snsanimal.global.config;
 
+import com.single.snsanimal.global.security.ActiveAdminAuthorizationManager;
 import com.single.snsanimal.global.security.JwtAuthenticationFilter;
 import com.single.snsanimal.global.security.JwtProperties;
 import com.single.snsanimal.global.security.JwtProvider;
@@ -64,7 +65,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtProvider jwtProvider,
-                                           SecurityErrorHandlers errorHandlers) throws Exception {
+                                           SecurityErrorHandlers errorHandlers,
+                                           ActiveAdminAuthorizationManager activeAdmin) throws Exception {
         http
                 // JWT 헤더 방식이라 세션·폼 로그인·Spring 기본 로그아웃을 쓰지 않는다.
                 // CSRF: Access 토큰은 헤더로 보내므로 해당 없음. 쿠키를 쓰는 reissue/logout 은
@@ -92,10 +94,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_API).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        // 관리자 API: 관리자이면서 ACTIVE (탈퇴 직후 아직 만료되지 않은 관리자 토큰으로는 못 쓴다)
+                        // 관리자 API: 토큰이 관리자·ACTIVE 이고, DB 에서도 지금 ACTIVE 인 관리자여야 한다.
+                        // 토큰만 믿으면 관리자 해제·탈퇴 뒤에도 남은 Access 토큰(최대 30분)으로 관리자 API 를 쓸 수 있다
                         .requestMatchers("/actuator/**", "/api/admin/**").access(AuthorizationManagers.allOf(
                                 AuthorityAuthorizationManager.hasRole("ADMIN"),
-                                AuthorityAuthorizationManager.hasAuthority("STATUS_ACTIVE")))
+                                AuthorityAuthorizationManager.hasAuthority("STATUS_ACTIVE"),
+                                activeAdmin))
                         // 그 밖의 API 는 ACTIVE 회원만. 탈퇴 직후 아직 만료되지 않은 Access 토큰(STATUS_WITHDRAWN)도 여기서 막힌다
                         .requestMatchers("/api/**").hasAuthority("STATUS_ACTIVE")
                         // 화면(HTML)·정적 파일·Swagger 는 누구나. 화면 안의 데이터는 위 API 규칙으로 보호된다.

@@ -55,15 +55,16 @@ class AdminMemberServiceTest {
     @Mock PasswordEncoder passwordEncoder;
 
     AdminMemberService service;
+    AdminReauth adminReauth;
     Member admin;
     Member user;
     Member otherAdmin;
 
     @BeforeEach
     void setUp() {
+        adminReauth = new AdminReauth(memberRepository, passwordEncoder, new LoginAttemptLimiter(clock), clock);
         service = new AdminMemberService(memberRepository, memberSanctionRepository, stageProgressRepository,
-                refreshTokenRepository, withdrawalService, adminActionLogRepository, passwordEncoder,
-                new LoginAttemptLimiter(clock), clock);
+                refreshTokenRepository, withdrawalService, adminActionLogRepository, adminReauth, clock);
         admin = member(ADMIN, "admin1", MemberRole.ADMIN);
         user = member(USER, "user1", MemberRole.USER);
         otherAdmin = member(OTHER_ADMIN, "admin2", MemberRole.ADMIN);
@@ -192,11 +193,22 @@ class AdminMemberServiceTest {
     }
 
     @Test
-    void 기간이_있는_글쓰기_금지는_비밀번호를_묻지_않는다() {
+    void 기간이_있는_글쓰기_금지는_최근_10분_안에_비밀번호를_확인했으면_다시_묻지_않는다() {
+        // 확인한 적 없음 → 거절
+        assertError(() -> service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 1, "x", null), ErrorCode.ADMIN_REAUTH_REQUIRED);
+        verify(memberSanctionRepository, never()).save(any());
+
+        adminReauth.confirm(ADMIN, PW);
         service.sanction(ADMIN, USER, SanctionType.WRITE_BAN, 1, "x", null);
 
-        verify(passwordEncoder, never()).matches(any(), any());
         verify(memberSanctionRepository).save(any());
+    }
+
+    @Test
+    void 비밀번호를_받는_작업이_성공하면_10분_동안_확인된_상태가_된다() {
+        service.sanction(ADMIN, USER, SanctionType.SUSPEND, 7, "도배", PW);
+
+        assertThat(adminReauth.isConfirmed(ADMIN)).isTrue();
     }
 
     @Test

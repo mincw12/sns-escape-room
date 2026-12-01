@@ -85,11 +85,69 @@
         DELETE_POST: '글 삭제', DELETE_COMMENT: '댓글 삭제',
         UPDATE_STAGE_CONTENT: '방 내용', ADD_STAGE_ANSWER: '정답 추가', UPDATE_TURTLE_SOUP: '바다거북 스프',
         UPDATE_DIALOGUE: '대본', UPDATE_STAGE_IMAGES: '방 이미지', DELETE_WITHDRAWN: '탈퇴 보관 삭제',
+        UPDATE_STAGE_REWARD: '방 보상', UPDATE_ANSWER_BLANKS: '빈칸 정답', UPDATE_STAGE_WORDS: '7단계 단어',
     };
 
     function sanctionText(s) {
         return `${SANCTION[s.type]} · ${s.endsAt ? `${fmt(s.endsAt)}까지` : '영구'}`;
     }
+
+    // ---------- 관리자 비밀번호 다시 확인 (서버 AdminReauth: 확인하면 10분 유지) ----------
+
+    /**
+     * 바꾸는 요청을 보낸다. 서버가 비밀번호 재확인이 필요하다고 하면(ADMIN_014) 비밀번호를 물어 확인한 뒤 한 번 더 보낸다.
+     * 취소하면 '취소했어요' 에러를 던진다 (run 이 화면에 보여 준다)
+     */
+    async function write(send) {
+        try {
+            return await send();
+        } catch (e) {
+            if (e.code !== 'ADMIN_014') throw e;
+            if (!(await askReauth())) throw new ApiError('비밀번호 확인을 취소해서 하지 않았어요.', 'CANCELLED', 0);
+            return send();
+        }
+    }
+
+    /** 비밀번호를 받아 POST /api/admin/reauth. 맞으면 true, 취소하면 false. 틀리면 창에 알리고 다시 묻는다 */
+    function askReauth() {
+        const dialog = $('reauth-dialog');
+        const password = $('reauth-password');
+        const message = $('reauth-message');
+        message.textContent = '';
+        return new Promise((resolve) => {
+            const ask = () => {
+                password.value = '';
+                dialog.showModal();
+                password.focus();
+            };
+            const onClose = async () => {
+                const value = password.value;
+                password.value = ''; // 비밀번호는 화면에 남겨 두지 않는다
+                if (dialog.returnValue !== 'ok') {
+                    dialog.removeEventListener('close', onClose);
+                    resolve(false);
+                    return;
+                }
+                try {
+                    await Api.post('/api/admin/reauth', { password: value });
+                    dialog.removeEventListener('close', onClose);
+                    resolve(true);
+                } catch (e) {
+                    message.textContent = e.message; // 틀림 · 너무 많이 틀림
+                    ask();
+                }
+            };
+            dialog.addEventListener('close', onClose);
+            ask();
+        });
+    }
+
+    $('reauth-form').addEventListener('submit', (e) => {
+        if (e.submitter && e.submitter.value === 'ok' && !$('reauth-password').value) {
+            e.preventDefault();
+            $('reauth-password').focus();
+        }
+    });
 
     // ---------- 확인 창 ----------
 
@@ -265,7 +323,7 @@
         const input = await askSanction(m);
         if (!input) return;
         await run(async () => {
-            await Api.post(`/api/admin/members/${m.id}/sanctions`, input);
+            await write(() => Api.post(`/api/admin/members/${m.id}/sanctions`, input));
             await loadMembers();
         }, `${m.loginId} 에게 ${SANCTION[input.type]}을(를) 걸었어요.`);
     }
@@ -275,7 +333,7 @@
             '되돌릴 수 없어요. 아이디·이메일·닉네임은 보관되고, 모든 기기에서 로그아웃돼요.', true, true);
         if (answer === null) return;
         await run(async () => {
-            await Api.post(`/api/admin/members/${m.id}/withdraw`, { reason: answer.reason, adminPassword: answer.password });
+            await write(() => Api.post(`/api/admin/members/${m.id}/withdraw`, { reason: answer.reason, adminPassword: answer.password }));
             await loadMembers();
         }, `${m.loginId} 을(를) 탈퇴시켰어요.`);
     }
@@ -302,7 +360,7 @@
         const reason = (await askReason(`제재 해제: ${s.loginId}`, sanctionText(s), false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
-            await Api.post(`/api/admin/sanctions/${s.id}/lift`, { reason });
+            await write(() => Api.post(`/api/admin/sanctions/${s.id}/lift`, { reason }));
             await loadSanctions();
         }, '제재를 해제했어요.');
     }
@@ -362,7 +420,7 @@
         const reason = (await askReason('글 삭제', p.content.slice(0, 100), false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
-            await Api.post(`/api/admin/posts/${p.id}/delete`, { reason });
+            await write(() => Api.post(`/api/admin/posts/${p.id}/delete`, { reason }));
             await loadPosts();
         }, '글을 지웠어요.');
     }
@@ -371,7 +429,7 @@
         const reason = (await askReason('댓글 삭제', c.content.slice(0, 100), false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
-            await Api.post(`/api/admin/comments/${c.id}/delete`, { reason });
+            await write(() => Api.post(`/api/admin/comments/${c.id}/delete`, { reason }));
             box.hidden = true;
             await toggleComments(p, box);
         }, '댓글을 지웠어요.');
@@ -421,7 +479,7 @@
         const reason = (await askReason('탈퇴 보관 지우기', `${chosen.size}개. 지우면 그 아이디·이메일·닉네임으로 다시 가입할 수 있어요.`, false))?.reason ?? null;
         if (reason === null) return;
         await run(async () => {
-            await Api.request('DELETE', '/api/admin/withdrawn-members', { ids: [...chosen] });
+            await write(() => Api.request('DELETE', '/api/admin/withdrawn-members', { ids: [...chosen] }));
             await loadWithdrawn();
         }, '지웠어요.');
     });

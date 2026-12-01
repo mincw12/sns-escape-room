@@ -134,6 +134,21 @@
     </form>
 </dialog>
 
+<!-- 관리자 비밀번호 다시 확인: 바꾸는 작업 전에 서버가 요구하면 (ADMIN_014). 확인하면 10분 동안 다시 묻지 않는다 -->
+<dialog class="admin-dialog" id="reauth-dialog">
+    <form method="dialog" id="reauth-form">
+        <h2 class="section-title">관리자 비밀번호 확인</h2>
+        <p class="board-desc">바꾸는 작업을 하려면 비밀번호를 다시 확인해요. 확인하면 10분 동안 다시 묻지 않아요.</p>
+        <label for="reauth-password">관리자 비밀번호</label>
+        <input type="password" id="reauth-password" maxlength="100" autocomplete="current-password">
+        <p class="message message-error" id="reauth-message" role="alert"></p>
+        <div class="row admin-dialog-actions">
+            <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
+            <button type="submit" value="ok" class="btn btn-primary">확인</button>
+        </div>
+    </form>
+</dialog>
+
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/admin.js}"></script>

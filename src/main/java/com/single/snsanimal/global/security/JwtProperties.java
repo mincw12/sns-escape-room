@@ -17,6 +17,10 @@ public record JwtProperties(
         boolean cookieSecure
 ) {
     public JwtProperties {
+        // 운영(prod)은 기본값 없이 ${JWT_SECRET} 만 받는다. 환경 변수가 없으면 이 글자가 그대로 들어온다
+        if (secret != null && secret.contains("${")) {
+            throw new IllegalStateException("JWT 서명 키가 없습니다. 환경 변수 JWT_SECRET 에 32바이트 이상의 비밀 값을 넣어 주세요.");
+        }
         // HS256 은 키가 256비트(32바이트) 이상이어야 안전하다. 짧으면 앱이 아예 뜨지 않게 막는다.
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("app.jwt.secret 은 32바이트 이상이어야 합니다.");

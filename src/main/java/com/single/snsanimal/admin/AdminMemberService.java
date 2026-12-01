@@ -3,7 +3,6 @@ package com.single.snsanimal.admin;
 import com.single.snsanimal.admin.dto.AdminMemberResponse;
 import com.single.snsanimal.admin.dto.PageResponse;
 import com.single.snsanimal.admin.dto.SanctionResponse;
-import com.single.snsanimal.auth.LoginAttemptLimiter;
 import com.single.snsanimal.auth.RefreshTokenRepository;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
@@ -19,7 +18,6 @@ import com.single.snsanimal.stage.StageProgressRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,8 +50,7 @@ public class AdminMemberService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final WithdrawalService withdrawalService;
     private final AdminActionLogRepository adminActionLogRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final LoginAttemptLimiter attemptLimiter;
+    private final AdminReauth adminReauth;
     private final Clock clock;
 
     // ---------- 조회 ----------
@@ -93,7 +90,7 @@ public class AdminMemberService {
     /**
      * 제재. days = 1 / 7 / 30, null = 영구. 계정 정지면 모든 기기에서 로그아웃시킨다
      * (이미 받은 Access 토큰은 최대 30분 남지만 재발급이 막히고, 글쓰기는 요청마다 DB 로 확인해서 바로 막힌다).
-     * 계정 정지·영구 제재는 관리자 본인 비밀번호를 다시 확인한다.
+     * 계정 정지·영구 제재는 관리자 본인 비밀번호를 이번 요청에서 다시 확인하고, 기간이 있는 글쓰기 금지는 최근 10분 안의 확인으로 된다 (AdminReauth).
      */
     @Transactional
     public SanctionResponse sanction(Long adminId, Long memberId, SanctionType type, Integer days, String reason,
@@ -103,7 +100,11 @@ public class AdminMemberService {
         }
         Member target = manageable(adminId, memberId);
         if (type == SanctionType.SUSPEND || days == null) {
-            confirmAdminPassword(adminId, adminPassword);
+            adminReauth.confirm(adminId, adminPassword); // 계정 정지·영구 제재: 이번 요청의 비밀번호로 꼭 확인
+        } else if (adminPassword != null && !adminPassword.isEmpty()) {
+            adminReauth.confirm(adminId, adminPassword);
+        } else {
+            adminReauth.assertConfirmed(adminId);        // 기간이 있는 글쓰기 금지: 최근 10분 안에 확인했으면 된다
         }
         Member admin = memberRepository.getReferenceById(adminId);
         LocalDateTime now = now();
@@ -141,7 +142,7 @@ public class AdminMemberService {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         Member target = manageable(adminId, memberId);
-        confirmAdminPassword(adminId, adminPassword);
+        adminReauth.confirm(adminId, adminPassword); // 되돌릴 수 없는 작업: 이번 요청의 비밀번호로 꼭 확인
         String before = target.getLoginId() + " / " + target.getNickname(); // 익명화되기 전 값을 기록에 남긴다
         withdrawalService.forceWithdraw(target);
         log(memberRepository.getReferenceById(adminId), AdminActionLog.Action.FORCE_WITHDRAW,
@@ -149,21 +150,6 @@ public class AdminMemberService {
     }
 
     // ---------------------------------------------------------------------
-
-    /**
-     * 위험한 작업 전에 관리자 본인 비밀번호를 다시 확인한다. 자리를 비운 관리자 PC 나 훔친 토큰만으로는 할 수 없게 한다.
-     * 틀리면 PASSWORD_MISMATCH, 15분에 5번 틀리면 그 관리자는 잠시 막힌다 (비밀번호 대입 방지, LOGIN_TOO_MANY_ATTEMPTS)
-     */
-    private void confirmAdminPassword(Long adminId, String rawPassword) {
-        String key = LoginAttemptLimiter.reauthKey(adminId);
-        attemptLimiter.assertAllowed(key, LoginAttemptLimiter.MAX_FAILURES_PER_REAUTH);
-        String hash = member(adminId).getPassword();
-        if (rawPassword == null || rawPassword.isEmpty() || hash == null || !passwordEncoder.matches(rawPassword, hash)) {
-            attemptLimiter.recordFailure(key);
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
-        }
-        attemptLimiter.reset(key);
-    }
 
     /** 관리할 수 있는 회원: 있고, 탈퇴하지 않았고, 관리자가 아니다 (자기 자신 포함) */
     private Member manageable(Long adminId, Long memberId) {

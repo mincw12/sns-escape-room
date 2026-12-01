@@ -38,6 +38,7 @@ import java.util.List;
 
 /**
  * /api/admin/** 는 ADMIN 만 (SecurityConfig). 바꾼 작업은 작업 기록에 남긴다 (정답·진상 값은 빼고).
+ * 바꾸는 API 라서 먼저 POST /api/admin/reauth 로 관리자 비밀번호를 다시 확인해야 한다 (10분 유지, 아니면 ADMIN_014).
  * 원고(story/)는 공개 저장소에 없으므로, 배포 서버에서 Swagger 로 방마다 아래 순서로 넣는다:
  * 내용(content) → 정답(answers) → 이미지가 있으면 이미지(images) → 바다거북 스프면 진상·예상 질문표(turtle-soup) → 대화가 있으면 대본(dialogue)
  */

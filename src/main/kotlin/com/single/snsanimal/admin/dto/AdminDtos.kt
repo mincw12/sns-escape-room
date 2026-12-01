@@ -225,6 +225,18 @@ data class AnswerBlanksRequest(
     val blanks: List<List<String>>?,
 )
 
+/** 관리자 비밀번호 다시 확인 (바꾸는 관리자 작업 전, 10분 유지) */
+data class AdminReauthRequest(
+    @field:NotBlank(message = "비밀번호를 입력해주세요.")
+    @field:Size(max = 100)
+    val password: String?,
+)
+
+data class AdminReauthResponse(
+    /** 확인이 유지되는 시각 (서울 기준) */
+    val validUntil: LocalDateTime,
+)
+
 /** 콘텐츠 등록 결과 (원고 내용은 다시 돌려주지 않는다) */
 data class StageContentResultResponse(
     val stageId: Long,
