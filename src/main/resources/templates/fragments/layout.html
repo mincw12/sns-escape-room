@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- 두 테마를 직접 지원한다고 알려서, 브라우저 강제 다크 모드(삼성 인터넷·크롬 안드로이드)가 화면을 뒤집지 않게 한다 -->
     <meta name="color-scheme" content="light dark">
-    <title th:text="${title} + ' · snsAnimal'">snsAnimal</title>
+    <title th:text="${title} + ' · 열세 시'">열세 시</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <!-- 화면을 그리기 전에 다크/라이트를 정하려고 defer 없이 head 에서 부른다 -->
     <script th:src="@{/js/theme.js}"></script>
@@ -24,8 +24,30 @@
 <header th:fragment="header(active)" class="site-header">
     <div class="site-header-inner">
         <a th:href="@{/}" class="logo">
-            <span class="logo-mark" aria-hidden="true">🐾</span>
-            <span>snsAnimal</span>
+            <!-- 로고 마크: 눈금이 13개인 시계판 (보통 시계는 12개. 아는 사람만 알아채는 표시) -->
+            <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <g stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+                    <line x1="12" y1="3.4" x2="12" y2="5.2"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(27.69 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(55.38 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(83.08 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(110.77 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(138.46 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(166.15 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(193.85 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(221.54 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(249.23 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(276.92 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(304.62 12 12)"/>
+                    <line x1="12" y1="3.4" x2="12" y2="5.2" transform="rotate(332.31 12 12)"/>
+                </g>
+                <g stroke="currentColor" stroke-linecap="round">
+                    <line x1="12" y1="12" x2="12" y2="7.2" stroke-width="1.8"/>
+                    <line x1="12" y1="12" x2="15.6" y2="13.8" stroke-width="1.4"/>
+                </g>
+            </svg>
+            <span>열세 시</span>
         </a>
         <div class="site-header-actions">
             <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
