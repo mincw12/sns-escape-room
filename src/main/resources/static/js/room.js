@@ -259,11 +259,27 @@
         message.className = `message message-${kind}`;
     }
 
+    /** 바다거북 스프의 진상: '진상 보기'를 누르면 펼치고, 다시 누르면 접는다. 진상은 맞힌 응답에만 온다 */
+    function renderTruth(truth) {
+        $('truth-box').hidden = !truth;
+        if (!truth) return;
+        const toggle = $('truth-toggle');
+        $('truth-body').textContent = truth;
+        toggle.addEventListener('click', () => {
+            const open = $('truth-text').hidden;
+            $('truth-text').hidden = !open;
+            toggle.setAttribute('aria-expanded', String(open));
+            toggle.textContent = open ? '진상 접기' : '🔍 진상 보기';
+        });
+    }
+
+    /** 맞혔을 때: 탈출 안내 + (바다거북 스프면) 진상 보기 + 보상 토스트 (1부 작업명세 2-3) */
     function showSuccess(result) {
         clearTimeout(resetTimer);
         form.hidden = true;
         $('dialogue').hidden = true;
         $('soup').hidden = true;
+        renderTruth(result.truth);
         $('answer-success-title').textContent = `🎉 정답! ${Stages.name(stage)}를 탈출했어요.`;
         showText('muse-solved', result.museSolved && `뮤즈: “${result.museSolved}”`);
         if (result.nextStage) {

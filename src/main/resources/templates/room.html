@@ -109,11 +109,19 @@
                 <p class="message" id="answer-message" role="status"></p>
             </form>
 
-            <!-- 맞혔을 때 -->
+            <!-- 맞혔을 때. 바다거북 스프면 '진상 보기'로 진상을 펼친다 (1부 작업명세 2-3, 진상은 맞힌 응답에만 온다) -->
             <div class="answer-success" id="answer-success" hidden>
                 <p class="answer-success-title" id="answer-success-title"></p>
                 <p class="muse-say" id="muse-solved" hidden></p>
                 <p class="board-desc" id="answer-success-desc"></p>
+                <div class="truth-box" id="truth-box" hidden>
+                    <button type="button" class="btn btn-secondary" id="truth-toggle"
+                            aria-expanded="false" aria-controls="truth-text">🔍 진상 보기</button>
+                    <div class="truth-text" id="truth-text" hidden>
+                        <p class="truth-label">이런 일이 있었어요</p>
+                        <p class="truth-body" id="truth-body"></p>
+                    </div>
+                </div>
                 <button type="button" class="btn btn-primary" id="answer-next">다음 방으로</button>
             </div>
         </section>

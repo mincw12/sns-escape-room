@@ -110,11 +110,13 @@ public class RoomService {
         answerAttemptRepository.save(AnswerAttempt.of(progress.getMember(), stage, judged.submitted(), judged.correct()));
 
         if (!judged.correct()) {
-            return new AnswerResultResponse(false, attemptStatus(progress, used + 1, now), null, null, null);
+            return new AnswerResultResponse(false, attemptStatus(progress, used + 1, now), null, null, null, null);
         }
         StageResponse next = escape(progress, stage, now);
         // 보상은 따로 저장하지 않는다: 탈출 기록이 곧 보관함이다. 화면 알림(토스트)용으로 무엇을 받았는지만 알려 준다
-        return new AnswerResultResponse(true, null, stage.getMuseSolved(), next, inventoryService.rewardOf(stage));
+        // 진상은 맞힌 사람에게만, 이 응답에서 처음 공개한다 (1부 작업명세 2-3)
+        String truth = stage.isTurtleSoup() ? stage.getTruth() : null;
+        return new AnswerResultResponse(true, null, stage.getMuseSolved(), next, inventoryService.rewardOf(stage), truth);
     }
 
     /** 판정 결과. submitted = 제출 기록에 남길 원문 */

@@ -961,6 +961,35 @@ input[readonly] {
     margin-bottom: 12px;
 }
 
+/* 바다거북 스프 진상: '진상 보기'로 펼친다. 긴 글이라 왼쪽 정렬로 읽기 쉽게 */
+.truth-box {
+    margin-bottom: 12px;
+}
+
+.truth-text {
+    margin-top: 10px;
+    padding: 12px 14px;
+    text-align: left;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.truth-label {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.truth-body {
+    margin: 0;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .room-done {
     text-align: center;
 }

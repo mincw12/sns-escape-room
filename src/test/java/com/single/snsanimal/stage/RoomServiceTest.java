@@ -330,6 +330,34 @@ class RoomServiceTest {
         assertThat(roomService.submit(1L, "달빛").getReward()).isSameAs(card);
     }
 
+    @Test
+    void 바다거북_스프를_맞히면_진상을_공개한다() {
+        ReflectionTestUtils.setField(first, "stageType", StageType.TURTLE_SOUP);
+        ReflectionTestUtils.setField(first, "truth", "여행객은 캠핑 참가자였다.");
+        givenLocked(progress(null));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        assertThat(roomService.submit(1L, "달빛").getTruth()).isEqualTo("여행객은 캠핑 참가자였다.");
+    }
+
+    @Test
+    void 틀리면_진상을_담지_않는다() {
+        ReflectionTestUtils.setField(first, "stageType", StageType.TURTLE_SOUP);
+        ReflectionTestUtils.setField(first, "truth", "여행객은 캠핑 참가자였다.");
+        givenLocked(progress(null));
+
+        assertThat(roomService.submit(1L, "별빛").getTruth()).isNull();
+    }
+
+    @Test
+    void 바다거북_스프가_아닌_방은_진상이_없다() {
+        ReflectionTestUtils.setField(first, "truth", "남아 있던 값");
+        givenLocked(progress(null));
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+
+        assertThat(roomService.submit(1L, "달빛").getTruth()).isNull();
+    }
+
     // ---------- 빈칸 정답 ----------
 
     private static StageAnswerRepository.BlankAnswer blank(int no, String answer) {

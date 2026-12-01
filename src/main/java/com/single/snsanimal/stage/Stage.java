@@ -55,7 +55,7 @@ public class Stage {
     @Column(length = 1000)
     private String museSolved;
 
-    /** 바다거북 스프의 진상. 서버에서만 쓴다 (AI 판정관 프롬프트). 어떤 응답에도 담지 않는다 */
+    /** 바다거북 스프의 진상. 판정관(AI 프롬프트)에 쓰고, 맞힌 정답 제출 응답에서만 공개한다 (방 조회·질문 응답에는 담지 않는다) */
     @Column(columnDefinition = "TEXT")
     private String truth;
 

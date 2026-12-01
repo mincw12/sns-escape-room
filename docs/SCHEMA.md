@@ -56,7 +56,7 @@
 | 3 | `PUT /api/admin/stages/{id}/turtle-soup` | 2·4·6단계만: 진상, 예상 질문표 (판정 `YES`/`NO`/`IRRELEVANT`/`UNANSWERABLE`) |
 | 4 | `PUT /api/admin/stages/{id}/dialogue` | 대화가 있는 방: 대본 `steps: [{muse: [...], replies: [...]}]`. 마지막 단계만 replies 가 비어 있다. `{nickname}` 치환 |
 
-- **진상(`stage.truth`)** 은 판정관에게만 넘기고 어떤 응답에도 담지 않는다. 뮤즈의 '풀었을 때' 말은 탈출 응답에만 담는다.
+- **진상(`stage.truth`)** 은 판정관에게 넘기고, 방 조회·질문 응답에는 담지 않는다. 바다거북 스프를 **맞힌 정답 제출 응답에만** `truth` 로 담는다 (2026-12-02). 뮤즈의 '풀었을 때' 말도 탈출 응답에만 담는다.
 - **대화 진행:** `stage_progress.dialogue_step` 만 저장한다. 서버는 지금 단계까지의 대사만 내려주므로 대본 뒷부분(튜토리얼은 정답 포함)이 미리 노출되지 않는다.
   플레이어가 고른 문장은 저장하지 않고 화면이 브라우저에 기억한다.
 - **정답 비교:** 등록값과 제출값 모두 NFKC · 공백 제거 · 소문자 · **끝 문장부호 제거** 뒤 Java 에서 비교한다 (`AnswerNormalizer`). 정답 판정은 `filter_only = FALSE` 표기만, 스포 필터는 모든 표기를 쓴다.

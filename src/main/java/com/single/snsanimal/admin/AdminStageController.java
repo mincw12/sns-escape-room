@@ -96,7 +96,7 @@ public class AdminStageController {
     }
 
     @Operation(summary = "바다거북 스프: 진상·예상 질문표", description = """
-            2·4·6단계만 (ROOM_004). 진상은 판정관에게만 쓰이고 응답에 담기지 않는다. 통째로 바꾼다.
+            2·4·6단계만 (ROOM_004). 진상은 판정관이 쓰고, 맞힌 사람의 정답 제출 응답에서만 공개된다. 통째로 바꾼다.
             questionAutocomplete = true 면 질문 자동완성 방(2단계): 질문은 parentNo 질문을 물어야 열린다 (연쇄 해금).
             parentNo 는 앞 번호이고 답이 YES 인 질문이어야 한다 (ADMIN_005).
             keywords = 열쇠 낱말. 자동완성 방에서는 질문마다 하나 이상 (그 낱말을 쳐야 질문이 뜬다, ADMIN_012)""")
