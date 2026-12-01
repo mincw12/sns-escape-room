@@ -47,7 +47,8 @@
     }
 
     const stage = room.stage;
-    MetaWords.init(room.words); // 7단계 단어: 밝은 모드에서만 화면 가운데 둘레에 그린다
+    // 7단계: 돌리는 시계 + 둘레 단어 (단어는 밝은 모드에서만)
+    if (isFinale) MetaClock.init($('meta-clock'), room.words);
     $('room-stage').textContent = Stages.caption(stage);
     $('room-title').textContent = Stages.name(stage);
     $('puzzle-text').textContent = room.puzzle; // 줄바꿈은 CSS(pre-wrap)로 살린다
@@ -299,7 +300,7 @@
         }
         // 7단계를 깨면 강제 다크를 풀고 사용자가 고른 테마로 돌아간다. 단어도 지운다
         if (isFinale) {
-            MetaWords.clear();
+            MetaClock.clear();
             Theme.release();
         }
     }

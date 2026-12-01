@@ -15,7 +15,7 @@
 | `V5__create_stage_reward.sql` | 방 보상(`stage_reward`: 방마다 하나, CARD 바늘 카드 `hand` / PICTURE 그 방 1번 이미지 + 시계 시각 `clock_time`). 회원별 보관함은 저장하지 않고 탈출 기록(`stage_progress` ESCAPED)으로 계산. 내용은 7단계 풀이 재료라 시드에 넣지 않고 관리자 API 로 |
 | `V6__add_answer_blanks.sql` | 빈칸 정답: `stage.answer_template`(화면에 보일 문장, 빈칸 자리 `{1}` `{2}` …, 정답 값 없음), `stage_answer.blank_no`(몇 번째 빈칸의 허용 표현인지, 0 = 문장 전체 정답·필터 전용 단어). UNIQUE 를 `(stage_id, blank_no, filter_only, answer)` 로. 빈칸 표현은 흔한 말이 많아 스포 필터에 쓰지 않는다 |
 | `V7__add_keywords.sql` | 열쇠 낱말 자동완성: `stage_expected_question.keywords`, `stage_dialogue.keywords`(REPLY 만). 쉼표로 이은 낱말(하나에 20자, 다섯 개까지). 친 말에 이 낱말이 들어 있어야 그 문장이 자동완성에 뜬다 |
-| `V8__add_meta_puzzle.sql` | 7단계 메타 퍼즐: `stage_reward.clock_x · clock_y · clock_radius`(그림 속 시계 중심·반지름, 그림 크기 대비 0~1 → 확대 화면에서 시계를 화면 정가운데에), `stage_word`(확대 원 둘레 단어: 각도 12시 0° 시계방향, 거리 = 확대 원 반지름 대비). 정답·오답·가짜 구분은 저장하지 않는다. 시드 없이 관리자 API 로 |
+| `V8__add_meta_puzzle.sql` | 7단계 메타 퍼즐: `stage_reward.clock_x · clock_y · clock_radius`(그림 속 시계 중심·반지름, 그림 크기 대비 0~1. 2026-12-02 부터 화면에서 쓰지 않음 — 보관함은 그림 전체 확대), `stage_word`(7단계 방의 돌리는 시계 둘레 단어: 각도 12시 0° 시계방향. 거리는 2026-12-02 부터 화면에서 쓰지 않음 — 한 고리에 방사형). 정답·오답·가짜 구분은 저장하지 않는다. 시드 없이 관리자 API 로 |
 | `V9__add_post_title_and_view.sql` | 전체 게시판 글 게시판 형식: `post.title`(전체 게시판 글만, 필수 50자는 서비스에서 확인, 1부 채팅방 글은 NULL. 이미 있던 글은 본문 첫 줄 30자로 채움), `post_view`(조회 기록, UNIQUE(post_id, member_id) → 한 사람당 한 번, 조회수 = 행 수, 작성자 본인은 남기지 않음) |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.

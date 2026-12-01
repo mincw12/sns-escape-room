@@ -58,6 +58,8 @@
                 <!-- 방 이미지 (처음부터 보인다). 이미지는 로그인 토큰이 필요해서 room.js 가 받아 blob URL 로 넣는다 -->
                 <div class="puzzle-images" id="puzzle-images" hidden></div>
                 <p class="puzzle-question" id="puzzle-question" hidden></p>
+                <!-- 7단계: 시침·분침·초침을 끌어서 돌리는 시계. 둘레 단어는 밝은 모드에서만 (meta-clock.js) -->
+                <div class="meta-clock" id="meta-clock" hidden></div>
 
                 <!-- 힌트: 하나씩 연다 -->
                 <div class="hints" id="hints" hidden>
@@ -143,7 +145,7 @@
 <script th:src="@{/js/stages.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/inventory.js}"></script>
-<script th:src="@{/js/meta-words.js}"></script>
+<script th:src="@{/js/meta-clock.js}"></script>
 <script th:src="@{/js/keywords.js}"></script>
 <script th:src="@{/js/room-dialogue.js}"></script>
 <script th:src="@{/js/room-soup.js}"></script>

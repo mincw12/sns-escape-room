@@ -1517,10 +1517,8 @@ textarea:focus {
 }
 
 /*
-   확대: 화면 정가운데 (명세 8-1). 7단계에서 둘레에 단어(.meta-words)가 오므로
-   - 그림은 화면 짧은 변의 48% 원(반지름 24%, inventory.js ZOOM_RATIO)으로, 정확히 화면 중심에 둔다
-   - 이름과 닫기 버튼은 위쪽 막대에 둔다 (그림 아래에 두면 단어와 겹친다)
-   - 배경은 테마 배경색으로 덮는다 (밝은 모드에서 단어 글자가 잘 보이게)
+   보관함 그림 확대: 그림 전체를 화면 가운데에 크게 (2026-12-02, 시계만 둥글게 자르던 방식에서 바뀜).
+   이름과 닫기 버튼은 위쪽 막대에 둔다
 */
 .inventory-zoom {
     position: fixed;
@@ -1561,37 +1559,92 @@ textarea:focus {
 
 .inventory-zoom-figure img {
     display: block;
-    width: 48vmin;
-    height: 48vmin;
+    width: min(92vw, calc(88vh - 64px));
+    height: min(92vw, calc(88vh - 64px));
     object-fit: contain;
     background: var(--color-surface);
     border-radius: 8px;
 }
 
-/* 시계 위치가 있는 그림: 시계 중심이 원의 중심 (크기·배경 위치는 inventory.js 가 계산) */
-.zoom-circle {
-    border-radius: 50%;
-    background-color: var(--color-surface);
-    background-repeat: no-repeat;
-    box-shadow: var(--shadow);
+/* 7단계 시계 (명세 8, meta-clock.js): 시침·분침·초침을 끌어서 돌린다. 상자 = 정사각형, 시계판은 가운데 지름 48% */
+.meta-clock {
+    position: relative;
+    width: min(100%, 380px);
+    aspect-ratio: 1;
+    margin: 8px auto 4px;
 }
 
-/* 7단계 단어 (명세 8-3): 모두 같은 글꼴·크기·색. 확대 화면 위에 보이고 클릭을 막지 않는다 */
+.meta-clock-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none; /* 바늘을 끄는 동안 화면이 스크롤되지 않게 */
+}
+
+.meta-clock-face {
+    fill: var(--color-surface);
+    stroke: var(--color-text);
+    stroke-width: 1.6;
+}
+
+.meta-clock-tick {
+    stroke: var(--color-muted);
+    stroke-width: 0.8;
+}
+
+.meta-clock-tick.is-major {
+    stroke: var(--color-text);
+    stroke-width: 1.6;
+}
+
+.meta-clock-pin {
+    fill: var(--color-text);
+}
+
+.meta-hand {
+    cursor: grab;
+    outline: none;
+}
+
+.meta-hand.is-dragging {
+    cursor: grabbing;
+}
+
+.meta-hand-hit {
+    stroke: transparent;
+    stroke-width: 14;
+    stroke-linecap: round;
+}
+
+.meta-hand-line {
+    stroke: var(--color-text);
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+.meta-hand-second .meta-hand-line {
+    stroke: var(--color-error);
+}
+
+/* 키보드로 고른 바늘 · 끄는 중인 바늘 */
+.meta-hand:focus-visible .meta-hand-line,
+.meta-hand.is-dragging .meta-hand-line {
+    stroke: var(--color-primary);
+}
+
+/*
+   7단계 둘레 단어 (명세 8-3): 시계판 바깥 고리에 방사형으로 (SVG text, 크기는 viewBox 단위라 시계와 같이 커지고 작아진다).
+   모두 같은 글꼴·크기·색. 바늘 조작을 막지 않는다
+*/
 .meta-words {
-    position: fixed;
-    inset: 0;
-    z-index: 55;
     pointer-events: none;
 }
 
 .meta-word {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    font-size: 14px;
+    font-size: 6.4px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-    color: var(--color-text);
+    letter-spacing: 0.06em;
+    fill: var(--color-text);
 }
 
 /* 7단계 정답칸: 글자 하나씩 (명세 8-5) */
