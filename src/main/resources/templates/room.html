@@ -77,10 +77,10 @@
                 </form>
             </section>
 
-            <!-- 바다거북 스프 (2·4·6단계): 예/아니오 질문 -->
-            <section class="soup" id="soup" hidden aria-label="뮤즈에게 질문하기">
-                <h2 class="section-title">뮤즈에게 질문하기</h2>
-                <p class="board-desc section-desc">예나 아니오로 답할 수 있게 물어봐 주세요.</p>
+            <!-- 바다거북 스프 (2·4·6단계): 예/아니요 질문. 답하는 이(뮤즈 / 판정관 ver.3)는 room-soup.js 가 서버 값으로 채운다 -->
+            <section class="soup" id="soup" hidden aria-labelledby="soup-title">
+                <h2 class="section-title" id="soup-title">질문하기</h2>
+                <p class="board-desc section-desc">예 또는 아니요로 답할 수 있게 물어 주세요.</p>
                 <!-- 질문 자동완성 방(2단계)에서만 보인다: 뜨는 질문 중에서만 고를 수 있다 -->
                 <p class="hint" id="soup-mode" hidden>문제에 나온 낱말을 치면 물어볼 수 있는 질문이 떠요. 질문을 하면 새 질문이 열려요.</p>
                 <form class="row soup-form" id="soup-form" novalidate>

@@ -134,7 +134,7 @@ class AdminStageServiceTest {
     void 부모_질문은_앞_번호이고_답이_예여야_한다() {
         given(stageRepository.findById(1L)).willReturn(Optional.of(turtleSoup()));
 
-        // 부모가 '아니오' → 영영 열리지 않는다
+        // 부모가 '아니요' → 영영 열리지 않는다
         assertThatThrownBy(() -> adminStageService.updateTurtleSoup(1L, "진상", List.of(
                 q("여행객이 있었나요?", Verdict.NO, null), q("여행객이 늦었나요?", Verdict.NO, 1)), true))
                 .isInstanceOf(BusinessException.class)

@@ -13,7 +13,7 @@ public interface TurtleSoupJudge {
     /**
      * @param truth    진상 (서버에만 있는 값)
      * @param expected 예상 질문표
-     * @return 판정. 판정하지 못하면 empty (기록하지 않고 "다른 말로 물어봐 주세요"로 안내한다)
+     * @return 판정. 판정하지 못하면 empty (기록하지 않고 "예 또는 아니요로 답할 수 있게 다시 물어 주세요"로 안내한다)
      */
     Optional<Verdict> judge(String truth, List<ExpectedQuestion> expected, String question);
 }

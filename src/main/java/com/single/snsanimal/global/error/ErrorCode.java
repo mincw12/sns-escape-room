@@ -36,7 +36,7 @@ public enum ErrorCode {
     ANSWER_NOT_READY(HttpStatus.CONFLICT, "ROOM_002", "아직 이 방의 정답이 준비되지 않았어요. 나중에 다시 시도해주세요."),
     ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_003", "시도 횟수를 모두 썼어요. 초기화 시각 이후에 다시 제출해주세요."),
     NOT_TURTLE_SOUP(HttpStatus.BAD_REQUEST, "ROOM_004", "이 방에서는 질문할 수 없어요."),
-    JUDGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "ROOM_005", "뮤즈가 이 질문은 판단하지 못했어요. 예나 아니오로 답할 수 있게 다른 말로 물어봐 주세요."),
+    JUDGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "ROOM_005", "예 또는 아니요로 답할 수 있게 다시 물어 주세요."),
     QUESTION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ROOM_010", "오늘은 이 방에서 질문을 모두 썼어요. 내일 다시 물어봐 주세요."),
     QUESTION_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "ROOM_011", "이 방에서는 자동완성으로 뜨는 질문만 할 수 있어요. 질문칸에 글자를 쳐서 골라 주세요."),
     IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_012", "이 방에 그 이미지가 없어요."),

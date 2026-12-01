@@ -151,7 +151,7 @@ data class TurtleSoupAskRequest(
 data class TurtleSoupAnswerResponse(
     val question: String,
     val verdict: Verdict,
-    /** 뮤즈가 하는 말 ("예" / "아니오" / "상관없음" / "그건 답할 수 없어요") */
+    /** 화면에 보이는 답 ("예" / "아니요" / "상관없습니다" / "답할 수 없습니다") */
     val verdictText: String,
     val askedAt: LocalDateTime,
 )
@@ -165,6 +165,7 @@ data class QuestionLimitResponse(
 /**
  * 이 방에서 한 질문 목록 + 오늘 남은 질문.
  * 질문 자동완성 방(2단계)이면 autocomplete = true, limit = null (하루 제한 없음), availableQuestions = 지금 물을 수 있는 질문 글.
+ * judge = 답하는 이의 이름 (2단계 "뮤즈", 4·6단계 "판정관 ver.3").
  * 판정은 묻기 전에는 담지 않는다
  */
 data class TurtleSoupHistoryResponse(
@@ -172,6 +173,7 @@ data class TurtleSoupHistoryResponse(
     val limit: QuestionLimitResponse?,
     val autocomplete: Boolean,
     val availableQuestions: List<SuggestionResponse>,
+    val judge: String,
 )
 
 /** 질문 결과 + 오늘 남은 질문 (자동완성 방은 null) + 질문한 뒤 물을 수 있는 질문 (자동완성 방만, 새로 열린 질문 포함) */

@@ -1,6 +1,7 @@
 /**
  * 바다거북 스프 (2·4·6단계, PLAN.md 5-6). room.html 의 #soup 영역. room.js 가 RoomSoup.start() 를 부른다.
- * 뮤즈는 예 / 아니오 / 상관없음 / 그건 답할 수 없어요 중 하나로만 답한다. 진상은 서버에만 있다.
+ * 예 / 아니요 / 상관없습니다 / 답할 수 없습니다 중 하나로만 답한다. 진상은 서버에만 있다.
+ * 답하는 이(judge)는 서버가 정한다: 2단계(질문 연습 방) = 뮤즈, 4·6단계 = 판정관 ver.3
  * - 보통 방 (4·6단계): 자유롭게 질문한다. 단계마다 하루 30번 (자정에 초기화). 판정하지 못한 질문은 세지 않는다
  * - 질문 자동완성 방 (2단계 = 질문 연습 방): 서버가 준 '열린' 질문(availableQuestions) 중에서만 고른다.
  *   친 말에 그 질문의 열쇠 낱말이 들어 있을 때만 뜬다 (keywords.js). 아무것도 안 치면 안 뜬다.
@@ -126,6 +127,7 @@ const RoomSoup = (() => {
         try {
             const history = await Api.get('/api/rooms/current/questions');
             autocomplete = history.autocomplete;
+            $('soup-title').textContent = `${history.judge}에게 질문하기`;
             list.replaceChildren(...history.questions.map(row));
             renderLimit(history.limit);
             if (autocomplete) {

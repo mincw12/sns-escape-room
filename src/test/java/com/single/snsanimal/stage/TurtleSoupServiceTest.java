@@ -103,7 +103,7 @@ class TurtleSoupServiceTest {
         givenTable();
         givenSaveSetsTime();
 
-        assertThat(service.ask(1L, "뮤즈가 한 일인가요?").getAnswer().getVerdictText()).isEqualTo("그건 답할 수 없어요");
+        assertThat(service.ask(1L, "뮤즈가 한 일인가요?").getAnswer().getVerdictText()).isEqualTo("답할 수 없습니다");
     }
 
     @Test
@@ -153,12 +153,13 @@ class TurtleSoupServiceTest {
         assertThat(history.getLimit().getMax()).isEqualTo(30);
         assertThat(history.getLimit().getRemaining()).isEqualTo(23);
         assertThat(history.getAutocomplete()).isFalse();
+        assertThat(history.getJudge()).isEqualTo("판정관 ver.3");
         assertThat(history.getAvailableQuestions()).isEmpty(); // 보통 방은 질문 목록을 보여 주지 않는다
     }
 
     // ---------- 질문 자동완성 방: 연쇄 해금 (2단계, PLAN.md 5-6) ----------
 
-    /** 1 연락을 받았나요(예) ─ 2 문자였나요(예) ─ 3 딸과 관련이 있나요(예). 4 날씨(상관없음)는 처음부터 */
+    /** 1 연락을 받았나요(예) ─ 2 문자였나요(예) ─ 3 딸과 관련이 있나요(예). 4 날씨(상관없습니다)는 처음부터 */
     private void givenChainTable() {
         ReflectionTestUtils.setField(stage, "questionAutocomplete", true);
         given(expectedQuestionRepository.findByStage(2L)).willReturn(List.of(
@@ -184,6 +185,7 @@ class TurtleSoupServiceTest {
         TurtleSoupHistoryResponse history = service.history(1L);
 
         assertThat(history.getAutocomplete()).isTrue();
+        assertThat(history.getJudge()).isEqualTo("뮤즈");
         assertThat(history.getLimit()).isNull();
         assertThat(history.getAvailableQuestions()).extracting(SuggestionResponse::getText).containsExactly("연락을 받고 나갔나요?", "날씨와 관련이 있나요?");
         assertThat(history.getAvailableQuestions().get(0).getKeywords()).containsExactly("연락", "나갔"); // 화면이 이 낱말로 띄운다

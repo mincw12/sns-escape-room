@@ -39,6 +39,10 @@ public class TurtleSoupService {
     /** 보통 방에서 단계마다 하루에 할 수 있는 질문 수 */
     public static final int DAILY_QUESTION_LIMIT = 30;
 
+    /** 답하는 이 (1부 작업명세 2-1): 질문 연습 방(2단계)은 뮤즈, 보통 방(4·6단계)은 뮤즈가 만든 AI 판정관 */
+    static final String MUSE = "뮤즈";
+    static final String JUDGE = "판정관 ver.3";
+
     private final StageProgressRepository stageProgressRepository;
     private final ExpectedQuestionRepository expectedQuestionRepository;
     private final TurtleSoupQuestionRepository turtleSoupQuestionRepository;
@@ -53,9 +57,9 @@ public class TurtleSoupService {
         List<TurtleSoupAnswerResponse> answers = asked.stream().map(TurtleSoupService::toResponse).toList();
         if (stage.isQuestionAutocomplete()) {
             List<ExpectedQuestion> table = expectedQuestionRepository.findByStage(stage.getId());
-            return new TurtleSoupHistoryResponse(answers, null, true, available(table, asked));
+            return new TurtleSoupHistoryResponse(answers, null, true, available(table, asked), MUSE);
         }
-        return new TurtleSoupHistoryResponse(answers, limit(askedToday(memberId, stage.getId())), false, List.of());
+        return new TurtleSoupHistoryResponse(answers, limit(askedToday(memberId, stage.getId())), false, List.of(), JUDGE);
     }
 
     /**
