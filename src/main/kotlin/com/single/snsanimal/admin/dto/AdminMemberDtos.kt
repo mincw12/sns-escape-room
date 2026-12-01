@@ -94,6 +94,8 @@ data class AdminPostResponse(
     val authorId: Long,
     val authorLoginId: String,
     val authorNickname: String,
+    /** 제목 (전체 게시판 글만) */
+    val title: String?,
     val content: String,
     val spoiler: Boolean,
     val createdAt: LocalDateTime,

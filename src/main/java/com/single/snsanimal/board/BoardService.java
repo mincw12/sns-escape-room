@@ -3,7 +3,10 @@ package com.single.snsanimal.board;
 import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.board.dto.LikeResponse;
+import com.single.snsanimal.admin.dto.PageResponse;
+import com.single.snsanimal.board.dto.PostDetailResponse;
 import com.single.snsanimal.board.dto.PostResponse;
+import com.single.snsanimal.board.dto.PostSummaryResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.global.security.AuthMember;
@@ -18,6 +21,8 @@ import com.single.snsanimal.stage.StageType;
 import com.single.snsanimal.stage.dto.StageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +34,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * 게시판: 내 게시판 목록 · 피드 · 글 쓰기/수정/삭제 · 좋아요.
+ * 게시판: 내 게시판 목록 · 피드(채팅방) · 목록·상세(전체 게시판) · 글 쓰기/수정/삭제 · 좋아요.
  * 게시판은 전체 게시판, 1부 채팅방의 단계별 채팅방, 후기 채팅방 (BoardRef, PLAN.md 6장).
  * 모든 작업 전에 BoardAccessPolicy 로 "그 게시판에 들어갈 수 있는지" 확인한다.
  */
@@ -43,6 +48,7 @@ public class BoardService {
 
     private final PostRepository postRepository;
     private final PostLikeRepository postLikeRepository;
+    private final PostViewRepository postViewRepository;
     private final MemberRepository memberRepository;
     private final StageRepository stageRepository;
     private final StageProgressRepository stageProgressRepository;
@@ -95,20 +101,51 @@ public class BoardService {
     }
 
     /**
-     * 글 쓰기. 단계별 채팅방에서 그 단계를 이미 깬 사람의 글은 자동으로 스포글이 된다 (PLAN.md 6-2).
-     * 스포 규칙 필터: 전체 게시판 = 모든 방 정답, 단계별 채팅방 = 진행 중인 사람의 글에만 그 방 정답,
-     * 후기 채팅방 = 걸지 않음 (다 깬 사람만 들어온다)
+     * 전체 게시판 목록 (글 게시판 형식, 번호 페이지, 최신순).
+     * @param page 0부터. 범위를 넘으면 빈 목록 + 전체 쪽수 (화면이 마지막 쪽으로 옮긴다)
+     */
+    public PageResponse<PostSummaryResponse> allBoardPage(Long memberId, int page) {
+        accessPolicy.assertCanAccess(memberId, BoardRef.all());
+        Page<Post> found = postRepository.findAllBoardPage(PageRequest.of(Math.max(page, 0), DEFAULT_PAGE_SIZE));
+        return new PageResponse<>(assembler.summaries(found.getContent(), memberId),
+                found.getNumber(), found.getSize(), found.getTotalElements(), found.getTotalPages());
+    }
+
+    /**
+     * 글 상세. 전체 게시판 글이면 조회 기록을 남긴다 (한 사람당 한 번, 작성자 본인 제외) → 조회수.
+     * 1부 채팅방 글은 조회수를 세지 않는다 (viewCount = 0)
      */
     @Transactional
-    public PostResponse write(Long memberId, BoardRef board, String content) {
+    public PostDetailResponse detail(Long memberId, Long postId) {
+        Post post = findAccessiblePost(memberId, postId);
+        long views = 0;
+        if (post.isAllBoard()) {
+            if (!post.isWrittenBy(memberId)) {
+                postViewRepository.insertIfAbsent(postId, memberId, now());
+            }
+            views = postViewRepository.countByPostId(postId);
+        }
+        return new PostDetailResponse(assembler.post(post, memberId), views);
+    }
+
+    /**
+     * 글 쓰기. 단계별 채팅방에서 그 단계를 이미 깬 사람의 글은 자동으로 스포글이 된다 (PLAN.md 6-2).
+     * 스포 규칙 필터: 전체 게시판 = 모든 방 정답 (제목·본문), 단계별 채팅방 = 진행 중인 사람의 글에만 그 방 정답,
+     * 후기 채팅방 = 걸지 않음 (다 깬 사람만 들어온다)
+     * @param title 전체 게시판은 필수 (TITLE_REQUIRED). 1부 채팅방은 무시한다
+     */
+    @Transactional
+    public PostResponse write(Long memberId, BoardRef board, String title, String content) {
         accessPolicy.assertCanAccess(memberId, board);
         sanctionPolicy.assertCanWrite(memberId); // 관리자 제재 (글쓰기 금지·계정 정지)
         Member author = memberRepository.getReferenceById(memberId);
         String text = content.strip();
         Post post = switch (board.type()) {
             case ALL -> {
+                String heading = requireTitle(title);
+                spoilerFilter.assertNoSpoiler(null, heading);
                 spoilerFilter.assertNoSpoiler(null, text);
-                yield Post.writeToAllBoard(author, text);
+                yield Post.writeToAllBoard(author, heading, text);
             }
             case STAGE -> {
                 boolean spoiler = accessPolicy.hasCleared(memberId, board.stageId());
@@ -122,18 +159,29 @@ public class BoardService {
         return assembler.post(postRepository.save(post), memberId);
     }
 
-    /** 수정은 작성자 본인만. 게시판 접근 권한도 다시 확인한다 */
+    /** 수정은 작성자 본인만. 게시판 접근 권한도 다시 확인한다. 전체 게시판 글은 제목도 같이 (필수) */
     @Transactional
-    public PostResponse edit(Long memberId, Long postId, String content) {
+    public PostResponse edit(Long memberId, Long postId, String title, String content) {
         Post post = findAccessiblePost(memberId, postId);
         if (!post.isWrittenBy(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR);
         }
         sanctionPolicy.assertCanWrite(memberId);
         String text = content.strip();
+        String heading = post.isAllBoard() ? requireTitle(title) : null;
+        if (heading != null) {
+            assertNoSpoiler(post, heading);
+        }
         assertNoSpoiler(post, text); // 고치면서 정답을 넣을 수도 있다
-        post.edit(text, now());
+        post.edit(heading, text, now());
         return assembler.post(post, memberId);
+    }
+
+    private static String requireTitle(String title) {
+        if (title == null || title.isBlank()) {
+            throw new BusinessException(ErrorCode.TITLE_REQUIRED);
+        }
+        return title.strip();
     }
 
     /** 삭제는 작성자 본인 또는 관리자 (관리자는 게시판 접근 권한이 없어도 삭제 가능) */

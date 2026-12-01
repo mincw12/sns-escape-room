@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('전체 게시판')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('board')}"></div>
+
+<!--
+    전체 게시판 글 상세 (/board/{id}). 제목 · 작성자 · 작성일 · 조회수 · 본문 · 좋아요 · 댓글, 내 글이면 수정·삭제.
+    여는 순간 서버가 조회 기록을 남긴다 (한 사람당 한 번, 작성자 본인 제외).
+    내용은 board-post.js 가 /api/posts/{id} 로 받아서 그린다. 글·댓글은 textContent 로만 넣는다 (XSS 방지)
+-->
+<main class="page">
+    <div class="feed-wrap">
+        <a class="btn-text board-back" id="back-link" href="/">← 목록</a>
+
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+        <p class="feed-empty muted" id="post-loading">불러오는 중…</p>
+
+        <article class="post board-post" id="post" hidden>
+            <header class="board-post-header">
+                <h1 class="board-post-title" id="post-title"></h1>
+                <div class="post-header">
+                    <span class="post-avatar" id="post-avatar" aria-hidden="true"></span>
+                    <div class="post-meta">
+                        <span class="post-author" id="post-author"></span>
+                        <span class="post-time" id="post-time"></span>
+                        <span class="post-time" id="post-views"></span>
+                    </div>
+                    <div class="post-owner-actions" id="owner-actions" hidden>
+                        <button type="button" class="btn-text" id="edit-open">수정</button>
+                        <button type="button" class="btn-text btn-text-danger" id="post-delete">삭제</button>
+                    </div>
+                </div>
+            </header>
+
+            <p class="post-content board-post-content" id="post-content"></p>
+
+            <form class="post-edit board-write" id="edit-form" novalidate hidden>
+                <label for="edit-title" class="sr-only">제목</label>
+                <input id="edit-title" maxlength="50" placeholder="제목" autocomplete="off">
+                <label for="edit-content" class="sr-only">내용</label>
+                <textarea id="edit-content" maxlength="500" rows="6"></textarea>
+                <div class="post-edit-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="edit-cancel">취소</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="edit-save">저장</button>
+                </div>
+            </form>
+
+            <footer class="post-actions">
+                <button type="button" class="post-action" id="like" aria-pressed="false">
+                    <span id="like-icon" aria-hidden="true">♡</span> <span id="like-count">0</span>
+                </button>
+                <span class="post-action board-comment-total">
+                    <span aria-hidden="true">💬</span> <span id="comment-count">0</span>
+                </span>
+            </footer>
+
+            <section class="comments" aria-label="댓글">
+                <ul class="comment-list" id="comment-list"></ul>
+                <button type="button" class="btn-text" id="comments-more" hidden>댓글 더보기</button>
+                <form class="comment-form" id="comment-form" novalidate>
+                    <input type="text" maxlength="300" placeholder="댓글 달기" id="comment-input" aria-label="댓글">
+                    <button type="submit" class="btn btn-primary btn-sm">등록</button>
+                </form>
+            </section>
+        </article>
+    </div>
+</main>
+
+<template id="comment-template">
+    <li class="comment">
+        <span class="comment-avatar" data-role="avatar" aria-hidden="true"></span>
+        <div class="comment-body">
+            <span class="comment-author" data-role="author"></span>
+            <span class="comment-time" data-role="time"></span>
+            <button type="button" class="btn-text btn-text-danger" data-role="delete" hidden>삭제</button>
+            <p class="comment-content" data-role="content"></p>
+        </div>
+    </li>
+</template>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/board-format.js}"></script>
+<script th:src="@{/js/board-post.js}"></script>
+</body>
+</html>

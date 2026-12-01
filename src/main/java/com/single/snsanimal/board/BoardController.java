@@ -7,7 +7,10 @@ import com.single.snsanimal.board.dto.CommentResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.board.dto.LikeResponse;
 import com.single.snsanimal.board.dto.PostRequest;
+import com.single.snsanimal.admin.dto.PageResponse;
+import com.single.snsanimal.board.dto.PostDetailResponse;
 import com.single.snsanimal.board.dto.PostResponse;
+import com.single.snsanimal.board.dto.PostSummaryResponse;
 import com.single.snsanimal.global.security.AuthMember;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -55,20 +58,22 @@ public class BoardController {
     // ---------- 전체 게시판 ----------
     // "/boards/all/..." 이 "/boards/{stageId}/..." 보다 구체적인 경로라 Spring 이 이쪽을 먼저 고른다
 
-    @Operation(summary = "전체 게시판 피드", description = "1단계를 깬 회원 누구나. 최신순, 다음 묶음은 cursor = nextCursor")
+    @Operation(summary = "전체 게시판 목록", description = """
+            글 게시판 형식: 제목 · 작성자 · 댓글 수 · 조회수 · 작성일 (본문은 상세에서). 1단계를 깬 회원 누구나.
+            최신순, 한 쪽 20개. page 는 0부터 (범위를 넘으면 빈 목록 + totalPages)""")
     @GetMapping("/boards/all/posts")
-    public FeedResponse allBoardFeed(@AuthenticationPrincipal AuthMember me,
-                                     @RequestParam(required = false) Long cursor,
-                                     @RequestParam(required = false) Integer size) {
-        return boardService.feed(me.memberId(), BoardRef.all(), cursor, size, false);
+    public PageResponse<PostSummaryResponse> allBoardPage(@AuthenticationPrincipal AuthMember me,
+                                                          @RequestParam(defaultValue = "0") int page) {
+        return boardService.allBoardPage(me.memberId(), page);
     }
 
-    @Operation(summary = "전체 게시판 글 쓰기", description = "본문만, 500자까지. 모든 방의 정답으로 스포 필터 (BOARD_006)")
+    @Operation(summary = "전체 게시판 글 쓰기", description = """
+            제목(필수, 50자, BOARD_008) + 본문(500자). 제목·본문 모두 모든 방의 정답으로 스포 필터 (BOARD_006)""")
     @PostMapping("/boards/all/posts")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse writeToAllBoard(@AuthenticationPrincipal AuthMember me,
                                         @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.all(), request.getContent());
+        return boardService.write(me.memberId(), BoardRef.all(), request.getTitle(), request.getContent());
     }
 
     // ---------- 1부 채팅방: 후기 채팅방 ----------
@@ -86,7 +91,7 @@ public class BoardController {
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse writeToReview(@AuthenticationPrincipal AuthMember me, @PathVariable Integer partNo,
                                       @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.review(partNo), request.getContent());
+        return boardService.write(me.memberId(), BoardRef.review(partNo), null, request.getContent());
     }
 
     // ---------- 1부 채팅방: 단계별 채팅방 ----------
@@ -106,6 +111,14 @@ public class BoardController {
 
     // ---------- 글 ----------
 
+    @Operation(summary = "글 상세", description = """
+            제목·본문·좋아요·댓글 수 + 조회수. 전체 게시판 글은 연 사람의 조회 기록을 남긴다
+            (한 사람당 한 번, 작성자 본인 제외). 1부 채팅방 글은 viewCount = 0. 숨겨진 글·못 들어가는 게시판 글은 BOARD_002·001""")
+    @GetMapping("/posts/{postId}")
+    public PostDetailResponse detail(@AuthenticationPrincipal AuthMember me, @PathVariable Long postId) {
+        return boardService.detail(me.memberId(), postId);
+    }
+
     @Operation(summary = "단계별 채팅방 글 쓰기", description = """
             본문만, 500자까지. 그 단계를 이미 깼으면 자동으로 스포글이 된다.
             진행 중인 사람의 글에는 그 방 정답으로 스포 필터 (BOARD_006)""")
@@ -113,14 +126,14 @@ public class BoardController {
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse write(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                               @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.stage(stageId), request.getContent());
+        return boardService.write(me.memberId(), BoardRef.stage(stageId), null, request.getContent());
     }
 
-    @Operation(summary = "글 수정", description = "작성자 본인만")
+    @Operation(summary = "글 수정", description = "작성자 본인만. 전체 게시판 글은 제목도 같이 보낸다 (필수)")
     @PatchMapping("/posts/{postId}")
     public PostResponse edit(@AuthenticationPrincipal AuthMember me, @PathVariable Long postId,
                              @Valid @RequestBody PostRequest request) {
-        return boardService.edit(me.memberId(), postId, request.getContent());
+        return boardService.edit(me.memberId(), postId, request.getTitle(), request.getContent());
     }
 
     @Operation(summary = "글 삭제", description = "작성자 본인 또는 관리자")

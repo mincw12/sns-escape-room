@@ -385,7 +385,7 @@
         const li = el('li', null, 'admin-post');
         const where = p.board === 'STAGE' ? `${p.stageNo}단계 채팅방` : p.board === 'REVIEW' ? `${p.reviewPartNo}부 후기` : BOARD.ALL;
         const meta = el('p', `${where} · ${p.authorLoginId} (${p.authorNickname}) · ${fmt(p.createdAt)}${p.spoiler ? ' · 스포글' : ''}${p.editedAt ? ' · 수정됨' : ''}`, 'muted');
-        const body = el('p', p.content, 'admin-post-content');
+        const body = el('p', p.title ? `[${p.title}] ${p.content}` : p.content, 'admin-post-content');
         const comments = el('ul', null, 'admin-comments');
         comments.hidden = true;
         const actions = el('div', null, 'admin-actions');

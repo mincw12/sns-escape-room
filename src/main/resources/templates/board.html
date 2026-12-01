@@ -4,7 +4,11 @@
 <body>
 <div th:replace="~{fragments/layout :: header('board')}"></div>
 
-<!-- 전체 게시판 (첫 화면 "/"). 단계별 대화는 1부 채팅방(MVP 5번)에서 한다 -->
+<!--
+    전체 게시판 (첫 화면 "/"). 글 게시판 형식: 제목 [댓글 수] · 작성자 · 작성일 · 조회수, 번호 페이지 (?page=N, 1부터).
+    제목을 누르면 글 상세 (/board/{id}). 단계별 대화는 1부 채팅방(피드 형식)에서 한다.
+    내용은 board.js 가 /api 로 받아서 그린다. 제목·닉네임은 textContent 로만 넣는다 (XSS 방지)
+-->
 <main class="page">
     <div class="feed-wrap">
         <section class="board-header">
@@ -13,15 +17,47 @@
                 <h1 class="board-title">전체 게시판</h1>
                 <p class="board-desc">모든 방 사람들이 함께 쓰는 게시판이에요.</p>
             </div>
+            <button type="button" class="btn btn-primary btn-sm board-write-toggle" id="write-toggle"
+                    aria-expanded="false" aria-controls="write-form">글쓰기</button>
         </section>
 
-        <div th:replace="~{fragments/feed :: feed('모든 방 사람들에게 이야기해 보세요')}"></div>
+        <form class="composer board-write" id="write-form" novalidate hidden>
+            <label for="write-title" class="sr-only">제목</label>
+            <input id="write-title" maxlength="50" placeholder="제목" autocomplete="off">
+            <label for="write-content" class="sr-only">내용</label>
+            <textarea id="write-content" maxlength="500" rows="6" placeholder="모든 방 사람들에게 이야기해 보세요. 정답은 쓰지 말아 주세요."></textarea>
+            <div class="composer-footer">
+                <span class="char-count" id="write-count">0 / 500</span>
+                <div class="board-write-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="write-cancel">취소</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="write-submit" disabled>올리기</button>
+                </div>
+            </div>
+        </form>
+
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+
+        <table class="board-table" id="board-table">
+            <thead>
+            <tr>
+                <th scope="col" class="col-title">제목</th>
+                <th scope="col" class="col-author">작성자</th>
+                <th scope="col" class="col-date">작성일</th>
+                <th scope="col" class="col-views">조회</th>
+            </tr>
+            </thead>
+            <tbody id="board-rows"></tbody>
+        </table>
+        <p class="feed-empty muted" id="board-empty" hidden>아직 글이 없어요. 첫 글을 남겨 보세요!</p>
+        <p class="feed-empty muted" id="board-loading" hidden>불러오는 중…</p>
+
+        <nav class="pager" id="pager" aria-label="쪽 번호"></nav>
     </div>
 </main>
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
-<script th:src="@{/js/feed.js}"></script>
+<script th:src="@{/js/board-format.js}"></script>
 <script th:src="@{/js/board.js}"></script>
 </body>
 </html>

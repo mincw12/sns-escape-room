@@ -3,6 +3,7 @@ package com.single.snsanimal.board;
 import com.single.snsanimal.board.dto.AuthorResponse;
 import com.single.snsanimal.board.dto.CommentResponse;
 import com.single.snsanimal.board.dto.PostResponse;
+import com.single.snsanimal.board.dto.PostSummaryResponse;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
@@ -37,6 +38,7 @@ public class BoardViewAssembler {
     private final StageProgressRepository stageProgressRepository;
     private final PostLikeRepository postLikeRepository;
     private final CommentRepository commentRepository;
+    private final PostViewRepository postViewRepository;
 
     public List<PostResponse> posts(List<Post> posts, Long viewerId) {
         return posts(posts, viewerId, false);
@@ -61,6 +63,7 @@ public class BoardViewAssembler {
                     post.getId(),
                     stageId,
                     author(post.getMember(), progresses.latest.get(authorId)),
+                    post.getTitle(),
                     post.getContent(),
                     post.getCreatedAt(),
                     post.getEditedAt(),
@@ -76,6 +79,29 @@ public class BoardViewAssembler {
 
     public PostResponse post(Post post, Long viewerId) {
         return posts(List.of(post), viewerId).get(0);
+    }
+
+    /**
+     * 전체 게시판 목록 줄 (제목 [댓글 수] · 작성자 · 작성일 · 조회수). 본문·좋아요는 담지 않는다.
+     * 한 페이지 기준: 작성자 진행 1번 + 댓글 수 1번 + 조회수 1번 (글 개수와 무관).
+     * 전체 게시판 글에는 스포글·숨김이 없어서 가림 계산은 하지 않는다
+     */
+    public List<PostSummaryResponse> summaries(List<Post> posts, Long viewerId) {
+        if (posts.isEmpty()) {
+            return List.of();
+        }
+        List<Long> postIds = posts.stream().map(Post::getId).toList();
+        Progresses progresses = progresses(posts.stream().map(p -> p.getMember().getId()).toList(), viewerId);
+        Map<Long, Long> commentCounts = toMap(commentRepository.countByPostIds(postIds, viewerId, false));
+        Map<Long, Long> viewCounts = toMap(postViewRepository.countByPostIds(postIds));
+        return posts.stream().map(post -> new PostSummaryResponse(
+                post.getId(),
+                post.getTitle(),
+                author(post.getMember(), progresses.latest.get(post.getMember().getId())),
+                commentCounts.getOrDefault(post.getId(), 0L),
+                viewCounts.getOrDefault(post.getId(), 0L),
+                post.getCreatedAt(),
+                post.isWrittenBy(viewerId))).toList();
     }
 
     public List<CommentResponse> comments(List<Comment> comments, Long viewerId) {

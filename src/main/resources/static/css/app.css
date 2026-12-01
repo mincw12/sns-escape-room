@@ -1646,3 +1646,170 @@ textarea:focus {
 .chat-suggest-empty:hover {
     background: none;
 }
+
+/* ---------- 전체 게시판: 글 게시판 형식 (목록 · 상세, 2026-12-02) ---------- */
+.board-write-toggle {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.board-write {
+    display: grid;
+    gap: 8px;
+}
+
+.board-write-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.board-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    font-size: 14px;
+}
+
+.board-table th {
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-muted);
+    text-align: center;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.board-table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--color-border);
+    text-align: center;
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.board-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.board-table .col-title {
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+}
+
+.board-table td.col-title a {
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.board-table tr.is-mine td.col-title a {
+    font-weight: 700;
+}
+
+.board-comment-count {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.board-table .col-views {
+    font-variant-numeric: tabular-nums;
+}
+
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    margin: 16px 0;
+}
+
+.pager-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.pager-btn[aria-current="page"] {
+    color: #fff;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    opacity: 1;
+    cursor: default;
+}
+
+.pager-btn:disabled:not([aria-current]) {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.board-back {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-size: 14px;
+}
+
+.board-post-header {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.board-post-title {
+    margin: 0 0 12px;
+    font-size: 20px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.board-post-content {
+    min-height: 80px;
+}
+
+.board-comment-total {
+    cursor: default;
+}
+
+/* 좁은 화면: 표 대신 줄마다 "제목 / 작성자 · 작성일 · 조회 N" 두 줄 */
+@media (max-width: 560px) {
+    .board-table thead {
+        display: none;
+    }
+
+    .board-table tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        padding: 12px;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .board-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .board-table td {
+        padding: 0;
+        border: 0;
+        font-size: 12px;
+    }
+
+    .board-table td.col-title {
+        flex-basis: 100%;
+        font-size: 15px;
+    }
+
+    .board-table td.col-views::before {
+        content: attr(data-label) " ";
+    }
+}

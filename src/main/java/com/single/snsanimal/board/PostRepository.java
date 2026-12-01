@@ -58,9 +58,24 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Post> findAllBoardFeed(@Param("cursor") Long cursor, Limit limit);
 
     /**
+     * 전체 게시판 목록 (글 게시판 형식, 번호 페이지). 최신순.
+     * 번호 페이지는 "전체 몇 쪽"을 보여 줘야 해서 COUNT 쿼리가 하나 더 든다 (채팅방 피드는 커서라 안 든다).
+     * OFFSET 은 뒤쪽 페이지일수록 느려지지만, 전체 게시판 글 수(수천 개 이하)에서는 문제 되지 않는다
+     */
+    @Query(value = """
+            select p from Post p join fetch p.member
+            where p.stage is null and p.reviewPartNo is null and p.deletedAt is null
+            order by p.id desc
+            """, countQuery = """
+            select count(p) from Post p
+            where p.stage is null and p.reviewPartNo is null and p.deletedAt is null
+            """)
+    org.springframework.data.domain.Page<Post> findAllBoardPage(org.springframework.data.domain.Pageable pageable);
+
+    /**
      * 관리자 게시글 목록 (PLAN.md 4장): 지워지지 않은 글 전부 — 숨김 글(진행 중에 쓰고 작성자가 깬 글)도 포함, 최신순.
      * kind = ALL / STAGE / REVIEW / null(전부), memberId = 작성자 (null = 전부),
-     * pattern = 본문 검색 (부르는 쪽이 %, _ 를 이스케이프하고 앞뒤에 % 를 붙임, null = 전부)
+     * pattern = 본문·제목 검색 (부르는 쪽이 %, _ 를 이스케이프하고 앞뒤에 % 를 붙임, null = 전부)
      */
     @Query(value = """
             select p from Post p join fetch p.member m left join fetch p.stage
@@ -70,7 +85,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                    or (:kind = 'STAGE' and p.stage is not null)
                    or (:kind = 'REVIEW' and p.reviewPartNo is not null))
               and (:memberId is null or m.id = :memberId)
-              and (:pattern is null or p.content like :pattern escape '\\')
+              and (:pattern is null or p.content like :pattern escape '\\' or p.title like :pattern escape '\\')
             order by p.id desc
             """, countQuery = """
             select count(p) from Post p
@@ -80,7 +95,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                    or (:kind = 'STAGE' and p.stage is not null)
                    or (:kind = 'REVIEW' and p.reviewPartNo is not null))
               and (:memberId is null or p.member.id = :memberId)
-              and (:pattern is null or p.content like :pattern escape '\\')
+              and (:pattern is null or p.content like :pattern escape '\\' or p.title like :pattern escape '\\')
             """)
     org.springframework.data.domain.Page<Post> findForAdmin(@Param("kind") String kind, @Param("memberId") Long memberId,
                                                            @Param("pattern") String pattern,

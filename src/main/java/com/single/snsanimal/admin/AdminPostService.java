@@ -98,7 +98,7 @@ public class AdminPostService {
         String board = p.getStage() != null ? "STAGE" : p.getReviewPartNo() != null ? "REVIEW" : "ALL";
         Member author = p.getMember();
         return new AdminPostResponse(p.getId(), board, p.getStage() == null ? null : p.getStage().getStageNo(),
-                p.getReviewPartNo(), author.getId(), author.getLoginId(), author.getNickname(), p.getContent(),
+                p.getReviewPartNo(), author.getId(), author.getLoginId(), author.getNickname(), p.getTitle(), p.getContent(),
                 p.isSpoiler(), p.getCreatedAt(), p.getEditedAt());
     }
 

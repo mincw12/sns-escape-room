@@ -5,6 +5,7 @@ import com.single.snsanimal.member.dto.SignupRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
 /**
  * 화면(Thymeleaf 템플릿)을 돌려주는 컨트롤러. 데이터 처리는 하지 않고,
@@ -18,6 +19,12 @@ public class PageController {
     @GetMapping("/")
     public String board() {
         return "board";
+    }
+
+    /** 전체 게시판 글 상세. 글 내용은 화면의 JS 가 /api/posts/{id} 로 받는다 */
+    @GetMapping("/board/{postId}")
+    public String boardPost(@PathVariable Long postId) {
+        return "board-post";
     }
 
     /** 방탈출: 지금 있는 방 (문제, 뮤즈와의 대화 / 바다거북 스프 질문, 정답 제출). 1단계를 깨기 전 첫 화면 */

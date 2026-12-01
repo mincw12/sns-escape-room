@@ -30,6 +30,7 @@ public enum ErrorCode {
     // 어떤 단어에 걸렸는지는 알리지 않는다 (전체 게시판에서 다른 방 정답이 드러나므로)
     SPOILER_BLOCKED(HttpStatus.BAD_REQUEST, "BOARD_006", "정답이 들어 있는 것 같아요. 다른 사람의 재미를 위해 다른 말로 써 주세요."),
     WRITE_BANNED(HttpStatus.FORBIDDEN, "BOARD_007", "관리자 제재로 지금은 글과 댓글을 쓸 수 없어요."),
+    TITLE_REQUIRED(HttpStatus.BAD_REQUEST, "BOARD_008", "제목을 입력해주세요."),
 
     // 방탈출
     NO_ROOM_IN_PROGRESS(HttpStatus.NOT_FOUND, "ROOM_001", "지금 진행 중인 방이 없어요."),

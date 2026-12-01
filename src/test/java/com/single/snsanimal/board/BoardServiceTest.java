@@ -4,6 +4,7 @@ import com.single.snsanimal.member.MemberSanctionRepository;
 import com.single.snsanimal.member.SanctionPolicy;
 import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
+import com.single.snsanimal.board.dto.PostResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.global.security.AuthMember;
@@ -26,6 +27,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
@@ -61,6 +64,7 @@ class BoardServiceTest {
 
     @Mock PostRepository postRepository;
     @Mock PostLikeRepository postLikeRepository;
+    @Mock PostViewRepository postViewRepository;
     @Mock MemberRepository memberRepository;
     @Mock StageRepository stageRepository;
     @Mock StageProgressRepository stageProgressRepository;
@@ -73,7 +77,7 @@ class BoardServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
-        boardService = new BoardService(postRepository, postLikeRepository, memberRepository, stageRepository,
+        boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository, stageRepository,
                 stageProgressRepository, new BoardAccessPolicy(stageProgressRepository),
                 new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
                 assembler, clock);
@@ -124,7 +128,7 @@ class BoardServiceTest {
     }
 
     private static Post allBoardPost(long id, long authorId) {
-        Post post = Post.writeToAllBoard(member(authorId), "전체 글 " + id);
+        Post post = Post.writeToAllBoard(member(authorId), "제목 " + id, "전체 글 " + id);
         ReflectionTestUtils.setField(post, "id", id);
         return post;
     }
@@ -190,7 +194,7 @@ class BoardServiceTest {
     @Test
     void 아직_못_간_단계의_채팅방은_피드도_글쓰기도_막힌다() {
         assertError(() -> boardService.feed(ME, BoardRef.stage(LATER_ROOM), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
-        assertError(() -> boardService.write(ME, BoardRef.stage(LATER_ROOM), "안녕"), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.write(ME, BoardRef.stage(LATER_ROOM), null, "안녕"), ErrorCode.BOARD_ACCESS_DENIED);
         verify(postRepository, never()).save(any());
     }
 
@@ -244,7 +248,7 @@ class BoardServiceTest {
     void 깬_단계의_채팅방에_쓴_글은_자동으로_스포글이고_스포_필터를_걸지_않는다() {
         givenICleared(ROOM);
 
-        boardService.write(ME, BoardRef.stage(ROOM), "정답은 등불이었어요");
+        boardService.write(ME, BoardRef.stage(ROOM), null, "정답은 등불이었어요");
 
         assertThat(savedPost().isSpoiler()).isTrue();
         verify(stageAnswerRepository, never()).findAnswersByStageId(anyLong());
@@ -254,8 +258,8 @@ class BoardServiceTest {
     void 진행_중인_사람의_글은_스포글이_아니고_그_방_정답으로_막는다() {
         given(stageAnswerRepository.findAnswersByStageId(ROOM)).willReturn(List.of("등불"));
 
-        assertError(() -> boardService.write(ME, BoardRef.stage(ROOM), "ㄷㅂ 아닐까?"), ErrorCode.SPOILER_BLOCKED);
-        boardService.write(ME, BoardRef.stage(ROOM), "버스일까?");
+        assertError(() -> boardService.write(ME, BoardRef.stage(ROOM), null, "ㄷㅂ 아닐까?"), ErrorCode.SPOILER_BLOCKED);
+        boardService.write(ME, BoardRef.stage(ROOM), null, "버스일까?");
 
         assertThat(savedPost().isSpoiler()).isFalse();
     }
@@ -277,7 +281,7 @@ class BoardServiceTest {
     void 관리자_제재_중이면_글을_쓸_수_없다() {
         given(memberSanctionRepository.existsActive(eq(ME), any(), any())).willReturn(true);
 
-        assertError(() -> boardService.write(ME, BoardRef.all(), "안녕"), ErrorCode.WRITE_BANNED);
+        assertError(() -> boardService.write(ME, BoardRef.all(), "제목", "안녕"), ErrorCode.WRITE_BANNED);
         verify(postRepository, never()).save(any());
     }
 
@@ -285,7 +289,7 @@ class BoardServiceTest {
     void 후기_채팅방은_스포_필터_없이_쓴다() {
         given(stageProgressRepository.hasClearedPart(ME, 1)).willReturn(true);
 
-        boardService.write(ME, BoardRef.review(1), "등불이었다니!");
+        boardService.write(ME, BoardRef.review(1), null, "등불이었다니!");
 
         assertThat(savedPost().getReviewPartNo()).isEqualTo(1);
         verify(stageAnswerRepository, never()).findAllAnswers();
@@ -295,22 +299,88 @@ class BoardServiceTest {
 
     @Test
     void 전체_게시판은_단계_검사_없이_읽고_쓸_수_있다() {
-        given(postRepository.findAllBoardFeed(eq(null), eq(Limit.of(21)))).willReturn(List.of(allBoardPost(1, OTHER)));
-        given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
+        given(postRepository.findAllBoardPage(any())).willReturn(new PageImpl<>(List.of(allBoardPost(1, OTHER))));
 
-        boardService.feed(ME, BoardRef.all(), null, 20, false);
-        boardService.write(ME, BoardRef.all(), "모두 안녕");
+        boardService.allBoardPage(ME, 0);
+        boardService.write(ME, BoardRef.all(), "  인사  ", "모두 안녕");
 
         verify(stageProgressRepository, never()).hasEnteredStageRoom(anyLong(), anyLong());
-        verify(postRepository).save(argThat(Post::isAllBoard));
+        verify(postRepository).save(argThat(p -> p.isAllBoard() && p.getTitle().equals("인사")));
+    }
+
+    @Test
+    void 전체_게시판_목록은_한_쪽_20개_최신순이고_음수_쪽은_첫_쪽으로() {
+        given(postRepository.findAllBoardPage(any())).willReturn(new PageImpl<>(List.of()));
+
+        boardService.allBoardPage(ME, -3);
+
+        verify(postRepository).findAllBoardPage(PageRequest.of(0, 20));
+    }
+
+    @Test
+    void 전체_게시판_글은_제목이_있어야_한다() {
+        assertError(() -> boardService.write(ME, BoardRef.all(), "   ", "본문"), ErrorCode.TITLE_REQUIRED);
+        assertError(() -> boardService.write(ME, BoardRef.all(), null, "본문"), ErrorCode.TITLE_REQUIRED);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void 채팅방_글은_제목을_보내도_저장하지_않는다() {
+        boardService.write(ME, BoardRef.stage(ROOM), "제목", "본문");
+
+        assertThat(savedPost().getTitle()).isNull();
     }
 
     @Test
     void 전체_게시판은_모든_방의_정답으로_막고_저장하지_않는다() {
         given(stageAnswerRepository.findAllAnswers()).willReturn(List.of("등불", "계단"));
 
-        assertError(() -> boardService.write(ME, BoardRef.all(), "계 단 이었어"), ErrorCode.SPOILER_BLOCKED);
+        assertError(() -> boardService.write(ME, BoardRef.all(), "제목", "계 단 이었어"), ErrorCode.SPOILER_BLOCKED);
+        assertError(() -> boardService.write(ME, BoardRef.all(), "답은 등불", "본문"), ErrorCode.SPOILER_BLOCKED); // 제목도
         verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void 전체_게시판_글을_고칠_때도_제목이_필요하다() {
+        Post mine = allBoardPost(10, ME);
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(mine));
+
+        assertError(() -> boardService.edit(ME, 10L, "", "고침"), ErrorCode.TITLE_REQUIRED);
+        boardService.edit(ME, 10L, "새 제목", "고침");
+
+        assertThat(mine.getTitle()).isEqualTo("새 제목");
+        assertThat(mine.getContent()).isEqualTo("고침");
+    }
+
+    // ---------- 글 상세 · 조회수 ----------
+
+    @Test
+    void 남의_전체_게시판_글을_열면_조회_기록을_남긴다() {
+        given(assembler.post(any(), eq(ME))).willReturn(org.mockito.Mockito.mock(PostResponse.class));
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(allBoardPost(10, OTHER)));
+        given(postViewRepository.countByPostId(10L)).willReturn(5L);
+
+        assertThat(boardService.detail(ME, 10L).getViewCount()).isEqualTo(5L);
+        verify(postViewRepository).insertIfAbsent(10L, ME, NOW); // 한 사람당 한 번은 DB 의 UNIQUE 가 보장
+    }
+
+    @Test
+    void 내_글을_내가_열면_조회수가_오르지_않는다() {
+        given(assembler.post(any(), eq(ME))).willReturn(org.mockito.Mockito.mock(PostResponse.class));
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(allBoardPost(10, ME)));
+
+        boardService.detail(ME, 10L);
+
+        verify(postViewRepository, never()).insertIfAbsent(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void 채팅방_글은_조회수를_세지_않는다() {
+        given(assembler.post(any(), eq(ME))).willReturn(org.mockito.Mockito.mock(PostResponse.class));
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, ROOM)));
+
+        assertThat(boardService.detail(ME, 10L).getViewCount()).isZero();
+        verify(postViewRepository, never()).insertIfAbsent(anyLong(), anyLong(), any());
     }
 
     @Test
@@ -360,7 +430,7 @@ class BoardServiceTest {
     @Test
     void 남의_글은_수정할_수_없다() {
         given(postRepository.findActiveById(10L)).willReturn(Optional.of(post(10, OTHER, ROOM)));
-        assertError(() -> boardService.edit(ME, 10L, "고침"), ErrorCode.NOT_AUTHOR);
+        assertError(() -> boardService.edit(ME, 10L, null, "고침"), ErrorCode.NOT_AUTHOR);
     }
 
     @Test
@@ -368,7 +438,7 @@ class BoardServiceTest {
         Post mine = post(10, ME, ROOM);
         given(postRepository.findActiveById(10L)).willReturn(Optional.of(mine));
 
-        boardService.edit(ME, 10L, "  고친 내용  ");
+        boardService.edit(ME, 10L, null, "  고친 내용  ");
 
         assertThat(mine.getContent()).isEqualTo("고친 내용");
         assertThat(mine.getEditedAt()).isEqualTo(NOW);
@@ -380,7 +450,7 @@ class BoardServiceTest {
         given(postRepository.findActiveById(10L)).willReturn(Optional.of(mine));
         given(stageAnswerRepository.findAnswersByStageId(ROOM)).willReturn(List.of("등불"));
 
-        assertError(() -> boardService.edit(ME, 10L, "사실 등.불"), ErrorCode.SPOILER_BLOCKED);
+        assertError(() -> boardService.edit(ME, 10L, null, "사실 등.불"), ErrorCode.SPOILER_BLOCKED);
         assertThat(mine.getContent()).isEqualTo("글 10");
     }
 
@@ -399,7 +469,7 @@ class BoardServiceTest {
     @Test
     void 지워진_글은_찾을_수_없다() {
         given(postRepository.findActiveById(10L)).willReturn(Optional.empty());
-        assertError(() -> boardService.edit(ME, 10L, "고침"), ErrorCode.POST_NOT_FOUND);
+        assertError(() -> boardService.edit(ME, 10L, null, "고침"), ErrorCode.POST_NOT_FOUND);
     }
 
     // ---------- 좋아요 ----------

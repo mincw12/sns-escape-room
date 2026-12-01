@@ -31,9 +31,10 @@ class BoardViewAssemblerTest {
     @Mock StageProgressRepository stageProgressRepository;
     @Mock PostLikeRepository postLikeRepository;
     @Mock CommentRepository commentRepository;
+    @Mock PostViewRepository postViewRepository;
 
     private BoardViewAssembler assembler() {
-        return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository);
+        return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository, postViewRepository);
     }
 
     private static Stage stage(long id, int stageNo) {
@@ -58,7 +59,7 @@ class BoardViewAssemblerTest {
     }
 
     private static Post post(long id, Member author, Stage board) {
-        Post post = board == null ? Post.writeToAllBoard(author, "글") : Post.writeToStage(board, author, "글", false);
+        Post post = board == null ? Post.writeToAllBoard(author, "제목", "글") : Post.writeToStage(board, author, "글", false);
         ReflectionTestUtils.setField(post, "id", id);
         // 실제로는 저장할 때 JPA Auditing 이 채우는 값
         ReflectionTestUtils.setField(post, "createdAt", NOW);

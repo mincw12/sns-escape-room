@@ -51,6 +51,8 @@ data class PostResponse(
     /** 글이 있는 단계별 채팅방의 단계 id. 전체 게시판·후기 채팅방 글이면 null */
     val stageId: Long?,
     val author: AuthorResponse,
+    /** 제목. 전체 게시판 글만, 1부 채팅방 글은 null */
+    val title: String?,
     val content: String,
     val createdAt: LocalDateTime,
     /** 수정한 적 없으면 null */
@@ -75,8 +77,14 @@ data class FeedResponse(
     val hasNext: Boolean,
 )
 
+/**
+ * 글 쓰기·수정. 전체 게시판은 제목 필수 (없으면 BOARD_008, 서비스에서 확인), 1부 채팅방은 제목을 쓰지 않는다 (보내도 무시)
+ */
 data class PostRequest(
-    @field:Schema(example = "오늘 산책하다 친구를 만났어요")
+    @field:Schema(example = "7단계 시계 다들 어떻게 보셨어요?")
+    @field:Size(max = 50, message = "제목은 50자까지 쓸 수 있어요.")
+    val title: String? = null,
+    @field:Schema(example = "오늘 처음 들어왔어요")
     @field:NotBlank(message = "내용을 입력해주세요.")
     @field:Size(max = 500, message = "글은 500자까지 쓸 수 있어요.")
     val content: String?,
@@ -110,4 +118,25 @@ data class CommentRequest(
 data class LikeResponse(
     val liked: Boolean,
     val likeCount: Long,
+)
+
+// ---------- 전체 게시판: 글 게시판 형식 (목록 → 상세) ----------
+
+/** 전체 게시판 목록의 한 줄: 제목 [댓글 수] · 작성자 · 작성일 · 조회수. 본문은 담지 않는다 (상세에서) */
+data class PostSummaryResponse(
+    val id: Long,
+    val title: String,
+    /** 작성자 칭호는 나중에 (PLAN.md 6-1, 예정) */
+    val author: AuthorResponse,
+    val commentCount: Long,
+    val viewCount: Long,
+    val createdAt: LocalDateTime,
+    /** 내가 쓴 글 (목록에서 표시용) */
+    val mine: Boolean,
+)
+
+/** 글 상세 (전체 게시판). 연 사람의 조회 기록을 남긴 뒤의 조회수 */
+data class PostDetailResponse(
+    val post: PostResponse,
+    val viewCount: Long,
 )

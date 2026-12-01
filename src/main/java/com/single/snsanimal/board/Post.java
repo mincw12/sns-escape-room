@@ -18,7 +18,8 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * 게시판의 글 (본문만 있는 SNS 피드 형태). 어느 게시판인지는 boardRef():
+ * 게시판의 글. 전체 게시판 글은 제목 + 본문 (글 게시판 형식, 조회수는 PostView), 1부 채팅방 글은 본문만 (피드 형식).
+ * 어느 게시판인지는 boardRef():
  * 전체 게시판 / 단계별 채팅방(stage) / 후기 채팅방(reviewPartNo).
  * 좋아요 수·댓글 수·숨김 여부는 필드로 두지 않고 조회할 때 계산한다
  * (단계 채팅방에서 진행 중에 쓴 글은 작성자가 그 단계를 깨면 다른 사람에게 숨겨진다 — PostRepository.findStageFeed).
@@ -29,6 +30,7 @@ import java.time.LocalDateTime;
 public class Post extends BaseTimeEntity {
 
     public static final int MAX_LENGTH = 500;
+    public static final int TITLE_MAX_LENGTH = 50;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,6 +49,10 @@ public class Post extends BaseTimeEntity {
     @JoinColumn(name = "member_id", nullable = false, updatable = false)
     private Member member;
 
+    /** 제목. 전체 게시판 글만 (필수). 1부 채팅방 글은 null */
+    @Column(length = TITLE_MAX_LENGTH)
+    private String title;
+
     @Column(nullable = false, length = MAX_LENGTH)
     private String content;
 
@@ -61,7 +67,8 @@ public class Post extends BaseTimeEntity {
 
     private LocalDateTime deletedAt;
 
-    private Post(Stage stage, Integer reviewPartNo, Member member, String content, boolean spoiler) {
+    private Post(Stage stage, Integer reviewPartNo, Member member, String title, String content, boolean spoiler) {
+        this.title = title;
         this.stage = stage;
         this.reviewPartNo = reviewPartNo;
         this.member = member;
@@ -71,17 +78,17 @@ public class Post extends BaseTimeEntity {
 
     /** 단계별 채팅방에 쓰기. spoiler = 작성자가 그 단계를 이미 깼는지 */
     public static Post writeToStage(Stage stage, Member member, String content, boolean spoiler) {
-        return new Post(stage, null, member, content, spoiler);
+        return new Post(stage, null, member, null, content, spoiler);
     }
 
     /** 후기 채팅방에 쓰기 */
     public static Post writeToReview(int partNo, Member member, String content) {
-        return new Post(null, partNo, member, content, false);
+        return new Post(null, partNo, member, null, content, false);
     }
 
-    /** 전체 게시판에 쓰기 */
-    public static Post writeToAllBoard(Member member, String content) {
-        return new Post(null, null, member, content, false);
+    /** 전체 게시판에 쓰기 (제목 필수) */
+    public static Post writeToAllBoard(Member member, String title, String content) {
+        return new Post(null, null, member, title, content, false);
     }
 
     public BoardRef boardRef() {
@@ -100,7 +107,9 @@ public class Post extends BaseTimeEntity {
         return stage == null ? null : stage.getId();
     }
 
-    public void edit(String content, LocalDateTime now) {
+    /** @param title 전체 게시판 글이면 새 제목, 1부 채팅방 글이면 null (제목 없음 그대로) */
+    public void edit(String title, String content, LocalDateTime now) {
+        this.title = title;
         this.content = content;
         this.editedAt = now;
     }
