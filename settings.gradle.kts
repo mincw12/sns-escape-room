@@ -1,1 +1,1 @@
-rootProject.name = "snsanimal"
+rootProject.name = "sns-escape-room"

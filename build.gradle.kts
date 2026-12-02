@@ -9,7 +9,7 @@ plugins {
 
 group = "com.single"
 version = "0.0.1-SNAPSHOT"
-description = "snsanimal"
+description = "열세 시 — SNS 방탈출"
 
 java {
     toolchain {
