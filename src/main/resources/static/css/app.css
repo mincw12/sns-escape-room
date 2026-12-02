@@ -115,29 +115,197 @@ a:hover {
     padding: 0 16px;
 }
 
+/*
+   메뉴 묶음: [방탈출] | [게시판 · 1부 채팅방]  ...  🌙 [닉네임 ▾]
+   묶음 사이는 얇은 세로선, 지금 화면은 아래 주황 밑줄
+*/
 .site-nav {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 0;
+    min-width: 0;
+    margin-right: auto;
+    margin-left: 12px;
     font-size: 14px;
 }
 
+.nav-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.nav-group + .nav-group {
+    margin-left: 8px;
+    padding-left: 8px;
+    border-left: 1px solid var(--color-border);
+}
+
 .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    height: 56px;
+    padding: 0 8px;
     color: var(--color-muted);
+    font-weight: 600;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+}
+
+.site-nav a:hover {
+    color: var(--color-text);
+    text-decoration: none;
 }
 
 .site-nav a[aria-current="page"] {
     color: var(--color-text);
-}
-
-.site-nav .btn-text {
-    font-size: 14px;
+    border-bottom-color: var(--color-primary);
 }
 
 .site-header-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+/* 로그인 전 메뉴 (로그인 · 회원가입) 는 오른쪽에 그대로 */
+.site-header-actions .site-nav {
+    margin: 0;
+    gap: 4px;
+}
+
+/* ---------- 계정 메뉴 ---------- */
+.account-menu {
+    position: relative;
+}
+
+.account-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 10px 0 4px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.account-button:hover,
+.account-button[aria-expanded="true"] {
+    background: var(--color-bg);
+}
+
+.account-button.is-active {
+    border-color: var(--color-primary);
+}
+
+.account-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border-radius: 50%;
+}
+
+.account-name {
+    max-width: 8em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-caret {
+    font-size: 11px;
+    color: var(--color-muted);
+}
+
+.account-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    display: grid;
+    min-width: 160px;
+    padding: 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+}
+
+.account-dropdown a,
+.account-logout {
+    display: block;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    color: var(--color-text);
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.account-dropdown a:hover,
+.account-logout:hover,
+.account-dropdown a:focus-visible,
+.account-logout:focus-visible {
+    text-decoration: none;
+    background: var(--color-bg);
+    outline: none;
+}
+
+.account-dropdown a[aria-current="page"] {
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+.account-divider {
+    margin: 4px 2px;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+}
+
+.account-logout {
+    color: var(--color-muted);
+}
+
+/* 좁은 화면: 로고 글자 · '1부' · 닉네임을 줄여서 한 줄에 */
+@media (max-width: 560px) {
+    .site-nav {
+        margin-left: 4px;
+    }
+
+    .site-nav a {
+        padding: 0 6px;
+    }
+
+    .nav-wide,
+    .account-name {
+        display: none;
+    }
+
+    .account-button {
+        padding-right: 8px;
+    }
+}
+
+@media (max-width: 400px) {
+    .logo span:not(.logo-mark) {
+        display: none;
+    }
 }
 
 .theme-toggle {
@@ -157,16 +325,6 @@ a:hover {
 
 .theme-toggle:hover {
     background: var(--color-bg);
-}
-
-@media (max-width: 400px) {
-    .site-nav {
-        gap: 10px;
-    }
-
-    .site-header-actions {
-        gap: 8px;
-    }
 }
 
 .logo {

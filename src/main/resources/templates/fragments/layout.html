@@ -49,23 +49,44 @@
             </svg>
             <span>열세 시</span>
         </a>
-        <div class="site-header-actions">
-            <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
-                <!-- 1단계(튜토리얼)를 깨기 전에는 숨긴다. nav.js 가 /api/members/me 의 snsUnlocked 를 보고 보여 준다 -->
-                <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null" data-requires-sns hidden>게시판</a>
+        <!--
+            로그인한 화면의 메뉴는 세 묶음:
+              플레이 (방탈출) | 소통 (게시판 · 1부 채팅방, 1단계를 깬 뒤에만) | 계정 (오른쪽 닉네임 버튼 → 내 정보 · 관리자 · 로그아웃)
+            소통 묶음은 1단계(튜토리얼)를 깨기 전에는 숨긴다. nav.js 가 /api/members/me 의 snsUnlocked 를 보고 보여 준다
+        -->
+        <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
+            <div class="nav-group">
                 <a th:href="@{/room}" th:attr="aria-current=${active == 'room'} ? 'page' : null">방탈출</a>
-                <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null" data-requires-sns hidden>1부 채팅방</a>
-                <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보</a>
-                <!-- 관리자에게만 보인다 (nav.js). 실제 차단은 서버의 /api/admin/** 권한 검사 -->
-                <a th:href="@{/admin}" th:attr="aria-current=${active == 'admin'} ? 'page' : null" data-requires-admin hidden>관리자</a>
-                <button type="button" class="btn-text" id="nav-logout">로그아웃</button>
-            </nav>
+            </div>
+            <div class="nav-group nav-group-social" data-requires-sns hidden>
+                <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
+                <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null"><span class="nav-wide">1부 </span>채팅방</a>
+            </div>
+        </nav>
+        <div class="site-header-actions">
             <nav class="site-nav" aria-label="주 메뉴" th:if="${active == 'guest'}">
                 <a th:href="@{/login}">로그인</a>
                 <a th:href="@{/signup}">회원가입</a>
             </nav>
             <!-- 다크모드 버튼. 아이콘과 동작은 theme.js 가 붙인다 -->
             <button type="button" class="theme-toggle" id="theme-toggle" aria-label="어두운 화면으로 바꾸기">🌙</button>
+            <!-- 계정 메뉴: 닉네임 버튼을 누르면 펼쳐진다 (nav.js). 내 정보 · 관리자 화면에 있으면 버튼에 표시 -->
+            <div class="account-menu" th:if="${active != 'guest'}">
+                <button type="button" class="account-button" id="nav-account" aria-haspopup="true" aria-expanded="false"
+                        aria-controls="nav-account-menu"
+                        th:classappend="${active == 'home' or active == 'admin'} ? 'is-active' : ''">
+                    <span class="account-avatar" id="nav-account-avatar" aria-hidden="true">👤</span>
+                    <span class="account-name" id="nav-account-name">내 계정</span>
+                    <span class="account-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="account-dropdown" id="nav-account-menu" hidden>
+                    <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보 · 업적</a>
+                    <!-- 관리자에게만 보인다 (nav.js). 실제 차단은 서버의 /api/admin/** 권한 검사 -->
+                    <a th:href="@{/admin}" th:attr="aria-current=${active == 'admin'} ? 'page' : null" data-requires-admin hidden>관리자</a>
+                    <hr class="account-divider">
+                    <button type="button" class="account-logout" id="nav-logout">로그아웃</button>
+                </div>
+            </div>
         </div>
     </div>
 </header>
