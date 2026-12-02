@@ -16,9 +16,8 @@ public interface MemberAchievementRepository extends JpaRepository<MemberAchieve
      */
     @Modifying
     @Query(value = """
-            INSERT INTO member_achievement (member_id, achievement, earned_at)
+            INSERT IGNORE INTO member_achievement (member_id, achievement, earned_at)
             VALUES (:memberId, :achievement, :now)
-            ON DUPLICATE KEY UPDATE id = id
             """, nativeQuery = true)
     int insertIfAbsent(@Param("memberId") Long memberId, @Param("achievement") String achievement,
                        @Param("now") LocalDateTime now);

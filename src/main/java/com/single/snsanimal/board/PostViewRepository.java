@@ -15,9 +15,8 @@ public interface PostViewRepository extends JpaRepository<PostView, Long> {
     /** 조회 기록 추가 (이미 봤으면 아무것도 안 함). 좋아요와 같은 방식 (PostLikeRepository.insertIfAbsent 참고) */
     @Modifying
     @Query(value = """
-            INSERT INTO post_view (post_id, member_id, created_at)
+            INSERT IGNORE INTO post_view (post_id, member_id, created_at)
             VALUES (:postId, :memberId, :now)
-            ON DUPLICATE KEY UPDATE id = id
             """, nativeQuery = true)
     int insertIfAbsent(@Param("postId") Long postId, @Param("memberId") Long memberId,
                        @Param("now") LocalDateTime now);

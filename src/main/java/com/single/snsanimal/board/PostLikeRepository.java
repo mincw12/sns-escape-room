@@ -17,12 +17,15 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
      * 좋아요 추가 (이미 있으면 아무것도 안 함). 동시에 두 번 눌러도 UNIQUE(post_id, member_id) 충돌을
      * DB가 그 자리에서 무시하므로 예외가 나지 않는다.
      * (JPA save 후 충돌 예외를 catch 하는 방식은 트랜잭션이 rollback-only 로 표시돼서 커밋 때 500 이 난다)
+     * @return 1 = 새로 넣음, 0 = 이미 있었음.
+     *   INSERT IGNORE 를 쓰는 이유: 예전의 ON DUPLICATE KEY UPDATE id = id 는 MySQL 드라이버 기본 설정(찾은 행 수를 돌려줌)에서
+     *   이미 있어도 1 을 돌려줘서 "새로 눌렀는지" 를 알 수 없었다 (InsertIfAbsentQueryTest 로 확인, 2026-12-03).
+     *   IGNORE 는 다른 오류(없는 글 id 등)도 경고로 바꾸므로, 부르는 쪽이 글이 있는지 먼저 확인한다 (findAccessiblePost)
      */
     @Modifying
     @Query(value = """
-            INSERT INTO post_like (post_id, member_id, created_at)
+            INSERT IGNORE INTO post_like (post_id, member_id, created_at)
             VALUES (:postId, :memberId, :now)
-            ON DUPLICATE KEY UPDATE id = id
             """, nativeQuery = true)
     int insertIfAbsent(@Param("postId") Long postId, @Param("memberId") Long memberId,
                        @Param("now") LocalDateTime now);
