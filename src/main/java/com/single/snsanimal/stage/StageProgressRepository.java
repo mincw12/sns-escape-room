@@ -103,4 +103,12 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
     /** 여러 회원의 진행 기록 전부 (글·댓글 작성자의 지금 단계 표시용. 작성자마다 조회하면 N+1) */
     @Query("select sp from StageProgress sp join fetch sp.stage where sp.member.id in :memberIds")
     List<StageProgress> findAllWithStageByMemberIds(@Param("memberIds") Collection<Long> memberIds);
+
+    /** 이 회원이 그 부에서 탈출한 방 수 (업적 진행도: 반환점 · 1부 클리어) */
+    @Query("""
+            select count(sp) from StageProgress sp
+            where sp.member.id = :memberId and sp.stage.partNo = :partNo
+              and sp.status = com.single.snsanimal.stage.StageProgressStatus.ESCAPED
+            """)
+    long countEscapedInPart(@Param("memberId") Long memberId, @Param("partNo") int partNo);
 }

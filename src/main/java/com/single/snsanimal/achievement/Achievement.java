@@ -42,6 +42,8 @@ public enum Achievement {
         }
     }
 
+    /** 반환점: 1부에서 이 단계까지 탈출 */
+    public static final int HALFWAY_STAGE = 4;
     public static final int COMMENTS_GOAL = 10;
     public static final int LIKES_GOAL = 10;
     public static final int QUESTIONS_GOAL = 100;

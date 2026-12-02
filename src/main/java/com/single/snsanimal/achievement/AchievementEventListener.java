@@ -30,7 +30,7 @@ public class AchievementEventListener {
     public void onEscaped(StageEscapedEvent e) {
         if (e.partNo() == 1) {
             if (e.stageNo() == 1) achievementService.grant(e.memberId(), Achievement.FIRST_STEP, e.escapedAt());
-            if (e.stageNo() == 4) achievementService.grant(e.memberId(), Achievement.HALFWAY, e.escapedAt());
+            if (e.stageNo() == Achievement.HALFWAY_STAGE) achievementService.grant(e.memberId(), Achievement.HALFWAY, e.escapedAt());
             if (e.lastOfPart()) achievementService.grant(e.memberId(), Achievement.PART1_CLEAR, e.escapedAt());
         }
         if (e.escapedAt().getHour() < Achievement.MIDNIGHT_END_HOUR) {

@@ -3,6 +3,10 @@ package com.single.snsanimal.achievement;
 import com.single.snsanimal.achievement.dto.AchievementResponse;
 import com.single.snsanimal.achievement.dto.AchievementsResponse;
 import com.single.snsanimal.achievement.dto.NewAchievementResponse;
+import com.single.snsanimal.board.CommentRepository;
+import com.single.snsanimal.board.PostLikeRepository;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,11 +30,16 @@ class AchievementServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 2, 12, 0);
 
     @Mock MemberAchievementRepository repository;
+    @Mock StageProgressRepository stageProgressRepository;
+    @Mock StageRepository stageRepository;
+    @Mock CommentRepository commentRepository;
+    @Mock PostLikeRepository postLikeRepository;
     AchievementService service;
 
     @BeforeEach
     void setUp() {
-        service = new AchievementService(repository, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+        service = new AchievementService(repository, stageProgressRepository, stageRepository,
+                commentRepository, postLikeRepository, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     }
 
     private static MemberAchievement got(Achievement achievement, LocalDateTime earnedAt) {
@@ -79,6 +88,36 @@ class AchievementServiceTest {
         assertThat(locked.getDescription()).doesNotContain("자정");
         AchievementResponse open = hidden.stream().filter(AchievementResponse::getEarned).findFirst().orElseThrow();
         assertThat(open.getTitle()).isEqualTo("질문왕"); // 얻은 숨은 업적은 보여 준다
+    }
+
+    @Test
+    void 셀_수_있는_업적은_못_얻었을_때_진행도를_보여_준다() {
+        given(repository.findByMemberId(1L)).willReturn(List.of(got(Achievement.FIRST_STEP, NOW)));
+        given(stageProgressRepository.countEscapedInPart(1L, 1)).willReturn(2L);
+        given(stageRepository.countByPartNo(1)).willReturn(7L);
+        given(commentRepository.countByMemberIdAndDeletedAtIsNull(1L)).willReturn(12L); // 목표를 넘겨도 10 까지만
+        given(postLikeRepository.countReceivedByAuthor(1L)).willReturn(3L);
+
+        java.util.Map<String, AchievementResponse> byCode = service.myAchievements(1L).getItems().stream()
+                .filter(a -> a.getCode() != null)
+                .collect(java.util.stream.Collectors.toMap(AchievementResponse::getCode, a -> a));
+
+        assertThat(byCode.get("HALFWAY")).extracting(AchievementResponse::getProgress, AchievementResponse::getGoal)
+                .containsExactly(2, 4);
+        assertThat(byCode.get("PART1_CLEAR")).extracting(AchievementResponse::getProgress, AchievementResponse::getGoal)
+                .containsExactly(2, 7);
+        assertThat(byCode.get("COMMENTS_10").getProgress()).isEqualTo(10);
+        assertThat(byCode.get("LIKES_RECEIVED_10").getProgress()).isEqualTo(3);
+        assertThat(byCode.get("FIRST_STEP").getProgress()).isNull();  // 얻은 업적은 진행도 대신 날짜
+        assertThat(byCode.get("FIRST_POST").getProgress()).isNull();  // 0 아니면 1 인 업적
+    }
+
+    @Test
+    void 못_얻은_숨은_업적은_진행도도_감춘다() {
+        given(repository.findByMemberId(1L)).willReturn(List.of());
+
+        assertThat(service.myAchievements(1L).getItems().stream().filter(AchievementResponse::getHidden))
+                .allSatisfy(a -> assertThat(a.getProgress()).isNull());
     }
 
     @Test

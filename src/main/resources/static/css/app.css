@@ -1965,6 +1965,7 @@ textarea:focus {
 }
 
 .achievement-body {
+    flex: 1;
     min-width: 0;
 }
 
@@ -1983,4 +1984,49 @@ textarea:focus {
 
 .achievement-date {
     font-size: 12px;
+}
+
+/* 업적 진행도: 7 / 10 (못 얻은 업적만, 흐린 카드 안에서도 읽히게 진하게) */
+.achievement:has(.achievement-progress) {
+    opacity: 0.8;
+}
+
+.achievement-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.achievement-progress progress {
+    flex: 1;
+    height: 6px;
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-border);
+    overflow: hidden;
+}
+
+.achievement-progress progress::-webkit-progress-bar {
+    background: var(--color-border);
+    border-radius: 999px;
+}
+
+.achievement-progress progress::-webkit-progress-value {
+    background: var(--color-primary);
+    border-radius: 999px;
+}
+
+.achievement-progress progress::-moz-progress-bar {
+    background: var(--color-primary);
+    border-radius: 999px;
+}
+
+.achievement-progress-text {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
 }

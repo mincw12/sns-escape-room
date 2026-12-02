@@ -3,6 +3,10 @@ package com.single.snsanimal.achievement;
 import com.single.snsanimal.achievement.dto.AchievementResponse;
 import com.single.snsanimal.achievement.dto.AchievementsResponse;
 import com.single.snsanimal.achievement.dto.NewAchievementResponse;
+import com.single.snsanimal.board.CommentRepository;
+import com.single.snsanimal.board.PostLikeRepository;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +32,10 @@ public class AchievementService {
     static final String HIDDEN_DESCRIPTION = "숨은 업적이에요. 얻으면 조건이 보여요.";
 
     private final MemberAchievementRepository repository;
+    private final StageProgressRepository stageProgressRepository;
+    private final StageRepository stageRepository;
+    private final CommentRepository commentRepository;
+    private final PostLikeRepository postLikeRepository;
     private final Clock clock;
 
     /**
@@ -47,10 +55,12 @@ public class AchievementService {
     public AchievementsResponse myAchievements(Long memberId) {
         Map<Achievement, MemberAchievement> earned = repository.findByMemberId(memberId).stream()
                 .collect(Collectors.toMap(MemberAchievement::getAchievement, Function.identity()));
+        Counts counts = new Counts(memberId);
         List<AchievementResponse> items = Arrays.stream(Achievement.values())
                 .map(a -> {
                     MemberAchievement got = earned.get(a);
                     boolean hide = a.isHidden() && got == null;
+                    Progress progress = got == null && !hide ? progress(a, counts) : null;
                     return new AchievementResponse(
                             hide ? null : a.name(),
                             a.getCategory(),
@@ -59,10 +69,66 @@ public class AchievementService {
                             hide ? HIDDEN_DESCRIPTION : a.getDescription(),
                             a.isHidden(),
                             got != null,
-                            got == null ? null : got.getEarnedAt());
+                            got == null ? null : got.getEarnedAt(),
+                            progress == null ? null : progress.current(),
+                            progress == null ? null : progress.goal());
                 })
                 .toList();
         return new AchievementsResponse(earned.size(), Achievement.values().length, items);
+    }
+
+    /** 진행도 (current / goal). current 는 goal 을 넘지 않는다 */
+    private record Progress(int current, int goal) {
+        static Progress of(long current, long goal) {
+            return new Progress((int) Math.min(current, goal), (int) goal);
+        }
+    }
+
+    /**
+     * 숫자로 셀 수 있는 업적만 진행도가 있다 (못 얻은 것만, 숨은 업적은 얻기 전에는 감춘다 — 진행도로 조건이 드러나서).
+     * '첫 ○○' 처럼 0 아니면 1 인 업적은 진행도 없음
+     */
+    private Progress progress(Achievement a, Counts counts) {
+        return switch (a) {
+            case HALFWAY -> Progress.of(counts.escapedInPart1(), Achievement.HALFWAY_STAGE);
+            case PART1_CLEAR -> Progress.of(counts.escapedInPart1(), counts.stagesInPart1());
+            case COMMENTS_10 -> Progress.of(counts.comments(), Achievement.COMMENTS_GOAL);
+            case LIKES_RECEIVED_10 -> Progress.of(counts.likesReceived(), Achievement.LIKES_GOAL);
+            default -> null;
+        };
+    }
+
+    /** 진행도에 쓰는 개수. 필요한 것만, 한 번씩 센다 (화면에 진행도가 있는 업적이 없으면 쿼리도 없다) */
+    private final class Counts {
+        private final Long memberId;
+        private Long escapedInPart1;
+        private Long stagesInPart1;
+        private Long comments;
+        private Long likesReceived;
+
+        Counts(Long memberId) {
+            this.memberId = memberId;
+        }
+
+        long escapedInPart1() {
+            if (escapedInPart1 == null) escapedInPart1 = stageProgressRepository.countEscapedInPart(memberId, 1);
+            return escapedInPart1;
+        }
+
+        long stagesInPart1() {
+            if (stagesInPart1 == null) stagesInPart1 = stageRepository.countByPartNo(1);
+            return stagesInPart1;
+        }
+
+        long comments() {
+            if (comments == null) comments = commentRepository.countByMemberIdAndDeletedAtIsNull(memberId);
+            return comments;
+        }
+
+        long likesReceived() {
+            if (likesReceived == null) likesReceived = postLikeRepository.countReceivedByAuthor(memberId);
+            return likesReceived;
+        }
     }
 
     /**

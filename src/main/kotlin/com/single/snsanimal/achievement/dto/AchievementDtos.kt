@@ -24,6 +24,12 @@ data class AchievementResponse(
     val earned: Boolean,
     /** 얻은 시각. 못 얻었으면 null */
     val earnedAt: LocalDateTime?,
+    /**
+     * 진행도 (예: 댓글 7 / 10). 숫자로 셀 수 있는 업적을 아직 못 얻었을 때만 있다.
+     * 얻었거나, 0 아니면 1 인 업적이거나, 못 얻은 숨은 업적이면 null
+     */
+    val progress: Int?,
+    val goal: Int?,
 )
 
 /** 새로 얻은 업적 (토스트로 한 번 알린다) */

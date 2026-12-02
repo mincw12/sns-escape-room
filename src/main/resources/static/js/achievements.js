@@ -41,6 +41,20 @@ const Achievements = (() => {
         desc.className = 'achievement-desc';
         desc.textContent = a.description;
         body.append(title, desc);
+        // 진행도 (숫자로 셀 수 있는 업적을 아직 못 얻었을 때만 서버가 준다)
+        if (a.progress != null && a.goal) {
+            const wrap = document.createElement('div');
+            wrap.className = 'achievement-progress';
+            const bar = document.createElement('progress');
+            bar.max = a.goal;
+            bar.value = a.progress;
+            bar.setAttribute('aria-label', `${a.title} 진행도`);
+            const text = document.createElement('span');
+            text.className = 'achievement-progress-text';
+            text.textContent = `${a.progress} / ${a.goal}`;
+            wrap.append(bar, text);
+            body.append(wrap);
+        }
         if (a.earned) {
             const when = document.createElement('p');
             when.className = 'achievement-date';
