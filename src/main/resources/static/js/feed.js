@@ -51,6 +51,12 @@ const Feed = (() => {
         const stage = role(root, 'author-stage');
         stage.textContent = author.stageNo ? `${author.stageNo}단계` : '';
         stage.hidden = !author.stageNo;
+        // 작성자 칭호 (고른 업적 이름, 없으면 숨김)
+        const title = role(root, 'author-title');
+        if (title) {
+            title.textContent = author.title || '';
+            title.hidden = !author.title;
+        }
     }
 
     /**

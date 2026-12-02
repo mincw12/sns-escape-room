@@ -24,6 +24,8 @@ public interface MemberAchievementRepository extends JpaRepository<MemberAchieve
 
     List<MemberAchievement> findByMemberId(Long memberId);
 
+    boolean existsByMemberIdAndAchievement(Long memberId, Achievement achievement);
+
     /** 아직 화면에 알리지 않은 업적 (얻은 순) */
     List<MemberAchievement> findByMemberIdAndNotifiedAtIsNullOrderByEarnedAtAscIdAsc(Long memberId);
 }

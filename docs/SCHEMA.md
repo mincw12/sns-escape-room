@@ -19,6 +19,7 @@
 | `V9__add_post_title_and_view.sql` | 전체 게시판 글 게시판 형식: `post.title`(전체 게시판 글만, 필수 50자는 서비스에서 확인, 1부 채팅방 글은 NULL. 이미 있던 글은 본문 첫 줄 30자로 채움), `post_view`(조회 기록, UNIQUE(post_id, member_id) → 한 사람당 한 번, 조회수 = 행 수, 작성자 본인은 남기지 않음) |
 | `V10__normalize_keywords_and_cleanup.sql` | **정규화·정리** (2026-12-02): ① 쉼표로 이은 열쇠 낱말(1정규형 위반)을 `stage_expected_question_keyword` · `stage_dialogue_keyword`(문장 id, 순서 seq, 낱말 — PK(문장, seq), UNIQUE(문장, 낱말), 문장이 지워지면 같이 지움 ON DELETE CASCADE)로 나누고 기존 값을 옮김 ③ 쓰지 않는 칸 삭제: `stage_reward.clock_time · clock_x · clock_y · clock_radius`, `stage_word.distance` ④ CHECK: `ck_stage_reward_hand`(CARD ↔ hand 있음, PICTURE ↔ hand 없음), `ck_stage_word_angle`(0 이상 360 미만) |
 | `V11__create_member_achievement.sql` | 업적: `member_achievement`(회원, 업적 코드 = Achievement enum 이름, 얻은 시각, 화면에 알린 시각 `notified_at` — NULL 이면 다음에 화면을 열 때 토스트). UNIQUE(회원, 업적). 업적 종류·이름·조건은 코드(enum)에 두고 표에는 누가 언제 얻었는지만. 이미 있던 계정은 탈출·글·댓글·좋아요·질문 기록으로 한 번 채움(알린 것으로 둠) |
+| `V12__create_member_title.sql` | 작성자 칭호: `member_title`(회원 id 가 기본키 = 한 사람에 하나, 고른 업적, 바꾼 시각). 외래키 (member_id, achievement) → `member_achievement` (얻지 않은 업적은 DB 도 막는다). 칭호를 끄면 행을 지운다 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

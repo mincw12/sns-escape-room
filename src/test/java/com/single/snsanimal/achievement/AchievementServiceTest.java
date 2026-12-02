@@ -34,12 +34,13 @@ class AchievementServiceTest {
     @Mock StageRepository stageRepository;
     @Mock CommentRepository commentRepository;
     @Mock PostLikeRepository postLikeRepository;
+    @Mock MemberTitleRepository memberTitleRepository;
     AchievementService service;
 
     @BeforeEach
     void setUp() {
         service = new AchievementService(repository, stageProgressRepository, stageRepository,
-                commentRepository, postLikeRepository, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+                commentRepository, postLikeRepository, memberTitleRepository, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     }
 
     private static MemberAchievement got(Achievement achievement, LocalDateTime earnedAt) {
@@ -118,6 +119,49 @@ class AchievementServiceTest {
 
         assertThat(service.myAchievements(1L).getItems().stream().filter(AchievementResponse::getHidden))
                 .allSatisfy(a -> assertThat(a.getProgress()).isNull());
+    }
+
+    // ---------- 칭호 ----------
+
+    @Test
+    void 얻은_업적은_칭호로_고를_수_있고_다시_고르면_바뀐다() {
+        given(repository.existsByMemberIdAndAchievement(1L, Achievement.FIRST_STEP)).willReturn(true);
+        given(repository.existsByMemberIdAndAchievement(1L, Achievement.MIDNIGHT_ESCAPE)).willReturn(true);
+        given(memberTitleRepository.findById(1L)).willReturn(java.util.Optional.empty());
+
+        service.chooseTitle(1L, "FIRST_STEP");
+
+        org.mockito.ArgumentCaptor<MemberTitle> saved = org.mockito.ArgumentCaptor.forClass(MemberTitle.class);
+        org.mockito.Mockito.verify(memberTitleRepository).save(saved.capture());
+        assertThat(saved.getValue().getAchievement()).isEqualTo(Achievement.FIRST_STEP);
+
+        MemberTitle existing = saved.getValue();
+        given(memberTitleRepository.findById(1L)).willReturn(java.util.Optional.of(existing));
+        service.chooseTitle(1L, "MIDNIGHT_ESCAPE"); // 숨은 업적도 얻었으면 된다
+        assertThat(existing.getAchievement()).isEqualTo(Achievement.MIDNIGHT_ESCAPE);
+    }
+
+    @Test
+    void 얻지_않았거나_없는_업적은_칭호로_고를_수_없다() {
+        given(repository.existsByMemberIdAndAchievement(1L, Achievement.PART1_CLEAR)).willReturn(false);
+
+        for (String code : List.of("PART1_CLEAR", "NOT_A_CODE")) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.chooseTitle(1L, code))
+                    .extracting("errorCode").isEqualTo(com.single.snsanimal.global.error.ErrorCode.ACHIEVEMENT_NOT_EARNED);
+        }
+        org.mockito.Mockito.verify(memberTitleRepository, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void 내_업적에_지금_칭호를_담는다() {
+        given(repository.findByMemberId(1L)).willReturn(List.of(got(Achievement.FIRST_STEP, NOW)));
+        given(memberTitleRepository.findById(1L))
+                .willReturn(java.util.Optional.of(MemberTitle.of(1L, Achievement.FIRST_STEP, NOW)));
+
+        AchievementsResponse res = service.myAchievements(1L);
+
+        assertThat(res.getTitleCode()).isEqualTo("FIRST_STEP");
+        assertThat(res.getTitle()).isEqualTo("첫 걸음");
     }
 
     @Test

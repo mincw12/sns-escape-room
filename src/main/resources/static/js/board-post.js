@@ -30,6 +30,8 @@
         $('post-title').textContent = post.title ?? '';
         $('post-avatar').textContent = BoardFormat.avatar(post.author);
         $('post-author').textContent = post.author.nickname;
+        $('post-author-title').textContent = post.author.title || '';
+        $('post-author-title').hidden = !post.author.title;
         $('post-time').textContent = BoardFormat.fullDate(post.createdAt) + (post.editedAt ? ' · 수정됨' : '');
         $('post-views').textContent = `조회 ${detail.viewCount}`;
         $('post-content').textContent = post.content;
@@ -113,6 +115,8 @@
         const role = (name) => item.querySelector(`[data-role="${name}"]`);
         role('avatar').textContent = BoardFormat.avatar(comment.author);
         role('author').textContent = comment.author.nickname;
+        role('author-title').textContent = comment.author.title || '';
+        role('author-title').hidden = !comment.author.title;
         role('time').textContent = BoardFormat.fullDate(comment.createdAt);
         role('content').textContent = comment.content;
         const del = role('delete');

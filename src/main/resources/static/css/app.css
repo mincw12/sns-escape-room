@@ -2030,3 +2030,45 @@ textarea:focus {
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
 }
+
+/* ---------- 작성자 칭호 (2026-12-03): 닉네임 옆 작은 배지, 내 정보의 칭호 줄, 업적 창의 칭호 버튼 ---------- */
+.title-badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.7;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+    border-radius: 999px;
+    white-space: nowrap;
+    vertical-align: 1px;
+}
+
+.my-title {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.achievement-title-btn {
+    flex-shrink: 0;
+    align-self: center;
+}
+
+.achievement.is-title {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 1px var(--color-primary) inset;
+}
+
+@media (max-width: 420px) {
+    .achievement {
+        flex-wrap: wrap;
+    }
+
+    .achievement-title-btn {
+        margin-left: 44px;
+    }
+}

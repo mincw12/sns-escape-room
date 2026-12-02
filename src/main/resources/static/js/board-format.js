@@ -34,10 +34,19 @@ const BoardFormat = (() => {
         return `${p.y}.${pad(p.m)}.${pad(p.d)} ${pad(p.hh)}:${pad(p.mm)}`;
     }
 
+    /** 작성자 칭호 배지 (없으면 null). 글자로만 넣는다 */
+    function titleBadge(title) {
+        if (!title) return null;
+        const span = document.createElement('span');
+        span.className = 'title-badge';
+        span.textContent = title;
+        return span;
+    }
+
     /** 아바타 = 닉네임 첫 글자 (탈퇴한 회원은 👤). 동물은 쓰지 않는다 (PLAN.md 5-1) */
     function avatar(author) {
         return author.memberId ? Array.from(author.nickname)[0] : '👤';
     }
 
-    return { listDate, fullDate, avatar };
+    return { listDate, fullDate, avatar, titleBadge };
 })();

@@ -44,6 +44,8 @@ data class AuthorResponse(
     val nickname: String,
     /** 작성자가 지금 있는 단계 번호 (닉네임 옆 'N단계' 표시용, PLAN.md 6-1). 탈퇴한 회원이면 null */
     val stageNo: Int?,
+    /** 작성자 칭호 (고른 업적 이름, PLAN.md 6-1). 고르지 않았거나 탈퇴한 회원이면 null */
+    val title: String?,
 )
 
 data class PostResponse(

@@ -42,6 +42,7 @@ public enum ErrorCode {
     QUESTION_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "ROOM_011", "이 방에서는 자동완성으로 뜨는 질문만 할 수 있어요. 질문칸에 글자를 쳐서 골라 주세요."),
     IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_012", "이 방에 그 이미지가 없어요."),
     ITEM_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_013", "보관함에 그 그림이 없어요."),
+    ACHIEVEMENT_NOT_EARNED(HttpStatus.BAD_REQUEST, "ACHIEVEMENT_001", "얻은 업적만 칭호로 쓸 수 있어요."),
     NO_MORE_HINTS(HttpStatus.CONFLICT, "ROOM_006", "더 열 수 있는 힌트가 없어요."),
     NO_DIALOGUE(HttpStatus.NOT_FOUND, "ROOM_007", "이 방에는 뮤즈와의 대화가 없어요."),
     DIALOGUE_FINISHED(HttpStatus.CONFLICT, "ROOM_008", "대화가 이미 끝났어요."),

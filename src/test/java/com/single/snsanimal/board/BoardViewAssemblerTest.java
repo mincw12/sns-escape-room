@@ -1,5 +1,6 @@
 package com.single.snsanimal.board;
 
+import com.single.snsanimal.achievement.TitleLookup;
 import com.single.snsanimal.board.dto.PostResponse;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberStatus;
@@ -32,9 +33,11 @@ class BoardViewAssemblerTest {
     @Mock PostLikeRepository postLikeRepository;
     @Mock CommentRepository commentRepository;
     @Mock PostViewRepository postViewRepository;
+    @Mock TitleLookup titleLookup;
 
     private BoardViewAssembler assembler() {
-        return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository, postViewRepository);
+        return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository, postViewRepository,
+                titleLookup);
     }
 
     private static Stage stage(long id, int stageNo) {
@@ -87,6 +90,20 @@ class BoardViewAssemblerTest {
 
         assertThat(response.getAuthor().getStageNo()).isEqualTo(2);
         assertThat(response.getStageId()).isEqualTo(2L);
+    }
+
+    @Test
+    void 작성자_옆에_고른_칭호를_보여_주고_탈퇴한_회원은_칭호도_숨긴다() {
+        Member author = member(1);
+        Member gone = member(3);
+        gone.withdraw();
+        given(stageProgressRepository.findAllWithStageByMemberIds(any())).willReturn(List.of());
+        given(titleLookup.titles(any())).willReturn(java.util.Map.of(1L, "1부 클리어", 3L, "첫 글"));
+
+        List<PostResponse> posts = assembler().posts(List.of(post(10, author, null), post(11, gone, null)), 2L);
+
+        assertThat(posts.get(0).getAuthor().getTitle()).isEqualTo("1부 클리어");
+        assertThat(posts.get(1).getAuthor().getTitle()).isNull();
     }
 
     @Test

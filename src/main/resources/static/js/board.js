@@ -44,6 +44,8 @@
         const author = document.createElement('td');
         author.className = 'col-author';
         author.textContent = post.author.nickname;
+        const badge = BoardFormat.titleBadge(post.author.title);
+        if (badge) author.append(' ', badge);
 
         const date = document.createElement('td');
         date.className = 'col-date';

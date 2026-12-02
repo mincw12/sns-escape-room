@@ -35,7 +35,10 @@
         $('content').hidden = false;
 
         // 업적 창 (실패해도 내 정보는 그대로 보인다)
-        Achievements.render($('achievements'), $('achievements-count'))
+        Achievements.render($('achievements'), $('achievements-count'), (title) => {
+            $('my-title-name').textContent = title || '';
+            $('my-title').hidden = !title;
+        })
             .then(() => { $('achievements-card').hidden = false; })
             .catch(() => {});
     } catch (e) {

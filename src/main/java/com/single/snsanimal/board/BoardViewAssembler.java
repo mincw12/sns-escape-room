@@ -1,5 +1,6 @@
 package com.single.snsanimal.board;
 
+import com.single.snsanimal.achievement.TitleLookup;
 import com.single.snsanimal.board.dto.AuthorResponse;
 import com.single.snsanimal.board.dto.CommentResponse;
 import com.single.snsanimal.board.dto.PostResponse;
@@ -25,7 +26,7 @@ import java.util.stream.Collectors;
 /**
  * 글·댓글 엔티티 → 응답 변환. 화면에 필요한 부가 정보(작성자의 지금 단계, 스포 가림·숨김 표시, 좋아요 수, 댓글 수,
  * 내가 좋아요했는지)를 글마다 따로 조회하지 않고 "한 페이지 분량을 쿼리 한 번씩" 으로 모아서 붙인다 (N+1 방지).
- * 피드 20개 기준: 글 1번 + 작성자·나의 진행 1번 + 좋아요 수 1번 + 댓글 수 1번 + 내 좋아요 1번 = 쿼리 5번 (글 개수와 무관)
+ * 피드 20개 기준: 글 1번 + 작성자·나의 진행 1번 + 작성자 칭호 1번 + 좋아요 수 1번 + 댓글 수 1번 + 내 좋아요 1번 = 쿼리 6번 (글 개수와 무관)
  *
  * 싱글톤 Bean 이므로 요청별 값은 필드에 두지 않고 지역 변수로만 다룬다 (동시 요청끼리 섞이지 않게).
  */
@@ -39,6 +40,7 @@ public class BoardViewAssembler {
     private final PostLikeRepository postLikeRepository;
     private final CommentRepository commentRepository;
     private final PostViewRepository postViewRepository;
+    private final TitleLookup titleLookup;
 
     public List<PostResponse> posts(List<Post> posts, Long viewerId) {
         return posts(posts, viewerId, false);
@@ -62,7 +64,7 @@ public class BoardViewAssembler {
             return new PostResponse(
                     post.getId(),
                     stageId,
-                    author(post.getMember(), progresses.latest.get(authorId)),
+                    author(post.getMember(), progresses),
                     post.getTitle(),
                     post.getContent(),
                     post.getCreatedAt(),
@@ -97,7 +99,7 @@ public class BoardViewAssembler {
         return posts.stream().map(post -> new PostSummaryResponse(
                 post.getId(),
                 post.getTitle(),
-                author(post.getMember(), progresses.latest.get(post.getMember().getId())),
+                author(post.getMember(), progresses),
                 commentCounts.getOrDefault(post.getId(), 0L),
                 viewCounts.getOrDefault(post.getId(), 0L),
                 post.getCreatedAt(),
@@ -115,7 +117,7 @@ public class BoardViewAssembler {
             boolean mine = authorId.equals(viewerId);
             return new CommentResponse(
                     comment.getId(),
-                    author(comment.getMember(), progresses.latest.get(authorId)),
+                    author(comment.getMember(), progresses),
                     comment.getContent(),
                     comment.getCreatedAt(),
                     mine,
@@ -131,13 +133,15 @@ public class BoardViewAssembler {
 
     // ---------------------------------------------------------------------
 
-    /** 탈퇴한 작성자는 이름·id 를 숨기고 "탈퇴한 회원" 으로 표시 (PLAN.md 4장) */
-    private static AuthorResponse author(Member member, Stage currentStage) {
+    /** 탈퇴한 작성자는 이름·id·칭호를 숨기고 "탈퇴한 회원" 으로 표시 (PLAN.md 4장) */
+    private static AuthorResponse author(Member member, Progresses progresses) {
         if (member.isWithdrawn()) {
-            return new AuthorResponse(null, WITHDRAWN_NICKNAME, null);
+            return new AuthorResponse(null, WITHDRAWN_NICKNAME, null, null);
         }
+        Stage currentStage = progresses.latest.get(member.getId());
         return new AuthorResponse(member.getId(), member.getNickname(),
-                currentStage != null ? currentStage.getStageNo() : null);
+                currentStage != null ? currentStage.getStageNo() : null,
+                progresses.titles.get(member.getId()));
     }
 
     /**
@@ -157,10 +161,13 @@ public class BoardViewAssembler {
         Map<Long, Map<Long, StageProgressStatus>> statuses = new HashMap<>();
         all.forEach(sp -> statuses.computeIfAbsent(sp.getMember().getId(), id -> new HashMap<>())
                 .put(sp.getStage().getId(), sp.getStatus()));
-        return new Progresses(latest, statuses);
+        // 작성자 칭호 (쿼리 한 번)
+        Map<Long, String> titles = titleLookup.titles(new HashSet<>(authorIds));
+        return new Progresses(latest, statuses, titles);
     }
 
-    private record Progresses(Map<Long, Stage> latest, Map<Long, Map<Long, StageProgressStatus>> statuses) {
+    private record Progresses(Map<Long, Stage> latest, Map<Long, Map<Long, StageProgressStatus>> statuses,
+                              Map<Long, String> titles) {
 
         boolean escaped(Long memberId, Long stageId) {
             return statuses.getOrDefault(memberId, Map.of()).get(stageId) == StageProgressStatus.ESCAPED;

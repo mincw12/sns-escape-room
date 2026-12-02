@@ -1,13 +1,26 @@
 package com.single.snsanimal.achievement.dto
 
 import com.single.snsanimal.achievement.Achievement
+import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.NotBlank
 import java.time.LocalDateTime
 
-/** 내 업적 창: 얻은 수 / 전체 수 + 모든 업적 (화면에 보일 순서) */
+/** 내 업적 창: 얻은 수 / 전체 수 + 모든 업적 (화면에 보일 순서) + 지금 칭호 (없으면 null) */
 data class AchievementsResponse(
     val earnedCount: Int,
     val total: Int,
     val items: List<AchievementResponse>,
+    /** 지금 칭호로 쓰는 업적의 code */
+    val titleCode: String?,
+    /** 지금 칭호 이름 (닉네임 옆에 보이는 글) */
+    val title: String?,
+)
+
+/** 칭호 고르기: 얻은 업적의 code */
+data class TitleRequest(
+    @field:Schema(example = "FIRST_STEP")
+    @field:NotBlank
+    val code: String?,
 )
 
 /**

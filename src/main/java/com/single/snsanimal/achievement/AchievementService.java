@@ -5,6 +5,8 @@ import com.single.snsanimal.achievement.dto.AchievementsResponse;
 import com.single.snsanimal.achievement.dto.NewAchievementResponse;
 import com.single.snsanimal.board.CommentRepository;
 import com.single.snsanimal.board.PostLikeRepository;
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 업적: 주기 · 내 업적 목록 · 새로 얻은 업적 알림.
+ * 업적: 주기 · 내 업적 목록 · 새로 얻은 업적 알림 · 작성자 칭호 고르기.
  * 업적의 종류·이름·조건은 Achievement enum, 누가 언제 얻었는지는 member_achievement.
  */
 @Service
@@ -36,6 +38,7 @@ public class AchievementService {
     private final StageRepository stageRepository;
     private final CommentRepository commentRepository;
     private final PostLikeRepository postLikeRepository;
+    private final MemberTitleRepository memberTitleRepository;
     private final Clock clock;
 
     /**
@@ -74,7 +77,9 @@ public class AchievementService {
                             progress == null ? null : progress.goal());
                 })
                 .toList();
-        return new AchievementsResponse(earned.size(), Achievement.values().length, items);
+        Achievement title = memberTitleRepository.findById(memberId).map(MemberTitle::getAchievement).orElse(null);
+        return new AchievementsResponse(earned.size(), Achievement.values().length, items,
+                title == null ? null : title.name(), title == null ? null : title.getTitle());
     }
 
     /** 진행도 (current / goal). current 는 goal 을 넘지 않는다 */
@@ -129,6 +134,29 @@ public class AchievementService {
             if (likesReceived == null) likesReceived = postLikeRepository.countReceivedByAuthor(memberId);
             return likesReceived;
         }
+    }
+
+    /**
+     * 작성자 칭호 고르기 (얻은 업적만, 숨은 업적도 된다). 이미 있으면 바꾼다
+     * @param code Achievement 이름. 모르는 이름이거나 얻지 않은 업적이면 ACHIEVEMENT_NOT_EARNED
+     */
+    @Transactional
+    public void chooseTitle(Long memberId, String code) {
+        Achievement achievement = Arrays.stream(Achievement.values())
+                .filter(a -> a.name().equals(code))
+                .findFirst()
+                .filter(a -> repository.existsByMemberIdAndAchievement(memberId, a))
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACHIEVEMENT_NOT_EARNED));
+        LocalDateTime now = LocalDateTime.now(clock);
+        memberTitleRepository.findById(memberId).ifPresentOrElse(
+                title -> title.change(achievement, now),
+                () -> memberTitleRepository.save(MemberTitle.of(memberId, achievement, now)));
+    }
+
+    /** 칭호 끄기 (없어도 성공) */
+    @Transactional
+    public void clearTitle(Long memberId) {
+        memberTitleRepository.findById(memberId).ifPresent(memberTitleRepository::delete);
     }
 
     /**
