@@ -8,18 +8,17 @@
  * - 모드별로 숨기는 요소는 display:none (app.css 의 .only-light / .only-dark) 이나 렌더링하지 않는 것으로 숨긴다.
  *   글자색을 배경색과 같게 하는 방식은 쓰지 않는다 (드래그·복사·고대비 모드에서 드러남).
  *
- * 강제 테마 (7단계에 들어오면 다크로 시작, 명세 8-1):
- * - Theme.force('dark') 로 켠다. 강제 중에도 버튼으로 바꿀 수 있지만 그 값은 기억하지 않는다.
- *   새로고침하거나 다시 들어오면 다시 강제 테마로 시작한다.
- * - 새로고침 때 밝은 화면이 번쩍이지 않게 강제 테마를 'theme-forced' 에 적어 두고, 방탈출 화면(/room)에서만 따른다.
- * - Theme.release() 로 끝내면 사용자가 고른 테마로 돌아간다 (7단계를 깼을 때).
+ * 방탈출 화면 (목록 /escape · 방 /room, PLAN.md 6-4 · 명세 8-1):
+ * - 들어올 때마다 어둡게 시작한다. 버튼으로 밝게 바꿀 수 있지만 그 값은 기억하지 않는다
+ *   (7단계만 어두우면 그것 자체가 힌트라서, 모든 방이 똑같이 어둡게 시작한다)
+ * - 다른 화면은 사용자가 고른 테마 그대로
  *
  * 테마가 바뀔 때마다 document 에 'themechange' 이벤트 (detail.theme) 를 보낸다.
  */
 (() => {
     const KEY = 'theme';
-    const FORCED_KEY = 'theme-forced';
-    const FORCED_PATH = '/room';
+    /** 방탈출 화면: 늘 어둡게 시작, 바꾼 값은 기억하지 않는다 */
+    const ESCAPE_PATHS = ['/escape', '/room'];
     const root = document.documentElement;
 
     function valid(value) {
@@ -52,7 +51,7 @@
         return read(KEY) || system();
     }
 
-    let forced = location.pathname === FORCED_PATH ? read(FORCED_KEY) : null;
+    const escapeZone = ESCAPE_PATHS.includes(location.pathname);
 
     function renderButton() {
         const button = document.getElementById('theme-toggle');
@@ -76,32 +75,21 @@
         /** 지금 테마 'light' | 'dark' */
         get: () => root.dataset.theme,
 
-        /** 버튼과 같은 동작. 강제 중이 아니면 고른 값을 기억한다 */
+        /** 버튼과 같은 동작. 방탈출 화면이 아니면 고른 값을 기억한다 */
         toggle() {
             const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-            if (!forced) write(KEY, next);
+            if (!escapeZone) write(KEY, next);
             apply(next);
         },
 
-        /** 강제 테마 시작. 다시 들어와도 이 테마로 시작한다 (방탈출 화면에서만) */
-        force(theme) {
-            if (!valid(theme)) return;
-            forced = theme;
-            write(FORCED_KEY, theme);
-            apply(theme);
-        },
-
-        /** 강제 테마를 끝내고 사용자가 고른 테마로 돌아간다 */
-        release() {
-            forced = null;
-            write(FORCED_KEY, null);
-            apply(preferred());
-        },
-
-        isForced: () => forced !== null,
+        /** 방탈출 화면인지 (늘 어둡게 시작하는 화면) */
+        isEscapeZone: () => escapeZone,
     };
 
-    apply(forced || preferred());
+    apply(escapeZone ? 'dark' : preferred());
+    try {
+        localStorage.removeItem('theme-forced'); // 예전 7단계 강제 테마 기록 (더 쓰지 않음)
+    } catch (e) { /* 무시 */ }
 
     document.addEventListener('DOMContentLoaded', () => {
         renderButton(); // 버튼이 이제 생겼으니 아이콘을 맞춘다

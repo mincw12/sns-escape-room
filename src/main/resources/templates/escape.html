@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('방탈출')}"></head>
+<!--
+    방탈출 목록 (/escape, PLAN.md 6-4). 상단 '방탈출' 메뉴가 여기로 온다. 방 화면은 /room 그대로.
+    맨 위 큰 자리 = 대표 테마, 그 아래 부 버튼 → 부 상세(1~7단계 진행 · 이어서 하기), 맨 아래 전체 테마 가로 목록.
+    내용은 escape.js 가 /api/escape/themes 로 받아서 그린다. 방탈출 화면이라 늘 어둡게 시작한다 (theme.js)
+-->
+<body class="escape-zone">
+<div th:replace="~{fragments/layout :: header('escape')}"></div>
+
+<main class="escape-page">
+    <p class="feed-empty muted" id="esc-loading">불러오는 중…</p>
+    <p class="form-error esc-error" id="form-error" role="alert" hidden></p>
+
+    <section class="esc-hero" id="esc-hero" aria-labelledby="esc-title" hidden>
+        <div class="esc-art" id="esc-art" aria-hidden="true"></div>
+        <div class="esc-copy">
+            <p class="esc-kicker"><span class="esc-dot" aria-hidden="true"></span><span id="esc-kick">대표 테마</span></p>
+            <h1 class="esc-title" id="esc-title"></h1>
+            <p class="esc-meta" id="esc-meta"></p>
+            <p class="esc-desc" id="esc-desc"></p>
+            <div class="esc-parts" id="esc-parts" role="group" aria-label="부 고르기"></div>
+        </div>
+    </section>
+
+    <div class="esc-wrap">
+        <div id="esc-part" aria-live="polite"></div>
+
+        <section class="esc-row" id="esc-row" aria-labelledby="esc-row-title" hidden>
+            <div class="esc-row-head">
+                <h2 class="esc-row-title" id="esc-row-title">전체 테마</h2>
+                <div class="esc-arrows">
+                    <button type="button" id="esc-prev" aria-label="이전 테마">‹</button>
+                    <button type="button" id="esc-next" aria-label="다음 테마">›</button>
+                </div>
+            </div>
+            <div class="esc-track" id="esc-track" tabindex="0" aria-label="테마 목록"></div>
+        </section>
+    </div>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/toast.js}"></script>
+<script th:src="@{/js/achievements.js}"></script>
+<script th:src="@{/js/stages.js}"></script>
+<script th:src="@{/js/escape.js}"></script>
+</body>
+</html>

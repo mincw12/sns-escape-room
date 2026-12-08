@@ -27,6 +27,12 @@ public class PageController {
         return "board-post";
     }
 
+    /** 방탈출 목록: 테마 · 부 · 내 단계 진행 (PLAN.md 6-4). 상단 '방탈출' 메뉴가 여기로 온다. 내용은 escape.js 가 받는다 */
+    @GetMapping("/escape")
+    public String escape() {
+        return "escape";
+    }
+
     /** 방탈출: 지금 있는 방 (문제, 뮤즈와의 대화 / 바다거북 스프 질문, 정답 제출). 1단계를 깨기 전 첫 화면 */
     @GetMapping("/room")
     public String room() {

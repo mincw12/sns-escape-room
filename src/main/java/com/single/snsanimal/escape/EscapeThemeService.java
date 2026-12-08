@@ -1,0 +1,134 @@
+package com.single.snsanimal.escape;
+
+import com.single.snsanimal.escape.dto.EscapePartResponse;
+import com.single.snsanimal.escape.dto.EscapeStageResponse;
+import com.single.snsanimal.escape.dto.EscapeThemeResponse;
+import com.single.snsanimal.escape.dto.EscapeThemesResponse;
+import com.single.snsanimal.escape.dto.PartAction;
+import com.single.snsanimal.escape.dto.PartStatus;
+import com.single.snsanimal.escape.dto.StageState;
+import com.single.snsanimal.stage.Stage;
+import com.single.snsanimal.stage.StageProgress;
+import com.single.snsanimal.stage.StageProgressRepository;
+import com.single.snsanimal.stage.StageProgressStatus;
+import com.single.snsanimal.stage.StageRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 방탈출 목록 화면 (PLAN.md 6-4): 테마 → 부 → 내 단계 진행.
+ * 쿼리는 테마 1번 + 부 1번 + 방 1번 + 내 진행 1번 (테마 · 부 수와 상관없이).
+ *
+ * 부를 여는 조건:
+ * - 관리자가 공개(released)했고 그 부의 방이 있어야 보인다. 아니면 COMING_SOON '준비 중'
+ * - 2부부터는 앞 부를 다 깬 사람만 들어간다. 아니면 NEED_PREVIOUS '앞 부를 깨면 열려요'
+ * - 공개되지 않은 부는 이름표 · 소개 · 단계를 내려보내지 않는다. 아직 못 간 방은 종류도 감춘다
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class EscapeThemeService {
+
+    private final EscapeThemeRepository themeRepository;
+    private final ThemePartRepository themePartRepository;
+    private final StageRepository stageRepository;
+    private final StageProgressRepository stageProgressRepository;
+
+    public EscapeThemesResponse themes(Long memberId) {
+        List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        if (themes.isEmpty()) {
+            return new EscapeThemesResponse(null, List.of());
+        }
+        Map<Long, List<ThemePart>> partsByTheme = themePartRepository
+                .findByThemeIds(themes.stream().map(EscapeTheme::getId).toList()).stream()
+                .collect(Collectors.groupingBy(ThemePart::getThemeId));
+        Map<Integer, List<Stage>> stagesByPart = stageRepository.findAll().stream()
+                .sorted(Comparator.comparingInt(Stage::getStageNo))
+                .collect(Collectors.groupingBy(Stage::getPartNo));
+        Map<Long, StageProgressStatus> myStatus = stageProgressRepository.findAllWithStageByMemberId(memberId).stream()
+                .collect(Collectors.toMap(sp -> sp.getStage().getId(), StageProgress::getStatus));
+        Progress progress = new Progress(stagesByPart, myStatus);
+
+        Long featured = themes.stream().filter(EscapeTheme::isFeatured).findFirst()
+                .orElse(themes.get(0)).getId();
+        List<EscapeThemeResponse> list = themes.stream()
+                .map(t -> theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
+                .toList();
+        return new EscapeThemesResponse(featured, list);
+    }
+
+    private EscapeThemeResponse theme(EscapeTheme t, List<ThemePart> rows, Progress progress) {
+        Map<Integer, ThemePart> byNo = rows.stream().collect(Collectors.toMap(ThemePart::getPartNo, Function.identity()));
+        int last = Math.max(t.getPlannedParts(), rows.stream().mapToInt(ThemePart::getPartNo).max().orElse(0));
+        List<EscapePartResponse> parts = new ArrayList<>();
+        for (int no = 1; no <= last; no++) {
+            parts.add(part(no, byNo.get(no), progress)); // 이름표가 없는 계획된 부도 '준비 중' 으로
+        }
+        return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getTitle(), t.getGenre(), t.getDifficulty(),
+                t.getDescription(), t.getPlannedParts(), parts);
+    }
+
+    private EscapePartResponse part(int partNo, ThemePart row, Progress progress) {
+        List<Stage> stages = progress.stages(partNo);
+        boolean released = row != null && row.isReleased() && !stages.isEmpty();
+        if (!released) {
+            return closed(partNo, PartStatus.COMING_SOON);
+        }
+        if (partNo > 1 && !progress.cleared(partNo - 1)) {
+            return closed(partNo, PartStatus.NEED_PREVIOUS);
+        }
+        List<EscapeStageResponse> cells = new ArrayList<>();
+        int escaped = 0;
+        Integer current = null;
+        for (Stage s : stages) {
+            StageProgressStatus status = progress.status(s);
+            StageState state;
+            if (status == StageProgressStatus.ESCAPED) {
+                state = StageState.DONE;
+                escaped++;
+            } else if (status == StageProgressStatus.IN_PROGRESS) {
+                state = StageState.NOW;
+                current = s.getStageNo();
+            } else {
+                state = StageState.LOCKED;
+            }
+            // 아직 못 간 방은 종류도 감춘다
+            cells.add(new EscapeStageResponse(s.getStageNo(), state, state == StageState.LOCKED ? null : s.getStageType()));
+        }
+        PartAction action = current != null ? PartAction.CONTINUE
+                : escaped == stages.size() ? PartAction.REVIEW
+                : PartAction.NONE;
+        return new EscapePartResponse(partNo, row.getSubtitle(), row.getDescription(), PartStatus.OPEN,
+                cells, escaped, current, action);
+    }
+
+    private static EscapePartResponse closed(int partNo, PartStatus status) {
+        return new EscapePartResponse(partNo, null, null, status, List.of(), 0, null, PartAction.NONE);
+    }
+
+    /** 방 목록과 내 진행 (부, 단계) */
+    private record Progress(Map<Integer, List<Stage>> stagesByPart, Map<Long, StageProgressStatus> myStatus) {
+
+        List<Stage> stages(int partNo) {
+            return stagesByPart.getOrDefault(partNo, List.of());
+        }
+
+        StageProgressStatus status(Stage stage) {
+            return myStatus.get(stage.getId());
+        }
+
+        /** 그 부를 다 깼는지 = 부의 마지막 방을 탈출했다 (후기 채팅방 조건과 같다) */
+        boolean cleared(int partNo) {
+            List<Stage> stages = stages(partNo);
+            return !stages.isEmpty() && status(stages.get(stages.size() - 1)) == StageProgressStatus.ESCAPED;
+        }
+    }
+}

@@ -31,14 +31,8 @@
         $('room-chat-link').hidden = !me || !me.snsUnlocked;
     });
 
-    // 7단계(마무리)에 들어오면 화면이 다크 모드로 바뀐다. 새로고침해도 다시 다크로 시작한다 (명세 8-1, theme.js).
-    // 다른 방이면 남아 있는 강제 테마를 푼다 (다른 기기에서 7단계를 깬 경우 등)
+    // 방탈출 화면은 모든 방이 다크 모드로 시작한다 (theme.js, PLAN.md 6-4). 7단계만 따로 어둡게 하지 않는다
     const isFinale = room.stage && room.stage.stageType === 'FINALE';
-    if (isFinale) {
-        Theme.force('dark');
-    } else if (Theme.isForced()) {
-        Theme.release();
-    }
 
     // 부의 마지막 방까지 탈출한 경우
     if (!room.stage) {
@@ -299,10 +293,9 @@
             Toast.show(Inventory.addedMessage(result.reward.name));
         }
         Achievements.check(); // 탈출로 얻은 업적 (첫 걸음 · 한밤의 탈출 등)
-        // 7단계를 깨면 강제 다크를 풀고 사용자가 고른 테마로 돌아간다. 단어도 지운다
+        // 7단계를 깨면 시계와 둘레 단어를 치운다
         if (isFinale) {
             MetaClock.clear();
-            Theme.release();
         }
     }
 

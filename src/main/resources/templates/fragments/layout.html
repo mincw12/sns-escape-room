@@ -56,7 +56,7 @@
         -->
         <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
             <div class="nav-group">
-                <a th:href="@{/room}" th:attr="aria-current=${active == 'room'} ? 'page' : null">방탈출</a>
+                <a th:href="@{/escape}" th:attr="aria-current=${active == 'escape' or active == 'room'} ? 'page' : null">방탈출</a>
             </div>
             <div class="nav-group nav-group-social" data-requires-sns hidden>
                 <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>

@@ -1,0 +1,54 @@
+package com.single.snsanimal.escape.dto
+
+import com.single.snsanimal.stage.StageType
+
+/** 방탈출 목록 화면 한 번에 (PLAN.md 6-4). featuredThemeId = 맨 위 큰 자리 */
+data class EscapeThemesResponse(
+    val featuredThemeId: Long?,
+    val themes: List<EscapeThemeResponse>,
+)
+
+data class EscapeThemeResponse(
+    val id: Long,
+    val slug: String,
+    val title: String,
+    val genre: String,
+    /** 1~4 (★ 개수) */
+    val difficulty: Int,
+    val description: String,
+    /** 몇 부작 (아직 없는 부도 '준비 중' 으로 parts 에 들어 있다) */
+    val plannedParts: Int,
+    val parts: List<EscapePartResponse>,
+)
+
+/**
+ * 부 하나. 공개되지 않은 부(OPEN 이 아님)는 subtitle · description · stages 를 비운다 (스포일러 방지).
+ * - status: OPEN 들어갈 수 있음 / COMING_SOON 준비 중 / NEED_PREVIOUS 공개됐지만 앞 부를 깨야 열림
+ * - action: CONTINUE 지금 방으로 (/room) / REVIEW 다 깸 → 후기 채팅방 / NONE 할 수 있는 것 없음
+ */
+data class EscapePartResponse(
+    val partNo: Int,
+    val subtitle: String?,
+    val description: String?,
+    val status: PartStatus,
+    val stages: List<EscapeStageResponse>,
+    val escapedCount: Int,
+    /** 지금 있는 방 번호 (그 부에 진행 중인 방이 없으면 null) */
+    val currentStageNo: Int?,
+    val action: PartAction,
+)
+
+/**
+ * 단계 칸 하나 (1~7단계). 아직 못 간 방(LOCKED)은 종류도 비운다 — 방은 'N단계'로만 부른다 (PLAN.md 5-1)
+ */
+data class EscapeStageResponse(
+    val stageNo: Int,
+    val state: StageState,
+    val stageType: StageType?,
+)
+
+enum class PartStatus { OPEN, COMING_SOON, NEED_PREVIOUS }
+
+enum class PartAction { CONTINUE, REVIEW, NONE }
+
+enum class StageState { DONE, NOW, LOCKED }
