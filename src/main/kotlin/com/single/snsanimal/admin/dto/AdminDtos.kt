@@ -225,3 +225,18 @@ data class StageContentResultResponse(
     /** 등록된 항목 개수 (힌트 수 / 예상 질문 수 / 대본 단계 수) */
     val count: Int,
 )
+
+/**
+ * 퍼즐 방(3·5단계)의 해독할 글 + 해독문. 보낸 값으로 통째로 바꾼다.
+ * inscription: 한 줄 = 한 문장, 빈 줄 = 묶음 구분, 토큰 = 그림 id 또는 id:past · id:future · id:ban (문장 끝 그림에만)
+ * reading: 맞혔을 때 '해독문 보기'로 보여 줄 해독문 (맞힌 응답에만 담긴다)
+ */
+data class InscriptionRequest(
+    @field:Schema(example = "me water eye\nperson fire light:past\n\nday sleep:ban")
+    @field:NotBlank(message = "해독할 글을 입력해주세요.")
+    @field:Size(max = 2000)
+    val inscription: String?,
+    @field:Schema(example = "나는 물을 보았다 / …")
+    @field:Size(max = 2000)
+    val reading: String?,
+)

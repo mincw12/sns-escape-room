@@ -2741,3 +2741,47 @@ textarea:focus {
         transition: none;
     }
 }
+
+/* ---------- 3·5단계 석판: 해독할 글 (뮤즈어 그림 타일, inscription.js) ---------- */
+.tablet {
+    display: grid;
+    gap: 18px;
+    margin: 14px 0;
+    padding: 16px;
+    border-radius: var(--radius);
+    background: #0d0b09;
+    border: 1px solid #2a231c;
+    overflow-x: auto;
+}
+
+.tablet-block {
+    display: grid;
+    gap: 8px;
+}
+
+.tablet-line {
+    display: flex;
+    gap: 6px;
+}
+
+/* 타일은 줄어들지 않는다 (작은 화면에서는 석판 안에서 옆으로 밀린다) */
+.tablet .tile {
+    flex: none;
+    width: 56px;
+    height: 56px;
+}
+
+.tablet .tile-bg {
+    fill: #f6f1e7;
+}
+
+@media (max-width: 480px) {
+    .tablet {
+        padding: 12px;
+    }
+
+    .tablet .tile {
+        width: 46px;
+        height: 46px;
+    }
+}

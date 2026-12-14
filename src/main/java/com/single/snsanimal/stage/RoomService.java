@@ -5,6 +5,7 @@ import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.dto.AnswerResultResponse;
 import com.single.snsanimal.stage.dto.AttemptStatusResponse;
 import com.single.snsanimal.stage.dto.HintsResponse;
+import com.single.snsanimal.stage.dto.InscriptionTileResponse;
 import com.single.snsanimal.stage.dto.RoomImageResponse;
 import com.single.snsanimal.stage.dto.RoomResponse;
 import com.single.snsanimal.stage.dto.StageResponse;
@@ -65,7 +66,8 @@ public class RoomService {
                             stage.getAnswerTemplate(),
                             stageWordRepository.findByStage(stage.getId()).stream()
                                     .map(w -> new StageWordResponse(w.getWord(), w.getAngle()))
-                                    .toList());
+                                    .toList(),
+                            inscription(stage));
                 })
                 .orElseGet(RoomResponse::allCleared);
     }
@@ -119,7 +121,8 @@ public class RoomService {
         events.publishEvent(new StageEscapedEvent(memberId, stage.getPartNo(), stage.getStageNo(), next == null, now));
         // 보상은 따로 저장하지 않는다: 탈출 기록이 곧 보관함이다. 화면 알림(토스트)용으로 무엇을 받았는지만 알려 준다
         // 진상은 맞힌 사람에게만, 이 응답에서 처음 공개한다 (1부 작업명세 2-3)
-        String truth = stage.isTurtleSoup() ? stage.getTruth() : null;
+        // 퍼즐 방(3·5단계)은 같은 칸에 해독문이 있다. 마찬가지로 맞힌 이 응답에서만 공개한다
+        String truth = stage.isTurtleSoup() || stage.hasInscription() ? stage.getTruth() : null;
         return new AnswerResultResponse(true, null, stage.getMuseSolved(), next, inventoryService.rewardOf(stage), truth);
     }
 
@@ -187,6 +190,20 @@ public class RoomService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_ROOM_IN_PROGRESS));
         return stageImageRepository.findContent(progress.getStage().getId(), seq)
                 .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
+    }
+
+    /** 해독할 글: 묶음 → 줄 → 그림 칸 (그림 id 와 모서리 표시만). 없으면 빈 목록 */
+    private static List<List<List<InscriptionTileResponse>>> inscription(Stage stage) {
+        if (!stage.hasInscription()) {
+            return List.of();
+        }
+        return Inscription.parse(stage.getInscription()).blocks().stream()
+                .map(block -> block.stream()
+                        .map(line -> line.stream()
+                                .map(t -> new InscriptionTileResponse(t.icon(), t.mark() == null ? null : t.mark().code()))
+                                .toList())
+                        .toList())
+                .toList();
     }
 
     private List<RoomImageResponse> images(Long stageId) {

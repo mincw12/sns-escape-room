@@ -2,6 +2,7 @@ package com.single.snsanimal.admin;
 
 import com.single.snsanimal.admin.dto.AnswerBlanksRequest;
 import com.single.snsanimal.admin.dto.DialogueScriptRequest;
+import com.single.snsanimal.admin.dto.InscriptionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
 import com.single.snsanimal.admin.dto.StageContentRequest;
@@ -184,6 +185,22 @@ public class AdminStageController {
         StageContentResultResponse result = adminStageService.updateDialogue(stageId, request.getSteps());
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_DIALOGUE, AdminActionLog.TargetType.STAGE, stageId,
                 "대본 " + result.getCount() + "단계");
+        return result;
+    }
+
+    @Operation(summary = "해독할 글 · 해독문 (3·5단계 퍼즐)", description = """
+            석판에 새긴 그림 글. 한 줄 = 한 문장, 빈 줄 = 묶음 구분. 토큰 = 그림 id (static/img/muse-icons.svg 의 muse-{id})
+            또는 id:past(↖ 했었다) · id:future(↗ 할 것이다) · id:ban(※ 하면 안 된다) — 표시는 문장 끝 그림에만 하나.
+            reading = 맞혔을 때 '해독문 보기'로 보여 줄 해독문 (맞힌 응답에만 담긴다). 정답은 answers 로 따로 넣는다.
+            응답에는 문장 수만. ADMIN_015 퍼즐 방이 아님 · ADMIN_016 형식 오류 (메시지에 몇째 줄이 왜 틀렸는지)""")
+    @PutMapping("/inscription")
+    public StageContentResultResponse updateInscription(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
+                                                        @Valid @RequestBody InscriptionRequest request) {
+        StageContentResultResponse result = adminStageService.updateInscription(stageId, request.getInscription(),
+                request.getReading());
+        // 글 · 해독문은 풀이 재료라서 기록에 남기지 않는다
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_INSCRIPTION, AdminActionLog.TargetType.STAGE, stageId,
+                "해독할 글 " + result.getCount() + "문장");
         return result;
     }
 }

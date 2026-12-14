@@ -63,6 +63,8 @@ public enum ErrorCode {
     INVALID_KEYWORDS(HttpStatus.BAD_REQUEST, "ADMIN_012", "열쇠 낱말 형식이 올바르지 않습니다. 하나에 20자, 다섯 개까지 적고, 대화의 고를 문장과 질문 자동완성 방의 질문에는 하나 이상 있어야 합니다."),
     INVALID_ANSWER_BLANKS(HttpStatus.BAD_REQUEST, "ADMIN_011", "빈칸 정답 형식이 올바르지 않습니다. 문장의 빈칸은 {1}, {2} … 로 1 부터 한 번씩(10개까지) 적고, blanks 는 빈칸 수만큼 각각 허용 표현을 하나 이상 넣어야 합니다."),
     INVALID_IMAGE(HttpStatus.BAD_REQUEST, "ADMIN_009", "이미지는 PNG·JPEG·WebP 만, 한 장 2MB 이하, 방마다 3장까지 올릴 수 있고 장마다 설명 글(200자 이하)이 필요합니다."),
+    NOT_PUZZLE_STAGE(HttpStatus.BAD_REQUEST, "ADMIN_015", "해독할 글은 퍼즐 방(3·5단계)에만 넣을 수 있습니다."),
+    INVALID_INSCRIPTION(HttpStatus.BAD_REQUEST, "ADMIN_016", "해독할 글 형식이 올바르지 않습니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

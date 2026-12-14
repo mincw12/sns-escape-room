@@ -560,4 +560,41 @@ class RoomServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.NO_ROOM_IN_PROGRESS);
         verify(stageImageRepository, never()).findContent(anyLong(), org.mockito.ArgumentMatchers.anyInt());
     }
+
+    // ---------- 해독할 글 (3·5단계, V14) ----------
+
+    @Test
+    void 해독할_글은_묶음_줄_그림_칸으로_내려주고_해독문은_담지_않는다() {
+        ReflectionTestUtils.setField(first, "stageType", StageType.PUZZLE);
+        ReflectionTestUtils.setField(first, "inscription", "me water eye\n\nday light:ban");
+        ReflectionTestUtils.setField(first, "truth", "해독문");
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getInscription()).hasSize(2);
+        assertThat(room.getInscription().get(1).get(0))
+                .extracting(t -> t.getIcon() + ":" + t.getMark())
+                .containsExactly("day:null", "light:ban");
+        assertThat(room.toString()).doesNotContain("해독문");
+    }
+
+    @Test
+    void 해독할_글이_없는_방은_빈_목록() {
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+
+        assertThat(roomService.currentRoom(1L).getInscription()).isEmpty();
+    }
+
+    @Test
+    void 퍼즐_방을_맞히면_해독문을_공개하고_틀리면_담지_않는다() {
+        ReflectionTestUtils.setField(first, "stageType", StageType.PUZZLE);
+        ReflectionTestUtils.setField(first, "inscription", "me water eye");
+        ReflectionTestUtils.setField(first, "truth", "해독문");
+        givenLocked(progress(null));
+
+        assertThat(roomService.submit(1L, "별빛").getTruth()).isNull();
+        given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
+        assertThat(roomService.submit(1L, "달빛").getTruth()).isEqualTo("해독문");
+    }
 }

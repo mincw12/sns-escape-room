@@ -49,6 +49,7 @@
     showText('muse-intro', room.museIntro);
     showText('puzzle-question', room.question && `Q. ${room.question}`);
     renderImages(room.images);
+    InscriptionTablet.render($('inscription'), room.inscription); // 3·5단계 석판 (없는 방은 그대로 숨김)
     $('room').hidden = false;
 
     /**
@@ -254,17 +255,25 @@
         message.className = `message message-${kind}`;
     }
 
-    /** 바다거북 스프의 진상: '진상 보기'를 누르면 펼치고, 다시 누르면 접는다. 진상은 맞힌 응답에만 온다 */
+    /**
+     * 맞힌 뒤 펼쳐 보는 글: 바다거북 스프는 '진상 보기', 퍼즐 방(3·5단계)은 '해독문 보기'.
+     * 누르면 펼치고, 다시 누르면 접는다. 진상 · 해독문은 맞힌 응답에만 온다
+     */
     function renderTruth(truth) {
         $('truth-box').hidden = !truth;
         if (!truth) return;
+        const reading = stage.stageType === 'PUZZLE';
+        const showLabel = reading ? '📜 해독문 보기' : '🔍 진상 보기';
+        const hideLabel = reading ? '해독문 접기' : '진상 접기';
         const toggle = $('truth-toggle');
+        toggle.textContent = showLabel;
+        document.querySelector('#truth-text .truth-label').textContent = reading ? '이렇게 읽어요' : '이런 일이 있었어요';
         $('truth-body').textContent = truth;
         toggle.addEventListener('click', () => {
             const open = $('truth-text').hidden;
             $('truth-text').hidden = !open;
             toggle.setAttribute('aria-expanded', String(open));
-            toggle.textContent = open ? '진상 접기' : '🔍 진상 보기';
+            toggle.textContent = open ? hideLabel : showLabel;
         });
     }
 

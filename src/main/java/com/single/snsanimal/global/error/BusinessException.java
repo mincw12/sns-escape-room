@@ -14,4 +14,10 @@ public class BusinessException extends RuntimeException {
         super(errorCode.getMessage());
         this.errorCode = errorCode;
     }
+
+    /** 같은 코드에 자세한 이유를 붙인다 (예: 해독할 글의 몇째 줄이 왜 틀렸는지) */
+    public BusinessException(ErrorCode errorCode, String message) {
+        super(message);
+        this.errorCode = errorCode;
+    }
 }

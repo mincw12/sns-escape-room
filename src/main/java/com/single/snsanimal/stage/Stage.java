@@ -66,6 +66,23 @@ public class Stage {
     @Column(nullable = false)
     private boolean questionAutocomplete;
 
+    /**
+     * 석판에 새긴 해독할 글 (3·5단계 퍼즐, V14). 그림 토큰 형식은 {@link Inscription}. 없으면 null.
+     * 맞혔을 때 보여 주는 해독문은 truth 칸을 같이 쓴다
+     */
+    @Column(columnDefinition = "TEXT")
+    private String inscription;
+
+    public boolean hasInscription() {
+        return inscription != null;
+    }
+
+    /** 관리자: 해독할 글과 해독문 (퍼즐 방). 해독문은 맞힌 응답에서만 공개한다 */
+    public void updateInscription(String inscription, String reading) {
+        this.inscription = inscription;
+        this.truth = reading;
+    }
+
     public boolean isTurtleSoup() {
         return stageType == StageType.TURTLE_SOUP;
     }

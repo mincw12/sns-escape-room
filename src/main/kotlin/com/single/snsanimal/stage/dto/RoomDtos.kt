@@ -36,12 +36,26 @@ data class RoomResponse(
      * 화면은 밝은 모드에서만 그린다 (다크 모드에서는 렌더링하지 않는다, 명세 8-1)
      */
     val words: List<StageWordResponse>,
+    /**
+     * 석판에 새긴 해독할 글 (3·5단계): 묶음 → 줄(문장) → 그림 칸. 없는 방은 빈 목록.
+     * 그림 id 와 모서리 표시만 담는다 (낱말 뜻 · 해독문 · 정답은 담지 않는다)
+     */
+    val inscription: List<List<List<InscriptionTileResponse>>>,
 ) {
     companion object {
         @JvmStatic
-        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf())
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf(), listOf())
     }
 }
+
+/**
+ * 그림 칸 하나. icon = 그림 id (static/img/muse-icons.svg 의 symbol "muse-{icon}"),
+ * mark = 모서리 표시 "past"(↖ 왼쪽 위) / "future"(↗ 오른쪽 위) / "ban"(※ 왼쪽 아래) / null
+ */
+data class InscriptionTileResponse(
+    val icon: String,
+    val mark: String?,
+)
 
 /** 단어 하나: angle = 12시 0°, 시계방향. 화면이 시계판 바깥 고리에서 이 방향으로 놓는다 */
 data class StageWordResponse(
@@ -94,7 +108,7 @@ data class AnswerSubmitRequest(
  * - 틀림: correct = false, attempts = 남은 횟수
  * - 맞힘: correct = true, museSolved = 뮤즈의 말(풀었을 때), nextStage = 들어간 다음 방 (부의 마지막 방이었으면 null),
  *         reward = 보관함에 들어간 보상 (보상이 없는 방이면 null),
- *         truth = 바다거북 스프의 진상 (1부 작업명세 2-3: 맞히면 공개. 다른 방·진상이 없으면 null).
+ *         truth = 바다거북 스프의 진상 (1부 작업명세 2-3: 맞히면 공개) 또는 퍼즐 방(3·5단계)의 해독문. 없으면 null.
  *         진상은 맞힌 이 응답에만 담는다 — 방 조회·질문 응답에는 절대 담지 않는다
  */
 data class AnswerResultResponse(

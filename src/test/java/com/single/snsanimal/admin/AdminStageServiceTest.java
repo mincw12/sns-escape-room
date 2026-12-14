@@ -484,4 +484,38 @@ class AdminStageServiceTest {
         assertImageRejected(List.of(upload(PNG, "가".repeat(StageImage.MAX_ALT_LENGTH + 1))));
         verify(stageImageRepository, never()).saveAll(any());
     }
+
+    // ---------- 해독할 글 (3·5단계) ----------
+
+    @Test
+    void 퍼즐_방에_해독할_글과_해독문을_넣는다() {
+        Stage puzzle = stage();
+        ReflectionTestUtils.setField(puzzle, "stageType", StageType.PUZZLE);
+        given(stageRepository.findById(1L)).willReturn(Optional.of(puzzle));
+
+        StageContentResultResponse result = adminStageService.updateInscription(1L, " me water eye\nday sleep:past\n\nfire light ", " 해독문 ");
+
+        assertThat(result.getCount()).isEqualTo(3);
+        assertThat(puzzle.getInscription()).isEqualTo("me water eye\nday sleep:past\n\nfire light");
+        assertThat(puzzle.getTruth()).isEqualTo("해독문");
+    }
+
+    @Test
+    void 해독할_글은_퍼즐_방에만_형식이_틀리면_어디가_틀렸는지_알려준다() {
+        Stage soup = turtleSoup();
+        given(stageRepository.findById(1L)).willReturn(Optional.of(soup));
+        assertThatThrownBy(() -> adminStageService.updateInscription(1L, "me eye", null))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.NOT_PUZZLE_STAGE);
+
+        Stage puzzle = stage();
+        ReflectionTestUtils.setField(puzzle, "stageType", StageType.PUZZLE);
+        given(stageRepository.findById(2L)).willReturn(Optional.of(puzzle));
+        assertThatThrownBy(() -> adminStageService.updateInscription(2L, "me eye\nperson mouse eye", null))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> {
+                    assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_INSCRIPTION);
+                    assertThat(e.getMessage()).contains("2째 줄");
+                });
+        assertThat(puzzle.getInscription()).isNull();
+    }
 }

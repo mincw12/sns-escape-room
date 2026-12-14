@@ -21,6 +21,7 @@
 | `V11__create_member_achievement.sql` | 업적: `member_achievement`(회원, 업적 코드 = Achievement enum 이름, 얻은 시각, 화면에 알린 시각 `notified_at` — NULL 이면 다음에 화면을 열 때 토스트). UNIQUE(회원, 업적). 업적 종류·이름·조건은 코드(enum)에 두고 표에는 누가 언제 얻었는지만. 이미 있던 계정은 탈출·글·댓글·좋아요·질문 기록으로 한 번 채움(알린 것으로 둠) |
 | `V12__create_member_title.sql` | 작성자 칭호: `member_title`(회원 id 가 기본키 = 한 사람에 하나, 고른 업적, 바꾼 시각). 외래키 (member_id, achievement) → `member_achievement` (얻지 않은 업적은 DB 도 막는다). 칭호를 끄면 행을 지운다 |
 | `V13__create_theme.sql` | 방탈출 목록 화면: `theme`(목록에 보이는 테마, 대표 · 순서 · 몇 부작, 난이도 1~4 CHECK) + `theme_part`(테마의 부마다 이름표 · 소개 · 공개 여부, PK(테마, 부 번호)). 방(단계)은 `stage` 에 그대로, 부 번호(`stage.part_no`)로 잇는다. 시드: 테마 '열세 시' · 1부 공개, 2 · 3부 비공개(이름표 비움) |
+| `V14__add_stage_inscription.sql` | 3·5단계 해독할 글: `stage.inscription`(TEXT, 그림 토큰 `id` · `id:past|future|ban`, 한 줄 = 한 문장, 빈 줄 = 묶음). 해독문은 기존 `stage.truth` 를 같이 쓴다 (맞힌 응답에만). 글 · 해독문 · 정답은 넣지 않는다 (관리자 API) |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

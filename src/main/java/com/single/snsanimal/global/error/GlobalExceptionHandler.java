@@ -19,7 +19,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
-        return toResponse(e.getErrorCode(), e.getErrorCode().getMessage());
+        return toResponse(e.getErrorCode(), e.getMessage());
     }
 
     /** @RequestBody @Valid 검증 실패 → 첫 번째 필드 에러 메시지를 그대로 내려줌 */

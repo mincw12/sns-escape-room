@@ -10,6 +10,8 @@ import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.stage.AnswerNormalizer;
 import com.single.snsanimal.stage.AnswerTemplate;
+import com.single.snsanimal.stage.Inscription;
+import com.single.snsanimal.stage.StageType;
 import com.single.snsanimal.stage.ExpectedQuestion;
 import com.single.snsanimal.stage.ExpectedQuestionRepository;
 import com.single.snsanimal.stage.ImageFormat;
@@ -289,6 +291,26 @@ public class AdminStageService {
             throw new BusinessException(ErrorCode.INVALID_KEYWORDS);
         }
         return cleaned;
+    }
+
+    /**
+     * 퍼즐 방(3·5단계)의 해독할 글과 해독문을 통째로 바꾼다. count = 문장(줄) 수.
+     * 글 형식 · 쓸 수 있는 그림은 {@link Inscription} (1부에는 고양이 · 쥐 · 구멍 그림이 없다)
+     */
+    public StageContentResultResponse updateInscription(Long stageId, String inscription, String reading) {
+        Stage stage = stage(stageId);
+        if (stage.getStageType() != StageType.PUZZLE) {
+            throw new BusinessException(ErrorCode.NOT_PUZZLE_STAGE);
+        }
+        Inscription parsed;
+        try {
+            parsed = Inscription.parse(inscription);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_INSCRIPTION, e.getMessage());
+        }
+        stage.updateInscription(inscription.strip(), blankToNull(reading));
+        int sentences = parsed.blocks().stream().mapToInt(List::size).sum();
+        return new StageContentResultResponse(stageId, sentences);
     }
 
     private Stage stage(Long stageId) {
