@@ -210,6 +210,17 @@
             box.autocomplete = 'off';
             box.dataset.blank = blank[1];
             box.setAttribute('aria-label', `빈칸 ${blank[1]}`);
+            // 숫자만 넣는 빈칸 (예: "{1}시 {2}분"): 숫자 키패드, 숫자 말고는 지운다
+            if ((room.numericBlanks || []).includes(Number(blank[1]))) {
+                box.classList.add('blank-input-number');
+                box.inputMode = 'numeric';
+                box.maxLength = 4;
+                box.setAttribute('aria-label', `빈칸 ${blank[1]} (숫자)`);
+                box.addEventListener('input', () => {
+                    const digits = box.value.replace(/\D/g, '');
+                    if (digits !== box.value) box.value = digits;
+                });
+            }
             sentence.append(box);
             inputs.push(box);
         });

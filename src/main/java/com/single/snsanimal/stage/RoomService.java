@@ -72,9 +72,24 @@ public class RoomService {
                                     .map(w -> new StageWordResponse(w.getWord(), w.getAngle()))
                                     .toList(),
                             inscription(stage),
-                            stage.isPreparing());
+                            stage.isPreparing(),
+                            numericBlanks(stage));
                 })
                 .orElseGet(RoomResponse::allCleared);
+    }
+
+    /** 허용 표현이 모두 숫자인 빈칸 번호 (예: "{1}시 {2}분" → [1, 2]). 빈칸 정답 방이 아니면 빈 목록 */
+    private List<Integer> numericBlanks(Stage stage) {
+        if (!stage.hasAnswerTemplate()) {
+            return List.of();
+        }
+        Map<Integer, List<String>> byBlank = stageAnswerRepository.findBlankAnswers(stage.getId()).stream()
+                .collect(Collectors.groupingBy(StageAnswerRepository.BlankAnswer::getBlankNo, java.util.TreeMap::new,
+                        Collectors.mapping(StageAnswerRepository.BlankAnswer::getAnswer, Collectors.toList())));
+        return byBlank.entrySet().stream()
+                .filter(e -> !e.getValue().isEmpty() && e.getValue().stream().allMatch(a -> a.matches("\\d+")))
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     /**

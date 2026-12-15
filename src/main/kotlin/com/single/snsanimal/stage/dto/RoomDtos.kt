@@ -46,14 +46,19 @@ data class RoomResponse(
      * 관리자 · 테스트 계정은 내용이 그대로 오고 preparing = true (화면이 '준비 중 · 테스트 계정이라 보임' 띠를 단다)
      */
     val preparing: Boolean,
+    /**
+     * 숫자만 넣는 빈칸 번호 (answerTemplate 의 {n}). 그 빈칸의 허용 표현이 모두 숫자일 때 (예: "{1}시 {2}분").
+     * 화면은 숫자 키패드 · 숫자만 입력으로 그린다. 정답 값은 담지 않는다
+     */
+    val numericBlanks: List<Int>,
 ) {
     companion object {
         @JvmStatic
-        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf(), listOf(), false)
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf(), listOf(), false, listOf())
 
         @JvmStatic
         fun preparing(stage: StageResponse) =
-            RoomResponse(stage, null, null, null, null, null, false, listOf(), null, listOf(), listOf(), true)
+            RoomResponse(stage, null, null, null, null, null, false, listOf(), null, listOf(), listOf(), true, listOf())
     }
 }
 

@@ -88,9 +88,11 @@ public class AdminStageService {
      */
     public StageContentResultResponse updateAnswerBlanks(Long stageId, String template, List<List<String>> blanks) {
         Stage stage = stage(stageId);
-        stageAnswerRepository.deleteBlankAnswers(stageId);
+        // 방 설정은 delete 쿼리보다 먼저 바꾼다: delete(clearAutomatically)가 영속성 컨텍스트를 비우면서 stage 가 분리되어,
+        // 그 뒤에 바꾸면 저장되지 않는다 (flushAutomatically 로 delete 전에 반영된다)
         if (template == null || template.isBlank()) {
             stage.updateAnswerTemplate(null);
+            stageAnswerRepository.deleteBlankAnswers(stageId);
             return new StageContentResultResponse(stageId, 0);
         }
 
@@ -113,6 +115,7 @@ public class AdminStageService {
             accepted.forEach(a -> rows.add(StageAnswer.blank(stage, blankNo, a)));
         }
         stage.updateAnswerTemplate(sentence);
+        stageAnswerRepository.deleteBlankAnswers(stageId);
         stageAnswerRepository.saveAll(rows);
         return new StageContentResultResponse(stageId, lists.size());
     }

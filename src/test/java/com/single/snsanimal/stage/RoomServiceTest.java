@@ -648,4 +648,26 @@ class RoomServiceTest {
         assertThat(room.getPuzzle()).isEqualTo("퍼즐 본문");
         assertThat(first.getPreparingSince()).isNull();
     }
+
+    // ---------- 숫자만 넣는 빈칸 ----------
+
+    @Test
+    void 허용_표현이_모두_숫자인_빈칸만_숫자_빈칸으로_알려준다() {
+        ReflectionTestUtils.setField(first, "answerTemplate", "{1}시 {2}분 {3}");
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+        given(stageAnswerRepository.findBlankAnswers(1L)).willReturn(List.of(
+                blank(1, "7"), blank(1, "07"), blank(2, "30"), blank(3, "아침"), blank(3, "7")));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getNumericBlanks()).containsExactly(1, 2);
+        assertThat(room.toString()).doesNotContain("아침", "30");
+    }
+
+    @Test
+    void 빈칸_정답_방이_아니면_숫자_빈칸도_없다() {
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+
+        assertThat(roomService.currentRoom(1L).getNumericBlanks()).isEmpty();
+    }
 }
