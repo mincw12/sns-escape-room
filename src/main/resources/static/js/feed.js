@@ -213,7 +213,7 @@ const Feed = (() => {
                 const created = await Api.post(`/api/posts/${post.id}/comments`, { content });
                 if (typeof Achievements !== 'undefined') Achievements.check();
                 // 오래된 순 목록이라, 아직 안 불러온 댓글이 남아 있으면 끝에 붙이지 않는다 (더보기로 나중에 보임)
-                if (!comments.hasNext) role(card, 'comment-list').append(renderComment(card, created));
+                if (!comments.hasNext) CommentThread.place(role(card, 'comment-list'), renderComment(card, created), created);
                 const count = role(card, 'comment-count');
                 count.textContent = Number(count.textContent) + 1;
                 input.value = '';
@@ -234,7 +234,7 @@ const Feed = (() => {
             if (state.hideSpoilers) params.set('hideSpoilers', 'true'); // 스포글 숨기기면 스포 댓글도 뺀다
             const query = params.toString() ? `?${params}` : '';
             const res = await Api.get(`/api/posts/${post.id}/comments${query}`);
-            res.comments.forEach((c) => role(card, 'comment-list').append(renderComment(card, c)));
+            res.comments.forEach((c) => CommentThread.place(role(card, 'comment-list'), renderComment(card, c), c));
             comments.cursor = res.nextCursor;
             comments.hasNext = res.hasNext;
             action(card, 'comments-more').hidden = !res.hasNext;
@@ -255,11 +255,25 @@ const Feed = (() => {
             if (!confirm('댓글을 삭제할까요?')) return;
             try {
                 await Api.request('DELETE', `/api/comments/${comment.id}`);
-                item.remove();
+                CommentThread.removeItem(item);
                 const count = role(card, 'comment-count');
                 count.textContent = Math.max(0, Number(count.textContent) - 1);
             } catch (e) {
                 showError(e.message);
+            }
+        });
+        // 답글: 부모 밑에 바로 놓는다 (글 카드의 댓글 목록 안에서)
+        CommentThread.attachReply(item, comment, async (content, parentId) => {
+            try {
+                const postId = card.dataset.postId;
+                const reply = await Api.post(`/api/posts/${postId}/comments`, { content, parentId });
+                CommentThread.place(role(card, 'comment-list'), renderComment(card, reply), reply);
+                const count = role(card, 'comment-count');
+                count.textContent = Number(count.textContent) + 1;
+                if (typeof Achievements !== 'undefined') Achievements.check();
+            } catch (e) {
+                showError(e.message);
+                throw e;
             }
         });
         return item;

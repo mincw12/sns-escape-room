@@ -125,20 +125,35 @@
             if (!confirm('댓글을 삭제할까요?')) return;
             try {
                 await Api.request('DELETE', `/api/comments/${comment.id}`);
-                item.remove();
+                CommentThread.removeItem(item);
                 $('comment-count').textContent = Math.max(0, Number($('comment-count').textContent) - 1);
             } catch (e) {
                 showError(e.message);
             }
         });
+        CommentThread.attachReply(item, comment, sendReply);
         return item;
+    }
+
+    /** 답글 보내기: 부모 밑에 바로 놓는다 */
+    async function sendReply(content, parentId) {
+        try {
+            const reply = await Api.post(`/api/posts/${postId}/comments`, { content, parentId });
+            CommentThread.place($('comment-list'), renderComment(reply), reply);
+            $('comment-count').textContent = Number($('comment-count').textContent) + 1;
+            Achievements.check();
+            showError('');
+        } catch (e) {
+            showError(e.message);
+            throw e;
+        }
     }
 
     async function loadComments() {
         try {
             const query = commentCursor ? `?cursor=${commentCursor}` : '';
             const res = await Api.get(`/api/posts/${postId}/comments${query}`);
-            res.comments.forEach((c) => $('comment-list').append(renderComment(c)));
+            res.comments.forEach((c) => CommentThread.place($('comment-list'), renderComment(c), c));
             commentCursor = res.nextCursor;
             $('comments-more').hidden = !res.hasNext;
         } catch (e) {
@@ -155,7 +170,7 @@
         if (!content) return;
         try {
             const comment = await Api.post(`/api/posts/${postId}/comments`, { content });
-            $('comment-list').append(renderComment(comment));
+            CommentThread.place($('comment-list'), renderComment(comment), comment);
             $('comment-count').textContent = Number($('comment-count').textContent) + 1;
             Achievements.check();
             input.value = '';

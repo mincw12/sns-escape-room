@@ -102,6 +102,11 @@ data class CommentResponse(
     val spoiler: Boolean,
     val masked: Boolean,
     val hiddenFromOthers: Boolean,
+    /**
+     * 답글이면 맨 위 댓글의 id, 댓글이면 null. 목록은 오래된 순이라 부모가 늘 먼저 나온다 → 화면이 부모 밑에 붙인다.
+     * 부모가 지워졌거나 숨겨져 목록에 없으면 답글 혼자 보여 준다
+     */
+    val parentId: Long?,
 )
 
 data class CommentPageResponse(
@@ -115,6 +120,9 @@ data class CommentRequest(
     @field:NotBlank(message = "댓글을 입력해주세요.")
     @field:Size(max = 300, message = "댓글은 300자까지 쓸 수 있어요.")
     val content: String?,
+    /** 답글이면 답글을 달 댓글의 id (없으면 맨 위 댓글) */
+    @field:Schema(example = "12")
+    val parentId: Long? = null,
 )
 
 data class LikeResponse(

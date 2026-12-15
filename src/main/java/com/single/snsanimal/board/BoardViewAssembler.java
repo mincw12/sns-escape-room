@@ -123,7 +123,8 @@ public class BoardViewAssembler {
                     mine,
                     comment.isSpoiler(),
                     progresses.masked(comment.isSpoiler(), stageId, viewerId),
-                    mine && progresses.hidden(comment.isSpoiler(), stageId, authorId));
+                    mine && progresses.hidden(comment.isSpoiler(), stageId, authorId),
+                    comment.getParentId());
         }).toList();
     }
 

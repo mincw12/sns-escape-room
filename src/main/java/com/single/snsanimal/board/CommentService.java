@@ -51,15 +51,29 @@ public class CommentService {
 
     @Transactional
     public CommentResponse write(Long memberId, Long postId, String content) {
+        return write(memberId, postId, content, null);
+    }
+
+    /**
+     * 댓글 또는 답글 쓰기. parentId 가 있으면 그 댓글에 답글을 단다 (답글의 답글은 같은 맨 위 댓글 아래로, 한 단계만).
+     * 부모는 같은 글의 지워지지 않은 댓글이어야 한다 (아니면 COMMENT_NOT_FOUND). 스포 · 숨김 · 제재 규칙은 댓글과 같다
+     */
+    @Transactional
+    public CommentResponse write(Long memberId, Long postId, String content, Long parentId) {
         Post post = boardService.findAccessiblePost(memberId, postId);
         sanctionPolicy.assertCanWrite(memberId); // 관리자 제재 (글쓰기 금지·계정 정지)
+        Comment parent = parentId == null ? null : commentRepository.findActiveById(parentId)
+                .filter(c -> c.getPost().getId().equals(postId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         String text = content.strip();
         boolean spoiler = post.boardRef().isStage() && accessPolicy.hasCleared(memberId, post.getBoardStageId());
         if (!spoiler) {
             boardService.assertNoSpoiler(post, text);
         }
-        Comment comment = commentRepository.save(
-                Comment.write(post, memberRepository.getReferenceById(memberId), text, spoiler));
+        var member = memberRepository.getReferenceById(memberId);
+        Comment comment = commentRepository.save(parent == null
+                ? Comment.write(post, member, text, spoiler)
+                : Comment.reply(parent, member, text, spoiler));
         events.publishEvent(new CommentWrittenEvent(memberId, LocalDateTime.now(clock)));
         return assembler.comment(comment, memberId);
     }

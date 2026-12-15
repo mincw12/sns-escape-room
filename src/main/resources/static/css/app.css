@@ -2785,3 +2785,46 @@ textarea:focus {
         height: 46px;
     }
 }
+
+/* ---------- 답글 (V15): 댓글 밑에 한 단계 들여서 ---------- */
+.comment-replies {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0 0 0 14px;
+    border-left: 2px solid var(--color-border);
+    display: grid;
+    gap: 8px;
+    flex-basis: calc(100% - 40px);
+    margin-left: 40px;
+}
+
+/* 답글이 달리면 댓글 칸이 줄을 바꿔 그 밑에 답글 목록을 놓는다 */
+.comment:has(> .comment-replies) {
+    flex-wrap: wrap;
+}
+
+.comment-reply-orphan .comment-content::before {
+    content: "↳ ";
+    color: var(--color-muted);
+}
+
+.comment-reply-button {
+    font-size: 0.8rem;
+    margin-top: 2px;
+}
+
+.comment-reply-form {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.comment-reply-form input {
+    flex: 1;
+    min-width: 0;
+}
+
+.comment-deleted {
+    color: var(--color-muted);
+    font-style: italic;
+}

@@ -39,6 +39,10 @@ public class Comment extends BaseTimeEntity {
     @JoinColumn(name = "member_id", nullable = false, updatable = false)
     private Member member;
 
+    /** 답글이면 답글을 단 맨 위 댓글의 id (V15). 맨 위 댓글이면 null. 답글은 한 단계만 */
+    @Column(updatable = false)
+    private Long parentId;
+
     @Column(nullable = false, length = MAX_LENGTH, updatable = false)
     private String content;
 
@@ -62,6 +66,25 @@ public class Comment extends BaseTimeEntity {
     /** spoiler = 작성자가 글이 있는 단계를 이미 깼는지 */
     public static Comment write(Post post, Member member, String content, boolean spoiler) {
         return new Comment(post, member, content, spoiler);
+    }
+
+    /**
+     * 답글. parent 가 답글이면 그 부모(맨 위 댓글)에 단다 — 답글은 한 단계만.
+     * 같은 글의 댓글인지는 부르는 쪽(CommentService)이 확인한다
+     */
+    public static Comment reply(Comment parent, Member member, String content, boolean spoiler) {
+        Comment reply = new Comment(parent.getPost(), member, content, spoiler);
+        reply.parentId = parent.rootId();
+        return reply;
+    }
+
+    /** 이 댓글이 속한 맨 위 댓글의 id (맨 위 댓글이면 자기 자신) */
+    public Long rootId() {
+        return parentId != null ? parentId : id;
+    }
+
+    public boolean isReply() {
+        return parentId != null;
     }
 
     public void delete(LocalDateTime now) {

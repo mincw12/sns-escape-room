@@ -168,12 +168,12 @@ public class BoardController {
         return commentService.list(me.memberId(), postId, cursor, size, hideSpoilers);
     }
 
-    @Operation(summary = "댓글 쓰기", description = "300자까지")
+    @Operation(summary = "댓글 · 답글 쓰기", description = "300자까지. parentId 가 있으면 그 댓글에 답글 (한 단계만, 답글에 달면 같은 맨 위 댓글 아래로). COMMENT_NOT_FOUND = 같은 글에 없는 댓글")
     @PostMapping("/posts/{postId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public CommentResponse writeComment(@AuthenticationPrincipal AuthMember me, @PathVariable Long postId,
                                         @Valid @RequestBody CommentRequest request) {
-        return commentService.write(me.memberId(), postId, request.getContent());
+        return commentService.write(me.memberId(), postId, request.getContent(), request.getParentId());
     }
 
     @Operation(summary = "댓글 삭제", description = "작성자 본인 또는 관리자")
