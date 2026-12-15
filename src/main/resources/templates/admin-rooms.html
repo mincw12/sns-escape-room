@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('방탈출 관리')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('admin')}"></div>
+
+<!--
+    방탈출 관리 (관리자). 방탈출 콘텐츠를 고칠 때 여기서 확인하고 공개한다.
+    1) 공개 상태 (운영에도 있음): 콘텐츠 API 로 방을 고치면 그 단계는 저절로 '준비 중' → 일반 회원은 그 방을 못 쓰고 목록에 '준비 중'.
+       확인을 마치면 '공개'. 바꾸는 요청은 관리자 비밀번호 재확인(10분)이 필요하다.
+    2) 테스트 계정 (개발에서만): 테스트 계정을 원하는 단계로 보내 직접 풀어 본다 (/api/dev/** 가 운영에는 없어서 이 칸을 숨긴다).
+    데이터는 모두 /api/admin/** · /api/dev/** (관리자 전용) 로 받고, 값은 textContent 로만 넣는다 (XSS 방지).
+-->
+<main class="page page-wide">
+    <p class="muted" id="rooms-loading">관리자 정보를 확인하는 중…</p>
+
+    <div id="rooms-body" hidden>
+        <h1 class="card-title">방탈출 관리</h1>
+        <p class="message" id="rooms-message" role="status"></p>
+
+        <section class="rooms-section" aria-labelledby="status-title">
+            <h2 class="section-title" id="status-title">공개 상태</h2>
+            <p class="hint">방 콘텐츠(문제 · 정답 · 힌트 · 그림 · 석판 …)를 바꾸면 그 단계는 저절로 <b>준비 중</b>이 돼요.
+                준비 중인 방은 일반 회원이 들어가도 '고치고 있어요' 안내만 보고, 방탈출 목록에도 준비 중으로 보여요.
+                관리자 · 테스트 계정으로 확인한 뒤 <b>공개</b>를 눌러 주세요.</p>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                    <tr><th scope="col">단계</th><th scope="col">종류</th><th scope="col">상태</th><th scope="col">바꾸기</th></tr>
+                    </thead>
+                    <tbody id="stage-status"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="rooms-section" id="dev-section" aria-labelledby="dev-title" hidden>
+            <h2 class="section-title" id="dev-title">테스트 계정 <span class="hint">(개발에서만)</span></h2>
+            <p class="hint">테스트 계정(test.local · demo.local)의 1부 진행만 바꿔요. 앞 단계는 탈출로, 고른 단계는 처음부터, 뒤 단계 기록은 지워져요.
+                업적 · 글은 그대로예요. 내 관리자 계정을 보낸 뒤 <a th:href="@{/room}">방탈출 화면</a>에서 바로 풀어 볼 수 있어요
+                (다른 테스트 계정은 그 계정으로 로그인해서 확인).</p>
+            <div class="row dev-filter">
+                <label for="dev-search" class="sr-only">계정 찾기</label>
+                <input id="dev-search" type="search" placeholder="아이디 · 닉네임으로 찾기" autocomplete="off">
+            </div>
+            <div class="admin-table-wrap">
+                <table class="admin-table dev-table">
+                    <thead>
+                    <tr><th scope="col">아이디</th><th scope="col">닉네임</th><th scope="col">지금</th><th scope="col">보내기</th><th scope="col">다시</th></tr>
+                    </thead>
+                    <tbody id="dev-accounts"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- 관리자 비밀번호 재확인 (공개 · 준비 중 바꾸기에 필요, 10분 유지) -->
+    <dialog class="admin-dialog" id="reauth-dialog">
+        <form method="dialog" id="reauth-form">
+            <h2 class="section-title">관리자 비밀번호 확인</h2>
+            <p class="board-desc">바꾸는 작업을 하려면 비밀번호를 다시 확인해요. 확인하면 10분 동안 다시 묻지 않아요.</p>
+            <label for="reauth-password">관리자 비밀번호</label>
+            <input type="password" id="reauth-password" maxlength="100" autocomplete="current-password">
+            <p class="message message-error" id="reauth-message" role="alert"></p>
+            <div class="row admin-dialog-actions">
+                <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
+                <button type="submit" value="ok" class="btn btn-primary">확인</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/stages.js}"></script>
+<script th:src="@{/js/admin-rooms.js}"></script>
+</body>
+</html>

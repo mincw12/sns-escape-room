@@ -29,6 +29,7 @@ public class DialogueService {
     public DialogueResponse current(Long memberId) {
         StageProgress progress = stageProgressRepository.findInProgressWithStage(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_ROOM_IN_PROGRESS));
+        RoomGate.assertOpen(progress);
         return view(progress, script(progress));
     }
 
@@ -37,6 +38,7 @@ public class DialogueService {
     public DialogueResponse reply(Long memberId, int replyIndex) {
         StageProgress progress = stageProgressRepository.findInProgressForUpdate(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_ROOM_IN_PROGRESS));
+        RoomGate.assertOpen(progress);
         DialogueScript script = script(progress);
         if (script.isEmpty()) {
             throw new BusinessException(ErrorCode.NO_DIALOGUE);

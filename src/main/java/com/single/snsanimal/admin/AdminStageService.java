@@ -5,6 +5,8 @@ import com.single.snsanimal.admin.dto.DialogueStepRequest;
 import com.single.snsanimal.stage.Keywords;
 import com.single.snsanimal.admin.dto.ExpectedQuestionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
+import com.single.snsanimal.admin.dto.StageStatusResponse;
+import java.time.LocalDateTime;
 import com.single.snsanimal.admin.dto.StageContentResultResponse;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
@@ -313,9 +315,40 @@ public class AdminStageService {
         return new StageContentResultResponse(stageId, sentences);
     }
 
-    private Stage stage(Long stageId) {
-        return stageRepository.findById(stageId)
+    // ---------- 준비 중 · 공개 (V16) ----------
+
+    /** 방탈출 관리 화면: 1부 단계마다 준비 중인지 (단계 순) */
+    @Transactional(readOnly = true)
+    public List<StageStatusResponse> statuses() {
+        return stageRepository.findAll().stream()
+                .sorted(java.util.Comparator.comparing(Stage::getPartNo).thenComparing(Stage::getStageNo))
+                .map(s -> new StageStatusResponse(s.getId(), s.getPartNo(), s.getStageNo(), s.getStageType(),
+                        s.isPreparing(), s.getPreparingSince()))
+                .toList();
+    }
+
+    /** 공개 (true) 또는 다시 준비 중으로 (false) */
+    public StageStatusResponse setPublished(Long stageId, boolean published) {
+        Stage stage = stageRepository.findById(stageId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.STAGE_NOT_FOUND));
+        if (published) {
+            stage.publish();
+        } else {
+            stage.markPreparing(LocalDateTime.now());
+        }
+        return new StageStatusResponse(stage.getId(), stage.getPartNo(), stage.getStageNo(), stage.getStageType(),
+                stage.isPreparing(), stage.getPreparingSince());
+    }
+
+    /**
+     * 콘텐츠를 바꾸는 메서드가 방을 꺼낼 때 쓴다: 바꾸는 순간 그 방은 준비 중이 된다 (V16).
+     * 방탈출 관리 화면에서 확인한 뒤 '공개'해야 일반 회원에게 다시 열린다
+     */
+    private Stage stage(Long stageId) {
+        Stage stage = stageRepository.findById(stageId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STAGE_NOT_FOUND));
+        stage.markPreparing(LocalDateTime.now());
+        return stage;
     }
 
     /** 빈 줄은 버리고 앞뒤 공백을 지운다. 500자를 넘으면 거절 */

@@ -15,6 +15,13 @@
 <main class="page">
     <div class="feed-wrap">
         <p class="muted" id="room-loading">방 정보를 불러오는 중…</p>
+        <!-- 준비 중인 방 (V16): 일반 회원은 이 안내만, 관리자 · 테스트 계정은 방 위에 띠로 -->
+        <section class="room room-preparing" id="room-preparing" hidden>
+            <p class="board-emoji" aria-hidden="true">🛠</p>
+            <h1 class="board-title" id="room-preparing-title">지금 이 방을 고치고 있어요</h1>
+            <p class="board-desc">준비가 끝나면 다시 열려요. 그동안 게시판에서 이야기 나눠 보세요.</p>
+        </section>
+        <p class="banner banner-info" id="room-preparing-banner" hidden>🛠 준비 중인 방이에요. 관리자 · 테스트 계정이라 보여요 (일반 회원은 못 들어와요).</p>
 
         <!-- 보관함 (1부 작업 명세 1-1): 방을 깰 때마다 보상이 들어간다. 밝은·다크 모드 상관없이 항상 보인다 -->
         <div class="room-tools" id="room-tools" hidden>

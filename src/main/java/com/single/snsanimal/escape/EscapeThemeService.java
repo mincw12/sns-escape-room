@@ -101,7 +101,7 @@ public class EscapeThemeService {
                 state = StageState.LOCKED;
             }
             // 아직 못 간 방은 종류도 감춘다
-            cells.add(new EscapeStageResponse(s.getStageNo(), state, state == StageState.LOCKED ? null : s.getStageType()));
+            cells.add(new EscapeStageResponse(s.getStageNo(), state, state == StageState.LOCKED ? null : s.getStageType(), s.isPreparing()));
         }
         PartAction action = current != null ? PartAction.CONTINUE
                 : escaped == stages.size() ? PartAction.REVIEW

@@ -45,6 +45,8 @@ data class EscapeStageResponse(
     val stageNo: Int,
     val state: StageState,
     val stageType: StageType?,
+    /** 관리자가 고치는 중 (V16). 목록에 '준비 중'으로 보인다 */
+    val preparing: Boolean,
 )
 
 enum class PartStatus { OPEN, COMING_SOON, NEED_PREVIOUS }

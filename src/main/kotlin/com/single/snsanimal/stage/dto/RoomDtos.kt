@@ -41,10 +41,19 @@ data class RoomResponse(
      * 그림 id 와 모서리 표시만 담는다 (낱말 뜻 · 해독문 · 정답은 담지 않는다)
      */
     val inscription: List<List<List<InscriptionTileResponse>>>,
+    /**
+     * 준비 중인 방인지 (V16, 관리자가 고치는 중). 일반 회원에게는 stage 만 담고 나머지는 비운다 (화면은 '고치는 중' 안내만).
+     * 관리자 · 테스트 계정은 내용이 그대로 오고 preparing = true (화면이 '준비 중 · 테스트 계정이라 보임' 띠를 단다)
+     */
+    val preparing: Boolean,
 ) {
     companion object {
         @JvmStatic
-        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf(), listOf())
+        fun allCleared() = RoomResponse(null, null, null, null, null, null, false, listOf(), null, listOf(), listOf(), false)
+
+        @JvmStatic
+        fun preparing(stage: StageResponse) =
+            RoomResponse(stage, null, null, null, null, null, false, listOf(), null, listOf(), listOf(), true)
     }
 }
 

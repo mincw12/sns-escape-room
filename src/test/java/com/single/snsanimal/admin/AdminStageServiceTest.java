@@ -518,4 +518,30 @@ class AdminStageServiceTest {
                 });
         assertThat(puzzle.getInscription()).isNull();
     }
+
+    // ---------- 준비 중 · 공개 (V16) ----------
+
+    @Test
+    void 콘텐츠를_바꾸면_그_방은_저절로_준비_중이_된다() {
+        Stage puzzle = stage();
+        ReflectionTestUtils.setField(puzzle, "stageType", StageType.PUZZLE);
+        given(stageRepository.findById(1L)).willReturn(Optional.of(puzzle));
+
+        adminStageService.updateInscription(1L, "me water eye", null);
+
+        assertThat(puzzle.isPreparing()).isTrue();
+        assertThat(puzzle.getPreparingSince()).isNotNull();
+    }
+
+    @Test
+    void 공개하면_풀리고_다시_준비_중으로_돌릴_수_있다() {
+        Stage puzzle = stage();
+        ReflectionTestUtils.setField(puzzle, "stageType", StageType.PUZZLE);
+        puzzle.markPreparing(java.time.LocalDateTime.of(2026, 12, 16, 1, 0));
+        given(stageRepository.findById(1L)).willReturn(Optional.of(puzzle));
+
+        assertThat(adminStageService.setPublished(1L, true).getPreparing()).isFalse();
+        assertThat(puzzle.getPreparingSince()).isNull();
+        assertThat(adminStageService.setPublished(1L, false).getPreparing()).isTrue();
+    }
 }

@@ -240,3 +240,13 @@ data class InscriptionRequest(
     @field:Size(max = 2000)
     val reading: String?,
 )
+
+/** 방탈출 관리 화면: 단계 하나의 공개 상태 (V16). preparingSince = 준비 중이 된 시각 (공개면 null) */
+data class StageStatusResponse(
+    val stageId: Long,
+    val partNo: Int,
+    val stageNo: Int,
+    val stageType: com.single.snsanimal.stage.StageType,
+    val preparing: Boolean,
+    val preparingSince: LocalDateTime?,
+)

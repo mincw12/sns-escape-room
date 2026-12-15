@@ -41,6 +41,13 @@
     }
 
     const stage = room.stage;
+    // 준비 중인 방 (V16): 일반 회원에게는 내용이 오지 않는다 → 안내만. 관리자 · 테스트 계정은 띠를 달고 그대로
+    if (room.preparing && room.puzzle == null) {
+        $('room-preparing-title').textContent = `${Stages.name(stage)}를 고치고 있어요`;
+        $('room-preparing').hidden = false;
+        return;
+    }
+    $('room-preparing-banner').hidden = !room.preparing;
     // 7단계: 돌리는 시계 + 둘레 단어 (단어는 밝은 모드에서만)
     if (isFinale) MetaClock.init($('meta-clock'), room.words);
     $('room-stage').textContent = Stages.caption(stage);

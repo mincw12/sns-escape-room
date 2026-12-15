@@ -88,6 +88,15 @@ public class PageController {
         return "admin";
     }
 
+    /**
+     * 방탈출 관리 (관리자, V16): 단계별 공개 상태(준비 중 · 공개)는 운영에도 있다.
+     * 테스트 계정 단계 이동은 개발에서만 (/api/dev/** 가 운영에는 없어서 화면이 그 칸을 숨긴다)
+     */
+    @GetMapping("/admin/rooms")
+    public String adminRooms() {
+        return "admin-rooms";
+    }
+
     /** 내 정보. 로그인 여부는 화면의 JS 가 판단한다 */
     @GetMapping("/home")
     public String home() {

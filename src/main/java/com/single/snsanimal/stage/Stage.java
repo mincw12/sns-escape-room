@@ -73,6 +73,29 @@ public class Stage {
     @Column(columnDefinition = "TEXT")
     private String inscription;
 
+    /**
+     * 준비 중 (V16): 관리자가 콘텐츠를 바꾸면 저절로 켜지고, 방탈출 관리 화면에서 '공개'해야 꺼진다.
+     * 켜져 있으면 일반 회원은 이 방을 풀 수 없다 ({@link RoomGate}). preparingSince = 준비 중이 된 시각
+     */
+    @Column(nullable = false)
+    private boolean preparing;
+
+    private java.time.LocalDateTime preparingSince;
+
+    /** 콘텐츠를 바꿨다: 준비 중으로 (이미 준비 중이면 시작 시각은 그대로) */
+    public void markPreparing(java.time.LocalDateTime now) {
+        if (!preparing) {
+            this.preparing = true;
+            this.preparingSince = now;
+        }
+    }
+
+    /** 확인을 마쳤다: 공개 */
+    public void publish() {
+        this.preparing = false;
+        this.preparingSince = null;
+    }
+
     public boolean hasInscription() {
         return inscription != null;
     }

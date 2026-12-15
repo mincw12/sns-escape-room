@@ -2828,3 +2828,39 @@ textarea:focus {
     color: var(--color-muted);
     font-style: italic;
 }
+
+/* ---------- 개발용 방탈출 테스트 (/dev/rooms, 운영에는 없음) ---------- */
+.dev-filter {
+    margin: 12px 0;
+}
+
+.dev-move {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.dev-table tr.dev-me td {
+    font-weight: 600;
+}
+
+/* ---------- 방탈출 관리 (/admin/rooms): 공개 상태 ---------- */
+.rooms-section {
+    display: grid;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.stage-state.is-preparing {
+    color: var(--color-error);
+    font-weight: 600;
+}
+
+.stage-state.is-open {
+    color: var(--color-success);
+}
+
+/* 방탈출 목록: 준비 중인 단계 */
+.esc-stage.is-preparing span {
+    color: var(--color-muted);
+}

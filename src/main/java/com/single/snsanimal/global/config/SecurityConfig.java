@@ -96,7 +96,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         // 관리자 API: 토큰이 관리자·ACTIVE 이고, DB 에서도 지금 ACTIVE 인 관리자여야 한다.
                         // 토큰만 믿으면 관리자 해제·탈퇴 뒤에도 남은 Access 토큰(최대 30분)으로 관리자 API 를 쓸 수 있다
-                        .requestMatchers("/actuator/**", "/api/admin/**").access(AuthorizationManagers.allOf(
+                        .requestMatchers("/actuator/**", "/api/admin/**", "/api/dev/**").access(AuthorizationManagers.allOf(
                                 AuthorityAuthorizationManager.hasRole("ADMIN"),
                                 AuthorityAuthorizationManager.hasAuthority("STATUS_ACTIVE"),
                                 activeAdmin))

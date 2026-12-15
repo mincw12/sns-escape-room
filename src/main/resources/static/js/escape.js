@@ -111,8 +111,13 @@
         part.stages.forEach((s) => {
             const li = el('li', `esc-stage is-${s.state.toLowerCase()}`);
             const type = s.stageType ? Stages.TYPE_LABEL[s.stageType] : '';
-            li.append(el('b', '', `${s.stageNo}단계`),
-                el('span', '', s.state === 'DONE' ? `✓ ${type}` : s.state === 'NOW' ? `지금 · ${type}` : '🔒'));
+            let label = s.state === 'DONE' ? `✓ ${type}` : s.state === 'NOW' ? `지금 · ${type}` : '🔒';
+            // 관리자가 고치는 중인 방 (V16): 지금 방이면 들어가도 막히고, 잠긴 방은 '준비 중'으로만
+            if (s.preparing && s.state !== 'DONE') {
+                label = s.state === 'NOW' ? '지금 · 🛠 준비 중' : '🔒 준비 중';
+                li.classList.add('is-preparing');
+            }
+            li.append(el('b', '', `${s.stageNo}단계`), el('span', '', label));
             if (s.state === 'NOW') li.setAttribute('aria-current', 'step');
             list.append(li);
         });

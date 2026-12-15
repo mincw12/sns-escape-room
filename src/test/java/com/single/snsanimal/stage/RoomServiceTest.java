@@ -597,4 +597,55 @@ class RoomServiceTest {
         given(stageRepository.findFirstByPartNoAndStageNoGreaterThanOrderByStageNoAsc(1, 1)).willReturn(Optional.of(second));
         assertThat(roomService.submit(1L, "달빛").getTruth()).isEqualTo("해독문");
     }
+
+    // ---------- 준비 중인 방 (V16) ----------
+
+    @Test
+    void 준비_중인_방은_일반_회원에게_어느_방인지만_알려_주고_쓰지_못하게_한다() {
+        first.markPreparing(NOW);
+        StageProgress progress = progress(null);
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress));
+        given(stageProgressRepository.findInProgressForUpdate(1L)).willReturn(Optional.of(progress));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getPreparing()).isTrue();
+        assertThat(room.getStage().getStageNo()).isEqualTo(1);
+        assertThat(room.getPuzzle()).isNull();
+        assertThat(room.getHints()).isNull();
+        assertThatThrownBy(() -> roomService.submit(1L, "달빛"))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ROOM_PREPARING);
+        assertThatThrownBy(() -> roomService.openHint(1L))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ROOM_PREPARING);
+        verify(answerAttemptRepository, never()).save(any());
+    }
+
+    @Test
+    void 테스트_계정과_관리자는_준비_중인_방도_그대로_푼다() {
+        first.markPreparing(NOW);
+        Member tester = Member.signup("aa9", "aa9@test.local", "hash", "tester");
+        ReflectionTestUtils.setField(tester, "id", 1L);
+        StageProgress progress = StageProgress.start(tester, first, NOW.minusDays(1));
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getPreparing()).isTrue();
+        assertThat(room.getPuzzle()).isEqualTo("퍼즐 본문");
+        assertThat(RoomGate.canTest(tester)).isTrue();
+        assertThat(RoomGate.canTest(member)).isFalse();
+    }
+
+    @Test
+    void 공개된_방은_준비_중이_아니다() {
+        first.markPreparing(NOW);
+        first.publish();
+        given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
+
+        RoomResponse room = roomService.currentRoom(1L);
+
+        assertThat(room.getPreparing()).isFalse();
+        assertThat(room.getPuzzle()).isEqualTo("퍼즐 본문");
+        assertThat(first.getPreparingSince()).isNull();
+    }
 }

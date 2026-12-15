@@ -54,6 +54,7 @@ public class TurtleSoupService {
     /** 이 방에서 내가 한 질문과 판정 (오래된 순) + 오늘 남은 질문 (자동완성 방은 null) + 지금 물을 수 있는 질문 (자동완성 방만) */
     public TurtleSoupHistoryResponse history(Long memberId) {
         StageProgress progress = turtleSoup(stageProgressRepository.findInProgressWithStage(memberId));
+        RoomGate.assertOpen(progress);
         Stage stage = progress.getStage();
         List<TurtleSoupQuestion> asked = asked(memberId, stage.getId());
         List<TurtleSoupAnswerResponse> answers = asked.stream().map(TurtleSoupService::toResponse).toList();
@@ -72,6 +73,7 @@ public class TurtleSoupService {
     @Transactional
     public TurtleSoupAskResponse ask(Long memberId, String question) {
         StageProgress progress = turtleSoup(stageProgressRepository.findInProgressForUpdate(memberId));
+        RoomGate.assertOpen(progress);
         Stage stage = progress.getStage();
         String trimmed = question.strip();
         return stage.isQuestionAutocomplete()

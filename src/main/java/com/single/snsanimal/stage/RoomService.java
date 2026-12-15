@@ -54,6 +54,10 @@ public class RoomService {
         return stageProgressRepository.findInProgressWithStage(memberId)
                 .map(progress -> {
                     Stage stage = progress.getStage();
+                    if (RoomGate.isClosedFor(stage, progress.getMember())) {
+                        // 준비 중인 방: 어느 방인지만 알려 주고 문제 · 힌트 · 그림은 내려주지 않는다
+                        return RoomResponse.preparing(StageResponse.of(stage));
+                    }
                     return new RoomResponse(
                             StageResponse.of(stage),
                             stage.getPuzzle(),
@@ -67,7 +71,8 @@ public class RoomService {
                             stageWordRepository.findByStage(stage.getId()).stream()
                                     .map(w -> new StageWordResponse(w.getWord(), w.getAngle()))
                                     .toList(),
-                            inscription(stage));
+                            inscription(stage),
+                            stage.isPreparing());
                 })
                 .orElseGet(RoomResponse::allCleared);
     }
@@ -96,6 +101,7 @@ public class RoomService {
         }
 
         StageProgress progress = lockCurrent(memberId);
+        RoomGate.assertOpen(progress); // 준비 중인 방은 일반 회원이 못 쓴다
         Stage stage = progress.getStage();
         Judged judged = stage.hasAnswerTemplate() ? judgeBlanks(stage, blanks) : judgeWhole(stage, answer);
 
@@ -173,6 +179,7 @@ public class RoomService {
     @Transactional
     public HintsResponse openHint(Long memberId) {
         StageProgress progress = lockCurrent(memberId);
+        RoomGate.assertOpen(progress);
         List<String> all = stageHintRepository.findTexts(progress.getStage().getId());
         if (progress.getHintsOpened() >= all.size()) {
             throw new BusinessException(ErrorCode.NO_MORE_HINTS);
@@ -188,6 +195,7 @@ public class RoomService {
     public StageImageRepository.Content image(Long memberId, int seq) {
         StageProgress progress = stageProgressRepository.findInProgressWithStage(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_ROOM_IN_PROGRESS));
+        RoomGate.assertOpen(progress);
         return stageImageRepository.findContent(progress.getStage().getId(), seq)
                 .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
     }
