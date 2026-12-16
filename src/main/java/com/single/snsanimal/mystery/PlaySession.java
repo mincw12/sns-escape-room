@@ -1,0 +1,106 @@
+package com.single.snsanimal.mystery;
+
+import com.single.snsanimal.global.entity.BaseTimeEntity;
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+/**
+ * 회원의 한 판 (V18). 가진 단서 · 대화 · 수첩은 session_event 로 되살리고, 여기에는 단계 · 걸린 시간 · 엔딩만 둔다.
+ * 걸린 시간은 화면이 잰다 (다른 탭에 있거나 설계도를 보는 동안 멈춤). 순위를 만들지 않으니 화면 값을 믿되,
+ * 시작부터 지금까지의 시간을 넘지 않게 하고 줄어들지 않게만 한다.
+ */
+@Getter
+@Entity
+@Table(name = "play_session")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class PlaySession extends BaseTimeEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long caseId;
+
+    @Column(nullable = false)
+    private Long memberId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SessionStatus status;
+
+    @Column(nullable = false)
+    private int currentStage;
+
+    @Column(nullable = false)
+    private long elapsedMs;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private EndingKind endingKind;
+
+    private Long endingId;
+
+    private LocalDateTime finishedAt;
+
+    public static PlaySession start(Long caseId, Long memberId) {
+        PlaySession s = new PlaySession();
+        s.caseId = caseId;
+        s.memberId = memberId;
+        s.status = SessionStatus.PLAYING;
+        s.currentStage = 1;
+        return s;
+    }
+
+    public boolean isPlaying() {
+        return status == SessionStatus.PLAYING;
+    }
+
+    /** 끝났거나 버린 판이면 MYSTERY_004 */
+    public void assertPlaying() {
+        if (!isPlaying()) {
+            throw new BusinessException(ErrorCode.MYSTERY_SESSION_FINISHED);
+        }
+    }
+
+    /** 추리를 맞혀 다음 단계로 */
+    void advance() {
+        currentStage++;
+    }
+
+    /** 범인을 지목해 끝낸다. 엔딩 글이 아직 없으면 endingId = null */
+    void finish(EndingKind kind, Long endingId, LocalDateTime now) {
+        this.status = SessionStatus.FINISHED;
+        this.endingKind = kind;
+        this.endingId = endingId;
+        this.finishedAt = now;
+    }
+
+    /** 처음부터 다시 하려고 버린다 */
+    public void abandon() {
+        this.status = SessionStatus.ABANDONED;
+    }
+
+    /** 화면이 잰 걸린 시간. 줄어들지 않고, 시작부터 지금까지의 시간을 넘지 않는다 */
+    public void recordElapsed(long ms, LocalDateTime now) {
+        long capped = Math.max(0, ms);
+        if (getCreatedAt() != null) {
+            capped = Math.min(capped, Math.max(0, Duration.between(getCreatedAt(), now).toMillis()));
+        }
+        elapsedMs = Math.max(elapsedMs, capped);
+    }
+}

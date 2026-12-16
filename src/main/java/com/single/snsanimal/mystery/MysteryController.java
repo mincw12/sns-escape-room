@@ -1,0 +1,109 @@
+package com.single.snsanimal.mystery;
+
+import com.single.snsanimal.global.security.AuthMember;
+import com.single.snsanimal.mystery.dto.MysteryActionResponse;
+import com.single.snsanimal.mystery.dto.MysteryDeductionRequest;
+import com.single.snsanimal.mystery.dto.MysteryElapsedRequest;
+import com.single.snsanimal.mystery.dto.MysteryEvidenceRequest;
+import com.single.snsanimal.mystery.dto.MysteryNoteRequest;
+import com.single.snsanimal.mystery.dto.MysteryQuestionRequest;
+import com.single.snsanimal.mystery.dto.MysteryReportRequest;
+import com.single.snsanimal.mystery.dto.MysterySessionResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 머더 미스터리 (PLAN.md 6-5). 행동마다 서버가 그 결과 하나만 더해 돌려준다 — 정답 · 안 들은 대사는 내려보내지 않는다.
+ * 모든 행동 응답 = 이번 행동의 기록 한 줄(entry) + 바뀐 판 전체(session)
+ */
+@Tag(name = "Mystery", description = "머더 미스터리: 현장 보고 · 심문 · 수첩 · 추리")
+@RestController
+@RequestMapping("/api/mystery")
+@RequiredArgsConstructor
+public class MysteryController {
+
+    private final MysteryService mysteryService;
+
+    @Operation(summary = "판 시작 · 이어 하기", description = """
+            진행 중인 판이 있으면 그 판을 돌려준다. restart = true 면 그 판을 버리고 처음부터.
+            MYSTERY_001 사건 없음(공개 전 사건은 관리자 · 테스트 계정만) · MYSTERY_002 사건 내용 준비 안 됨""")
+    @PostMapping("/cases/{caseId}/sessions")
+    public MysterySessionResponse start(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId,
+                                        @RequestParam(defaultValue = "false") boolean restart) {
+        return mysteryService.start(me.memberId(), caseId, restart);
+    }
+
+    @Operation(summary = "판 다시 그리기", description = "새로고침했을 때. 행동 기록으로 수첩 · 교신 기록을 되살린다. MYSTERY_003 내 판이 아님")
+    @GetMapping("/sessions/{sessionId}")
+    public MysterySessionResponse session(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId) {
+        return mysteryService.session(me.memberId(), sessionId);
+    }
+
+    @Operation(summary = "현장 보고", description = """
+            location(session.locations 중 하나)을 살펴 달라고 한다. 아직 못 찾은 단서 하나를 찾으면 수첩에 들어간다.
+            MYSTERY_004 끝난 판 · MYSTERY_005 지금 살펴볼 수 없는 곳""")
+    @PostMapping("/sessions/{sessionId}/reports")
+    public MysteryActionResponse report(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @Valid @RequestBody MysteryReportRequest request) {
+        return mysteryService.report(me.memberId(), sessionId, request.getLocation());
+    }
+
+    @Operation(summary = "질문", description = """
+            인물에게 준비된 질문을 한다 (직접 묻기는 화면이 열쇠 낱말로 질문을 고른다). 준비된 대답이 없으면 인물의 기본 말.
+            MYSTERY_005 없는 인물 · 아직 열리지 않은 질문""")
+    @PostMapping("/sessions/{sessionId}/questions")
+    public MysteryActionResponse ask(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                     @Valid @RequestBody MysteryQuestionRequest request) {
+        return mysteryService.ask(me.memberId(), sessionId, request.getNpcId(), request.getQuestionId());
+    }
+
+    @Operation(summary = "증거 보여 주기", description = """
+            수첩의 단서(clueId) 또는 수첩에 적은 말(noteId) 하나를 보여 준다. 모르는 증거면 인물의 기본 말.
+            MYSTERY_005 갖지 않은 단서 · 둘 다 / 둘 다 없음""")
+    @PostMapping("/sessions/{sessionId}/evidence")
+    public MysteryActionResponse show(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                      @Valid @RequestBody MysteryEvidenceRequest request) {
+        return mysteryService.show(me.memberId(), sessionId, request.getNpcId(), request.getClueId(), request.getNoteId());
+    }
+
+    @Operation(summary = "수첩에 적기", description = """
+            교신 기록의 대화 한 줄(QUESTION · EVIDENCE)을 수첩에 적는다. 적은 말은 증거로 보여 주거나 추리에 낼 수 있다.
+            entry 는 null (교신 기록에는 안 보이고 session.notes 에 생긴다). MYSTERY_005 대화가 아님 · MYSTERY_007 이미 적음""")
+    @PostMapping("/sessions/{sessionId}/notes")
+    public MysteryActionResponse note(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                      @Valid @RequestBody MysteryNoteRequest request) {
+        return mysteryService.note(me.memberId(), sessionId, request.getEventId());
+    }
+
+    @Operation(summary = "추리 제출", description = """
+            지금 단계에 고른 것(optionIds)과 증거(clueIds + noteIds, 단계의 evidenceCount 개)를 낸다. 서버가 채점한다.
+            틀려도 벌점 없이 다시 낼 수 있다. 맞히면 다음 단계가 열린다 (entry.correct).
+            마지막 단계(범인 지목)는 한 번 내면 판이 끝나고 session.ending 이 생긴다 (TRUE 진실 · INSUFFICIENT 증거 부족 · WRONGFUL 누명).
+            MYSTERY_006 형식이 틀림 (이 단계에 없는 것 · 하나만 고르는 단계에 여럿 · 증거 수가 다름 · 갖지 않은 단서)""")
+    @PostMapping("/sessions/{sessionId}/deductions")
+    public MysteryActionResponse deduce(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @Valid @RequestBody MysteryDeductionRequest request) {
+        return mysteryService.deduce(me.memberId(), sessionId, request.getOptionIds(), request.getClueIds(),
+                request.getNoteIds());
+    }
+
+    @Operation(summary = "걸린 시간 저장", description = "화면이 잰 시간 (다른 탭 · 설계도를 보는 동안 멈춤). 줄어들지 않고, 시작부터 지금까지를 넘지 않는다")
+    @PutMapping("/sessions/{sessionId}/elapsed")
+    public ResponseEntity<Void> elapsed(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @Valid @RequestBody MysteryElapsedRequest request) {
+        mysteryService.recordElapsed(me.memberId(), sessionId, request.getElapsedMs());
+        return ResponseEntity.noContent().build();
+    }
+}

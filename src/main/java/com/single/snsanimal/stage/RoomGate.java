@@ -27,7 +27,8 @@ public final class RoomGate {
         }
     }
 
-    static boolean canTest(Member member) {
+    /** 관리자 · 테스트 계정 (공개 전 머더 미스터리 사건에도 쓴다) */
+    public static boolean canTest(Member member) {
         return member.getRole() == MemberRole.ADMIN || TestAccounts.isTestEmail(member.getEmail());
     }
 }

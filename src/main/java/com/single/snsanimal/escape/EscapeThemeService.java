@@ -9,6 +9,8 @@ import com.single.snsanimal.escape.dto.PartStatus;
 import com.single.snsanimal.escape.dto.StageState;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.mystery.MysteryCase;
+import com.single.snsanimal.mystery.MysteryCaseRepository;
 import com.single.snsanimal.stage.RoomGate;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
@@ -45,6 +47,7 @@ public class EscapeThemeService {
     private final StageRepository stageRepository;
     private final StageProgressRepository stageProgressRepository;
     private final MemberRepository memberRepository;
+    private final MysteryCaseRepository mysteryCaseRepository;
 
     public EscapeThemesResponse themes(Long memberId) {
         List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc();
@@ -64,10 +67,29 @@ public class EscapeThemeService {
 
         Long featured = themes.stream().filter(EscapeTheme::isFeatured).findFirst()
                 .orElse(themes.get(0)).getId();
+        Map<Long, Long> caseByTheme = mysteryCases(themes);
         List<EscapeThemeResponse> list = themes.stream()
-                .map(t -> theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
+                .map(t -> t.getKind() == ThemeKind.MYSTERY
+                        ? mystery(t, caseByTheme.get(t.getId()))
+                        : theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
                 .toList();
         return new EscapeThemesResponse(featured, list);
+    }
+
+    /** 머더 미스터리 테마의 사건 id (테마 id → 사건 id). 머더 미스터리 테마가 없으면 읽지 않는다 */
+    private Map<Long, Long> mysteryCases(List<EscapeTheme> themes) {
+        List<Long> ids = themes.stream().filter(t -> t.getKind() == ThemeKind.MYSTERY).map(EscapeTheme::getId).toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return mysteryCaseRepository.findByThemeIdIn(ids).stream()
+                .collect(Collectors.toMap(MysteryCase::getThemeId, MysteryCase::getId, (a, b) -> a));
+    }
+
+    /** 머더 미스터리: 부 없이 사건 하나 (공개 여부는 사건을 시작할 때 본다) */
+    private static EscapeThemeResponse mystery(EscapeTheme t, Long caseId) {
+        return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getKind(), caseId, t.getTitle(), t.getGenre(),
+                t.getDifficulty(), t.getDescription(), t.getPlannedParts(), List.of());
     }
 
     private EscapeThemeResponse theme(EscapeTheme t, List<ThemePart> rows, Progress progress) {
@@ -77,7 +99,7 @@ public class EscapeThemeService {
         for (int no = 1; no <= last; no++) {
             parts.add(part(no, byNo.get(no), progress)); // 이름표가 없는 계획된 부도 '준비 중' 으로
         }
-        return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getTitle(), t.getGenre(), t.getDifficulty(),
+        return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getKind(), null, t.getTitle(), t.getGenre(), t.getDifficulty(),
                 t.getDescription(), t.getPlannedParts(), parts);
     }
 

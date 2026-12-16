@@ -1,0 +1,149 @@
+package com.single.snsanimal.mystery;
+
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.member.Member;
+import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.member.MemberRole;
+import com.single.snsanimal.mystery.dto.MysteryActionResponse;
+import com.single.snsanimal.mystery.dto.MysterySessionResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class MysteryServiceTest {
+
+    static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 17, 21, 0);
+
+    @Mock MysteryCaseRepository caseRepository;
+    @Mock CaseContentLoader contentLoader;
+    @Mock PlaySessionRepository sessionRepository;
+    @Mock SessionEventRepository eventRepository;
+    @Mock MemberRepository memberRepository;
+    MysteryService service;
+
+    Member user;
+
+    @BeforeEach
+    void setUp() {
+        service = new MysteryService(caseRepository, contentLoader, sessionRepository, eventRepository, memberRepository,
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+        user = Member.signup("user1", "user1@test.com", "hash", "탐정");
+    }
+
+    private static <T> T id(T entity, Long id) {
+        ReflectionTestUtils.setField(entity, "id", id);
+        return entity;
+    }
+
+    private MysteryCase givenCase(boolean released) {
+        MysteryCase c = id(MysteryCase.of(9L, "사라진 열쇠", "비 오는 밤.", "조수", "없어요.", released), 1L);
+        given(caseRepository.findById(1L)).willReturn(Optional.of(c));
+        return c;
+    }
+
+    private CaseContent content(MysteryCase c) {
+        MysteryStage s1 = id(MysteryStage.of(1L, 1, "범인", "범인은?", false, 0, null), 10L);
+        return new CaseContent(c, List.of(s1), List.of(id(MysteryOption.of(10L, 1, "정원사", true), 101L)), List.of(),
+                List.of(id(MysteryNpc.of(1L, 1, "정원사", null, "모르겠소."), 40L)),
+                List.of(id(MysteryClue.found(1L, 1, "장갑", "흙 묻은 장갑", "정원", null, 1), 2L)),
+                List.of(), List.of(), List.of());
+    }
+
+    @Test
+    void 공개_전_사건은_일반_회원에게_없는_사건처럼_보인다() {
+        givenCase(false);
+        given(memberRepository.findById(7L)).willReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> service.start(7L, 1L, false)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_CASE_NOT_FOUND);
+        verify(contentLoader, never()).load(any());
+    }
+
+    @Test
+    void 공개_전_사건도_관리자는_시작한다() {
+        MysteryCase c = givenCase(false);
+        ReflectionTestUtils.setField(user, "role", MemberRole.ADMIN);
+        given(memberRepository.findById(7L)).willReturn(Optional.of(user));
+        given(contentLoader.load(c)).willReturn(content(c));
+        given(sessionRepository.findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(7L, 1L, SessionStatus.PLAYING))
+                .willReturn(Optional.empty());
+        given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 500L));
+
+        MysterySessionResponse view = service.start(7L, 1L, false);
+
+        assertThat(view.getSessionId()).isEqualTo(500L);
+        assertThat(view.getStatus()).isEqualTo(SessionStatus.PLAYING);
+    }
+
+    @Test
+    void 내용이_없는_사건은_시작할_수_없다() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(new CaseContent(c, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of()));
+
+        assertThatThrownBy(() -> service.start(7L, 1L, false)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_NOT_READY);
+    }
+
+    @Test
+    void 진행_중인_판이_있으면_이어_하고_restart_면_버리고_새로_시작한다() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(content(c));
+        PlaySession playing = id(PlaySession.start(1L, 7L), 400L);
+        given(sessionRepository.findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(7L, 1L, SessionStatus.PLAYING))
+                .willReturn(Optional.of(playing));
+        given(eventRepository.findBySessionIdOrderByIdAsc(400L)).willReturn(List.of());
+
+        assertThat(service.start(7L, 1L, false).getSessionId()).isEqualTo(400L);
+        verify(sessionRepository, never()).save(any());
+
+        given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 401L));
+        assertThat(service.start(7L, 1L, true).getSessionId()).isEqualTo(401L);
+        assertThat(playing.getStatus()).isEqualTo(SessionStatus.ABANDONED);
+    }
+
+    @Test
+    void 행동은_저장하고_기록_한_줄과_바뀐_판을_돌려준다() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(content(c));
+        PlaySession session = id(PlaySession.start(1L, 7L), 400L);
+        given(sessionRepository.findByIdAndMemberId(400L, 7L)).willReturn(Optional.of(session));
+        given(eventRepository.findBySessionIdOrderByIdAsc(400L)).willReturn(List.of());
+        given(eventRepository.save(any(SessionEvent.class))).willAnswer(inv -> id(inv.getArgument(0), 900L));
+
+        MysteryActionResponse res = service.report(7L, 400L, "정원");
+
+        assertThat(res.getEntry().getId()).isEqualTo(900L);
+        assertThat(res.getEntry().getLine()).isEqualTo("장갑");
+        assertThat(res.getSession().getClues()).extracting("name").containsExactly("장갑");
+    }
+
+    @Test
+    void 다른_회원의_판은_없는_판처럼_보인다() {
+        given(sessionRepository.findByIdAndMemberId(400L, 8L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.session(8L, 400L)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_SESSION_NOT_FOUND);
+        assertThatThrownBy(() -> service.recordElapsed(8L, 400L, 1000)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_SESSION_NOT_FOUND);
+    }
+}

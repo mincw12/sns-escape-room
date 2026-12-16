@@ -1,5 +1,6 @@
 package com.single.snsanimal.escape.dto
 
+import com.single.snsanimal.escape.ThemeKind
 import com.single.snsanimal.stage.StageType
 
 /** 방탈출 목록 화면 한 번에 (PLAN.md 6-4). featuredThemeId = 맨 위 큰 자리 */
@@ -11,6 +12,10 @@ data class EscapeThemesResponse(
 data class EscapeThemeResponse(
     val id: Long,
     val slug: String,
+    /** ESCAPE 방탈출 (parts) / MYSTERY 머더 미스터리 (parts 는 비고 mysteryCaseId 로 시작한다) */
+    val kind: ThemeKind,
+    /** 머더 미스터리 테마의 사건 (없거나 방탈출이면 null) */
+    val mysteryCaseId: Long?,
     val title: String,
     val genre: String,
     /** 1~4 (★ 개수) */

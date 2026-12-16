@@ -1,0 +1,120 @@
+package com.single.snsanimal.mystery;
+
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.member.Member;
+import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.mystery.dto.MysteryActionResponse;
+import com.single.snsanimal.mystery.dto.MysterySessionResponse;
+import com.single.snsanimal.stage.RoomGate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * 머더 미스터리 플레이 (PLAN.md 6-5). 규칙은 MysteryPlay 에 있고, 여기서는 읽고 · 권한을 보고 · 저장한다.
+ * 서버는 행동할 때마다 그 행동의 결과만 더해 돌려준다 — 아직 얻지 않은 단서 · 대사 · 정답은 내려보내지 않는다.
+ * 공개 전(released = false) 사건은 관리자와 테스트 계정만 (없는 사건처럼 MYSTERY_001).
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class MysteryService {
+
+    private final MysteryCaseRepository caseRepository;
+    private final CaseContentLoader contentLoader;
+    private final PlaySessionRepository sessionRepository;
+    private final SessionEventRepository eventRepository;
+    private final MemberRepository memberRepository;
+    private final Clock clock;
+
+    /** 이어 하기: 진행 중인 판이 있으면 그 판. restart 면 그 판을 버리고 새로 */
+    public MysterySessionResponse start(Long memberId, Long caseId, boolean restart) {
+        MysteryCase mysteryCase = caseRepository.findById(caseId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
+        assertCanPlay(memberId, mysteryCase);
+        CaseContent content = contentLoader.load(mysteryCase);
+        if (!content.isReady()) {
+            throw new BusinessException(ErrorCode.MYSTERY_NOT_READY);
+        }
+        PlaySession playing = sessionRepository
+                .findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(memberId, caseId, SessionStatus.PLAYING)
+                .orElse(null);
+        if (playing != null && !restart) {
+            return new MysteryPlay(content, playing, eventRepository.findBySessionIdOrderByIdAsc(playing.getId())).view();
+        }
+        if (playing != null) {
+            playing.abandon();
+        }
+        PlaySession session = sessionRepository.save(PlaySession.start(caseId, memberId));
+        return new MysteryPlay(content, session, List.of()).view();
+    }
+
+    @Transactional(readOnly = true)
+    public MysterySessionResponse session(Long memberId, Long sessionId) {
+        return load(memberId, sessionId).view();
+    }
+
+    public MysteryActionResponse report(Long memberId, Long sessionId, String location) {
+        return act(memberId, sessionId, play -> play.report(location));
+    }
+
+    public MysteryActionResponse ask(Long memberId, Long sessionId, Long npcId, Long questionId) {
+        return act(memberId, sessionId, play -> play.ask(npcId, questionId));
+    }
+
+    public MysteryActionResponse show(Long memberId, Long sessionId, Long npcId, Long clueId, Long noteId) {
+        return act(memberId, sessionId, play -> play.show(npcId, clueId, noteId));
+    }
+
+    public MysteryActionResponse note(Long memberId, Long sessionId, Long eventId) {
+        return act(memberId, sessionId, play -> play.note(eventId));
+    }
+
+    public MysteryActionResponse deduce(Long memberId, Long sessionId, List<Long> optionIds, List<Long> clueIds,
+                                        List<Long> noteIds) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return act(memberId, sessionId, play -> play.deduce(optionIds, clueIds, noteIds, now));
+    }
+
+    /** 화면이 잰 걸린 시간 (끝난 판은 그대로) */
+    public void recordElapsed(Long memberId, Long sessionId, long elapsedMs) {
+        PlaySession session = sessionRepository.findByIdAndMemberId(sessionId, memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_SESSION_NOT_FOUND));
+        if (session.isPlaying()) {
+            session.recordElapsed(elapsedMs, LocalDateTime.now(clock));
+        }
+    }
+
+    private MysteryActionResponse act(Long memberId, Long sessionId, Function<MysteryPlay, SessionEvent> action) {
+        MysteryPlay play = load(memberId, sessionId);
+        SessionEvent saved = eventRepository.save(action.apply(play));
+        play.append(saved);
+        return new MysteryActionResponse(play.entry(saved), play.view());
+    }
+
+    private MysteryPlay load(Long memberId, Long sessionId) {
+        PlaySession session = sessionRepository.findByIdAndMemberId(sessionId, memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_SESSION_NOT_FOUND));
+        MysteryCase mysteryCase = caseRepository.findById(session.getCaseId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
+        assertCanPlay(memberId, mysteryCase);
+        return new MysteryPlay(contentLoader.load(mysteryCase), session,
+                eventRepository.findBySessionIdOrderByIdAsc(session.getId()));
+    }
+
+    private void assertCanPlay(Long memberId, MysteryCase mysteryCase) {
+        if (mysteryCase.isReleased()) {
+            return;
+        }
+        Member member = memberRepository.findById(memberId).orElse(null);
+        if (member == null || !RoomGate.canTest(member)) {
+            throw new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND);
+        }
+    }
+}

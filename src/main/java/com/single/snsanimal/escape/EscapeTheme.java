@@ -3,6 +3,8 @@ package com.single.snsanimal.escape;
 import com.single.snsanimal.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -29,6 +31,11 @@ public class EscapeTheme extends BaseTimeEntity {
 
     @Column(nullable = false, length = 50)
     private String slug;
+
+    /** 방탈출 / 머더 미스터리 (V18). 머더 미스터리 테마는 부 대신 사건(mystery_case) 하나 */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ThemeKind kind = ThemeKind.ESCAPE;
 
     @Column(nullable = false, length = 100)
     private String title;

@@ -1,0 +1,136 @@
+package com.single.snsanimal.mystery.dto
+
+import com.single.snsanimal.mystery.EndingKind
+import com.single.snsanimal.mystery.EventKind
+import com.single.snsanimal.mystery.SessionStatus
+import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Size
+
+/**
+ * 머더 미스터리 한 판의 지금 모습 (PLAN.md 6-5). 지금까지 얻은 것만 담는다:
+ * 아직 안 연 단계의 질문 · 고를 것, 못 찾은 단서, 안 들은 대사, 정답 여부(correct)는 담지 않는다.
+ * 수첩에 적어서 생긴 단서도 담지 않는다 (어떤 말이 증거인지 드러나므로) — 메모(notes)로만 보인다.
+ */
+data class MysterySessionResponse(
+    val sessionId: Long?,
+    val caseId: Long,
+    val title: String,
+    /** 시작 글 (문단마다 한 줄) */
+    val intro: List<String>,
+    /** 현장 보고를 하는 사람 */
+    val reporterName: String,
+    val status: SessionStatus,
+    val currentStage: Int,
+    val elapsedMs: Long,
+    val stages: List<MysteryStageResponse>,
+    val npcs: List<MysteryNpcResponse>,
+    /** 지금 물을 수 있는 질문 (직접 묻기는 화면이 열쇠 낱말로 이 중 하나를 고른다) */
+    val questions: List<MysteryQuestionResponse>,
+    /** 지금 살펴볼 수 있는 곳 */
+    val locations: List<String>,
+    /** 수첩의 단서 (처음부터 있던 것 + 현장에서 찾은 것) */
+    val clues: List<MysteryClueResponse>,
+    /** 수첩에 적어 둔 말 */
+    val notes: List<MysteryNoteResponse>,
+    /** 교신 기록 (행동 순서) */
+    val log: List<MysteryLogEntry>,
+    /** 끝났을 때만 */
+    val ending: MysteryEndingResponse?,
+)
+
+/**
+ * 추리 단계. 지난 단계와 지금 단계만 question · options 가 있다 (다음 단계는 제목만).
+ * conclusion: 맞힌 단계의 결론 (맞힌 사람에게만)
+ */
+data class MysteryStageResponse(
+    val stageNo: Int,
+    val title: String,
+    val solved: Boolean,
+    val question: String?,
+    val multiple: Boolean,
+    /** 함께 낼 증거 수 */
+    val evidenceCount: Int,
+    val options: List<MysteryOptionResponse>,
+    val conclusion: List<String>,
+)
+
+data class MysteryOptionResponse(val id: Long, val label: String)
+
+data class MysteryNpcResponse(val id: Long, val name: String, val role: String?)
+
+data class MysteryQuestionResponse(val id: Long, val text: String, val keywords: List<String>)
+
+data class MysteryClueResponse(val id: Long, val name: String, val body: String, val location: String?)
+
+/** 수첩에 적은 말. id 로 증거를 보여 주거나 추리에 낸다 */
+data class MysteryNoteResponse(val id: Long, val speaker: String, val line: String)
+
+/**
+ * 교신 기록 한 줄.
+ * - REPORT: prompt = 살펴본 곳, speaker = 보고하는 사람, line = 보고
+ * - QUESTION · EVIDENCE: prompt = 질문 / 보여 준 것, speaker = 인물, line = 대답. noted = 수첩에 적었는지
+ * - DEDUCTION: prompt = 단계 제목, correct = 맞혔는지 (범인 지목 단계는 엔딩으로 대신해 null), line = 맞혔을 때의 보고
+ */
+data class MysteryLogEntry(
+    val id: Long?,
+    val kind: EventKind,
+    val stageNo: Int,
+    val prompt: String?,
+    val speaker: String?,
+    val line: String?,
+    val correct: Boolean?,
+    val noted: Boolean,
+)
+
+data class MysteryEndingResponse(val kind: EndingKind, val title: String?, val body: String?)
+
+/** 행동 결과: 이번 행동의 기록 한 줄(없으면 null) + 바뀐 판 전체 */
+data class MysteryActionResponse(
+    val entry: MysteryLogEntry?,
+    val session: MysterySessionResponse,
+)
+
+data class MysteryReportRequest(
+    @field:Schema(example = "창고")
+    @field:NotBlank
+    @field:Size(max = 50)
+    val location: String?,
+)
+
+data class MysteryQuestionRequest(
+    @field:NotNull val npcId: Long?,
+    @field:NotNull val questionId: Long?,
+)
+
+/** clueId(수첩의 단서)와 noteId(수첩에 적은 말) 중 하나만 */
+data class MysteryEvidenceRequest(
+    @field:NotNull val npcId: Long?,
+    val clueId: Long?,
+    val noteId: Long?,
+)
+
+/** 교신 기록의 대화 한 줄(QUESTION · EVIDENCE)을 수첩에 적는다 */
+data class MysteryNoteRequest(
+    @field:NotNull val eventId: Long?,
+)
+
+/** 지금 단계의 추리. 증거는 단서(clueIds)와 수첩에 적은 말(noteIds)을 합쳐 단계의 evidenceCount 개 */
+data class MysteryDeductionRequest(
+    @field:NotEmpty
+    @field:Size(max = 10)
+    val optionIds: List<Long>?,
+    @field:Size(max = 10)
+    val clueIds: List<Long>?,
+    @field:Size(max = 10)
+    val noteIds: List<Long>?,
+)
+
+data class MysteryElapsedRequest(
+    @field:NotNull
+    @field:Min(0)
+    val elapsedMs: Long?,
+)

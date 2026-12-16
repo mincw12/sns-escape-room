@@ -49,6 +49,15 @@ public enum ErrorCode {
     DIALOGUE_FINISHED(HttpStatus.CONFLICT, "ROOM_008", "대화가 이미 끝났어요."),
     TUTORIAL_NOT_FINISHED(HttpStatus.CONFLICT, "ROOM_009", "뮤즈와의 대화를 먼저 끝까지 나눠 주세요."),
 
+    // 머더 미스터리 (PLAN.md 6-5)
+    MYSTERY_CASE_NOT_FOUND(HttpStatus.NOT_FOUND, "MYSTERY_001", "사건을 찾을 수 없어요."),
+    MYSTERY_NOT_READY(HttpStatus.CONFLICT, "MYSTERY_002", "아직 이 사건이 준비되지 않았어요."),
+    MYSTERY_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "MYSTERY_003", "진행 기록을 찾을 수 없어요."),
+    MYSTERY_SESSION_FINISHED(HttpStatus.CONFLICT, "MYSTERY_004", "이미 끝난 사건이에요. 처음부터 다시 시작할 수 있어요."),
+    MYSTERY_TARGET_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "MYSTERY_005", "지금은 할 수 없는 행동이에요."),
+    MYSTERY_INVALID_DEDUCTION(HttpStatus.BAD_REQUEST, "MYSTERY_006", "추리 형식이 올바르지 않아요. 고를 것과 증거 수를 확인해 주세요."),
+    MYSTERY_ALREADY_NOTED(HttpStatus.CONFLICT, "MYSTERY_007", "이미 수첩에 적은 말이에요."),
+
     // 관리자
     RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),
     STAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_002", "방을 찾을 수 없습니다."),
