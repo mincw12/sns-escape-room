@@ -29,7 +29,9 @@ const ImageViewer = (() => {
         host.classList.add('image-loading');
         let url;
         try {
-            const path = new URL(image.url, location.href);
+            // 관리자 체험이면 체험 주소로 (room-api.js, 방 화면에서만 있다)
+            const source = typeof RoomApi === 'undefined' ? image.url : RoomApi.url(image.url);
+            const path = new URL(source, location.href);
             if (thumbnail) path.searchParams.set('thumbnail', 'true');
             const blob = await Api.blob(path.pathname + path.search);
             if (!host.contains(img)) return;

@@ -17,9 +17,28 @@
         return;
     }
 
+    // 관리자 체험 (/admin/themes/preview): 관리자의 그림자 계정으로 같은 방을 푼다 (room-api.js). 관리자가 아니면 첫 화면으로
+    if (RoomApi.preview) {
+        const me = await Api.me();
+        if (!me || me.role !== 'ADMIN') {
+            location.replace('/');
+            return;
+        }
+        $('preview-reset').addEventListener('click', async (event) => {
+            event.target.disabled = true;
+            try {
+                await Api.post('/api/admin/preview/reset');
+                location.reload();
+            } catch (e) {
+                $('preview-message').textContent = e.message;
+                event.target.disabled = false;
+            }
+        });
+    }
+
     let room;
     try {
-        room = await Api.get('/api/rooms/current');
+        room = await Api.get(RoomApi.room());
     } catch (e) {
         $('room-loading').textContent = e.message; // 방 영역은 숨긴 채라 불러오기 문구 자리에 에러를 보여준다
         return;
@@ -128,7 +147,7 @@
     $('hint-open').addEventListener('click', async () => {
         $('hint-open').disabled = true;
         try {
-            renderHints(await Api.post('/api/rooms/current/hints'));
+            renderHints(await Api.post(RoomApi.room('/hints')));
         } catch (e) {
             $('hint-open').textContent = e.message;
         } finally {
@@ -298,7 +317,8 @@
             $('answer-success-desc').textContent = `${stage.partNo}부의 마지막 방까지 모두 탈출했어요!`;
             $('answer-next').textContent = '확인';
         }
-        if (stage.stageType === 'TUTORIAL') {
+        // 체험에서는 관리자에게 이미 게시판이 열려 있어서 안내하지 않는다
+        if (stage.stageType === 'TUTORIAL' && !RoomApi.preview) {
             $('answer-success-desc').textContent += ' 이제 전체 게시판이 열렸어요.';
             // 새로고침 없이 바로 게시판 · 채팅방으로 갈 수 있게 (CLAUDE_REVIEW P1-3)
             $('answer-board').hidden = false;
@@ -345,7 +365,7 @@
         sending = true;
         renderAttempts();
         try {
-            const result = await Api.post('/api/rooms/current/answers', body);
+            const result = await Api.post(RoomApi.room('/answers'), body);
             if (result.correct) {
                 showSuccess(result);
                 return;
@@ -364,7 +384,7 @@
             if (e.code === 'ROOM_003') {
                 // 횟수를 다 씀 (다른 탭에서 냈을 수 있다) → 서버의 현재 횟수로 맞춘다
                 try {
-                    attempts = (await Api.get('/api/rooms/current')).attempts || attempts;
+                    attempts = (await Api.get(RoomApi.room())).attempts || attempts;
                 } catch (ignored) {
                     // 다시 받지 못해도 에러 문구는 이미 보여줬다
                 }

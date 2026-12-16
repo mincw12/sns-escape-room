@@ -66,6 +66,9 @@ public enum ErrorCode {
     INVALID_IMAGE(HttpStatus.BAD_REQUEST, "ADMIN_009", "이미지는 PNG·JPEG·WebP 만, 한 장 2MB·1,600만 화소 이하, 가로·세로 최대 8192px, 퍼즐 3장과 보상 1장까지 올릴 수 있고 장마다 설명 글(200자 이하)이 필요합니다."),
     NOT_PUZZLE_STAGE(HttpStatus.BAD_REQUEST, "ADMIN_015", "해독할 글은 퍼즐 방(3·5단계)에만 넣을 수 있습니다."),
     INVALID_INSCRIPTION(HttpStatus.BAD_REQUEST, "ADMIN_016", "해독할 글 형식이 올바르지 않습니다."),
+    THEME_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_017", "테마를 찾을 수 없습니다."),
+    PREVIEW_NOT_STARTED(HttpStatus.CONFLICT, "ADMIN_018", "체험을 아직 시작하지 않았어요. 테마 관리에서 체험할 단계를 고르세요."),
+    INVALID_THEME(HttpStatus.BAD_REQUEST, "ADMIN_019", "테마 형식이 올바르지 않습니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

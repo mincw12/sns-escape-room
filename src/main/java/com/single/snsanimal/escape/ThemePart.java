@@ -46,6 +46,18 @@ public class ThemePart {
         return new ThemePart(themeId, partNo, subtitle, description, released);
     }
 
+    /** 관리자 테마 관리: 이름표 · 소개 · 공개 */
+    public void update(String subtitle, String description, boolean released) {
+        this.subtitle = subtitle;
+        this.description = description;
+        this.released = released;
+    }
+
+    /** (테마, 부 번호) 키 */
+    public static Key key(Long themeId, int partNo) {
+        return new Key(themeId, partNo);
+    }
+
     public Long getThemeId() {
         return id.themeId;
     }

@@ -84,6 +84,7 @@
                     <!-- 관리자에게만 보인다 (nav.js). 실제 차단은 서버의 /api/admin/** 권한 검사 -->
                     <a th:href="@{/admin}" th:attr="aria-current=${active == 'admin'} ? 'page' : null" data-requires-admin hidden>관리자</a>
                     <a th:href="@{/admin/rooms}" data-requires-admin hidden>방탈출 관리</a>
+                    <a th:href="@{/admin/themes}" data-requires-admin hidden>테마 관리 · 체험</a>
                     <hr class="account-divider">
                     <button type="button" class="account-logout" id="nav-logout">로그아웃</button>
                 </div>

@@ -11,6 +11,7 @@ import com.single.snsanimal.board.PostRepository;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberSanctionRepository;
 import com.single.snsanimal.member.MemberStatus;
+import com.single.snsanimal.member.TestAccounts;
 import com.single.snsanimal.stage.AnswerAttemptRepository;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageRepository;
@@ -49,6 +50,9 @@ public class AdminStatsService {
     private final StageProgressRepository stageProgressRepository;
     private final AnswerAttemptRepository answerAttemptRepository;
     private final AdminActionLogRepository adminActionLogRepository;
+    /** 관리자 체험용 그림자 계정 (AdminPreviewService) — 회원 수에서 뺀다 */
+    private static final String PREVIEW_EMAILS = "%@" + TestAccounts.PREVIEW_DOMAIN;
+
     private final Clock clock;
 
     public AdminStatsResponse stats() {
@@ -56,10 +60,10 @@ public class AdminStatsService {
         LocalDateTime today = LocalDate.now(clock).atStartOfDay();
 
         MemberStats members = new MemberStats(
-                memberRepository.countByStatus(MemberStatus.ACTIVE),
-                memberRepository.countByStatus(MemberStatus.WITHDRAWN),
-                memberRepository.countByCreatedAtGreaterThanEqual(today),
-                memberRepository.countByCreatedAtGreaterThanEqual(today.minusDays(6)), // 오늘 포함 7일
+                memberRepository.countByStatusAndEmailNotLike(MemberStatus.ACTIVE, PREVIEW_EMAILS),
+                memberRepository.countByStatusAndEmailNotLike(MemberStatus.WITHDRAWN, PREVIEW_EMAILS),
+                memberRepository.countByCreatedAtGreaterThanEqualAndEmailNotLike(today, PREVIEW_EMAILS),
+                memberRepository.countByCreatedAtGreaterThanEqualAndEmailNotLike(today.minusDays(6), PREVIEW_EMAILS), // 오늘 포함 7일
                 memberSanctionRepository.countActiveMembers(now));
         ActivityStats activity = new ActivityStats(
                 postRepository.countByCreatedAtGreaterThanEqual(today),

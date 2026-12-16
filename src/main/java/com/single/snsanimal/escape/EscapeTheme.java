@@ -54,4 +54,21 @@ public class EscapeTheme extends BaseTimeEntity {
 
     @Column(nullable = false)
     private int displayOrder;
+
+    /** 관리자 테마 관리 (/admin/themes). 값 검사는 요청 DTO 와 AdminThemeService 가 한다 */
+    public void update(String title, String genre, int difficulty, String description, int plannedParts,
+                       boolean featured, int displayOrder) {
+        this.title = title;
+        this.genre = genre;
+        this.difficulty = difficulty;
+        this.description = description;
+        this.plannedParts = plannedParts;
+        this.featured = featured;
+        this.displayOrder = displayOrder;
+    }
+
+    /** 다른 테마를 대표로 정할 때 */
+    public void unfeature() {
+        this.featured = false;
+    }
 }

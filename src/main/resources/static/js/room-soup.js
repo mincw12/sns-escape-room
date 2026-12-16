@@ -121,7 +121,7 @@ const RoomSoup = (() => {
             message.textContent = '';
             closeSuggest();
             try {
-                const result = await Api.post('/api/rooms/current/questions', { question });
+                const result = await Api.post(RoomApi.room('/questions'), { question });
                 list.append(row(result.answer));
                 Achievements.check();
                 renderLimit(result.limit);
@@ -145,7 +145,7 @@ const RoomSoup = (() => {
 
         $('soup').hidden = false;
         try {
-            const history = await Api.get('/api/rooms/current/questions');
+            const history = await Api.get(RoomApi.room('/questions'));
             autocomplete = history.autocomplete;
             $('soup-title').textContent = `${history.judge}에게 질문하기`;
             list.replaceChildren(...history.questions.map(row));

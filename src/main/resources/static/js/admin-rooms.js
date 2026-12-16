@@ -1,7 +1,7 @@
 /**
  * 방탈출 관리 (/admin/rooms, 관리자). 관리자가 아니면 첫 화면으로 보낸다 (서버도 /api/admin/** · /api/dev/** 를 관리자만 통과시킨다).
  * 1) 공개 상태 (운영에도 있음): 단계별 준비 중 · 공개. 콘텐츠를 고치면 저절로 준비 중, 여기서 '공개'를 눌러 연다.
- *    바꾸는 요청은 비밀번호 재확인(ADMIN_014)이 필요하면 물어본 뒤 다시 보낸다
+ *    바꾸는 요청은 비밀번호 재확인(ADMIN_014)이 필요하면 물어본 뒤 다시 보낸다 (admin-reauth.js)
  * 2) 테스트 계정 (개발에서만): /api/dev/rooms 가 없으면(운영, 404) 이 칸을 숨긴다
  * 값은 textContent 로만 넣는다
  */
@@ -51,58 +51,6 @@
         }
     }
 
-    // ---------- 비밀번호 재확인 (admin.js 와 같은 흐름) ----------
-
-    async function write(send) {
-        try {
-            return await send();
-        } catch (e) {
-            if (e.code !== 'ADMIN_014') throw e;
-            if (!(await askReauth())) throw new Error('비밀번호 확인을 취소해서 하지 않았어요.');
-            return send();
-        }
-    }
-
-    function askReauth() {
-        const dialog = $('reauth-dialog');
-        const password = $('reauth-password');
-        const notice = $('reauth-message');
-        notice.textContent = '';
-        return new Promise((resolve) => {
-            const ask = () => {
-                password.value = '';
-                dialog.showModal();
-                password.focus();
-            };
-            const onClose = async () => {
-                const value = password.value;
-                password.value = ''; // 비밀번호는 화면에 남겨 두지 않는다
-                if (dialog.returnValue !== 'ok') {
-                    dialog.removeEventListener('close', onClose);
-                    resolve(false);
-                    return;
-                }
-                try {
-                    await Api.post('/api/admin/reauth', { password: value });
-                    dialog.removeEventListener('close', onClose);
-                    resolve(true);
-                } catch (e) {
-                    notice.textContent = e.message;
-                    ask();
-                }
-            };
-            dialog.addEventListener('close', onClose);
-            ask();
-        });
-    }
-
-    $('reauth-form').addEventListener('submit', (e) => {
-        if (e.submitter && e.submitter.value === 'ok' && !$('reauth-password').value) {
-            e.preventDefault();
-            $('reauth-password').focus();
-        }
-    });
-
     // ---------- 1) 공개 상태 ----------
 
     function since(dateTime) {
@@ -116,11 +64,11 @@
         state.textContent = s.preparing ? `🛠 준비 중 ${since(s.preparingSince)}` : '✅ 공개';
         const action = s.preparing
             ? button('공개', 'btn btn-primary btn-sm', (b) => run(b, async () => {
-                await write(() => Api.post(`/api/admin/stages/${s.stageId}/publish`));
+                await AdminReauth.write(() => Api.post(`/api/admin/stages/${s.stageId}/publish`));
                 message(`${s.stageNo}단계를 공개했어요. 일반 회원에게 다시 열렸어요.`);
             }, loadStatus))
             : button('준비 중으로', 'btn btn-secondary btn-sm', (b) => run(b, async () => {
-                await write(() => Api.post(`/api/admin/stages/${s.stageId}/prepare`));
+                await AdminReauth.write(() => Api.post(`/api/admin/stages/${s.stageId}/prepare`));
                 message(`${s.stageNo}단계를 준비 중으로 바꿨어요. 일반 회원은 들어갈 수 없어요.`);
             }, loadStatus));
         tr.append(cell(`${s.partNo}부 ${s.stageNo}단계`), cell(Stages.TYPE_LABEL[s.stageType] || s.stageType), cell(state), cell(action));

@@ -97,6 +97,22 @@ public class PageController {
         return "admin-rooms";
     }
 
+    /** 테마 관리 (관리자): 테마 · 부 정보와 단계별 콘텐츠 준비 정도, 단계마다 '체험하기' */
+    @GetMapping("/admin/themes")
+    public String adminThemes() {
+        return "admin-themes";
+    }
+
+    /**
+     * 관리자 체험: 방 화면(room.html)을 그대로 쓰고, 화면의 JS 가 /api/admin/preview/** 로 부른다 (내 진행과 분리).
+     * 체험할 방은 테마 관리에서 고른다 (POST /api/admin/preview/start)
+     */
+    @GetMapping("/admin/themes/preview")
+    public String adminPreview(Model model) {
+        model.addAttribute("preview", true);
+        return "room";
+    }
+
     /** 내 정보. 로그인 여부는 화면의 JS 가 판단한다 */
     @GetMapping("/home")
     public String home() {

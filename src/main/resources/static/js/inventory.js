@@ -81,7 +81,7 @@ const Inventory = (() => {
         list.replaceChildren();
         if (!dialog.open) dialog.showModal();
         try {
-            const { items } = await Api.get('/api/inventory');
+            const { items } = await Api.get(RoomApi.inventory());
             status.textContent = items.length === 0 ? '아직 받은 물품이 없어요. 방을 깨면 여기에 하나씩 들어와요.' : '';
             list.replaceChildren(...items.map(renderItem));
         } catch (e) {

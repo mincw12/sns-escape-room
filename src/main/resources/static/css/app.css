@@ -3039,3 +3039,124 @@ textarea:focus {
         height: 170px;
     }
 }
+
+/* ---------- 테마 관리 · 체험 (/admin/themes) ---------- */
+.theme-admin {
+    display: grid;
+    gap: 16px;
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px 14px;
+}
+
+.theme-grid .field {
+    margin: 0;
+}
+
+.theme-grid .theme-wide {
+    grid-column: 1 / -1;
+}
+
+.theme-grid textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+.theme-check {
+    align-self: end;
+}
+
+.theme-check label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-weight: 400;
+}
+
+.theme-check input[type="checkbox"] {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+}
+
+.theme-form-actions {
+    margin: 8px 0 0;
+}
+
+.theme-part {
+    display: grid;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+}
+
+.theme-part-title {
+    margin: 0;
+    font-size: 16px;
+}
+
+/* 문제나 정답이 없어서 풀 수 없는 방 */
+.theme-missing {
+    color: var(--color-error);
+}
+
+.theme-stage-table td:nth-child(4) {
+    min-width: 220px;
+}
+
+/* 좁은 화면: 표 대신 카드처럼 (단계 · 종류 · 상태 · 체험 한 줄, 준비된 콘텐츠는 아래 줄) */
+@media (max-width: 600px) {
+    .theme-stage-table thead {
+        display: none;
+    }
+
+    .theme-stage-table tr {
+        display: grid;
+        grid-template-columns: auto auto 1fr auto;
+        align-items: center;
+        gap: 4px 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .theme-stage-table td {
+        padding: 0;
+        border: 0;
+    }
+
+    .theme-stage-table td:nth-child(4) {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        min-width: 0;
+        font-size: 13px;
+    }
+}
+
+/* 체험 화면(room.html) 맨 위 띠 */
+.preview-bar {
+    display: grid;
+    gap: 4px;
+}
+
+.preview-bar p {
+    margin: 0;
+}
+
+.preview-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.preview-bar .message:empty {
+    display: none;
+}

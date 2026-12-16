@@ -97,7 +97,7 @@ const RoomDialogue = (() => {
             sending = true;
             const text = state.replies[index].text;
             try {
-                const next = await Api.post('/api/rooms/current/dialogue', { replyIndex: index });
+                const next = await Api.post(RoomApi.room('/dialogue'), { replyIndex: index });
                 const mine = chosenReplies();
                 mine[state.step] = text;
                 remember(mine);
@@ -137,7 +137,7 @@ const RoomDialogue = (() => {
             if (pick) choose(pick.index);
         });
 
-        state = await Api.get('/api/rooms/current/dialogue');
+        state = await Api.get(RoomApi.room('/dialogue'));
         if (state.totalSteps === 0) {
             onFinished(); // 대본이 없는 방
             return;

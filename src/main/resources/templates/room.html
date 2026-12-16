@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('방탈출')}"></head>
-<body class="escape-zone">
-<div th:replace="~{fragments/layout :: header('room')}"></div>
+<!-- 관리자 체험(/admin/themes/preview)이면 같은 화면이 체험 API 로 부른다 (room-api.js) -->
+<body class="escape-zone"
+      th:attr="data-room-api=${preview} ? '/api/admin/preview/room' : null,
+               data-inventory-api=${preview} ? '/api/admin/preview/inventory' : null">
+<div th:replace="~{fragments/layout :: header(${preview} ? 'admin' : 'room')}"></div>
 
 <!--
     방탈출: 지금 있는 방. PLAN.md 5-4-1. 방은 'N단계'로만 부른다. 게시판은 없다 (대화는 1부 채팅방, MVP 5).
@@ -14,6 +17,15 @@
 -->
 <main class="page">
     <div class="feed-wrap">
+        <!-- 관리자 체험: 관리자 본인의 진행에는 기록되지 않는다 (관리자마다 하나 있는 그림자 계정으로 푼다) -->
+        <div class="banner banner-info preview-bar" th:if="${preview}">
+            <p class="preview-bar-text">🧪 <b>체험 모드</b> · 내 진행에는 기록되지 않아요. 준비 중인 방도 풀 수 있어요.</p>
+            <p class="preview-bar-actions">
+                <button type="button" class="btn-text" id="preview-reset">이 방 처음부터</button>
+                <a class="btn-text" th:href="@{/admin/themes}">테마 관리로</a>
+            </p>
+            <p class="message message-error" id="preview-message" role="alert"></p>
+        </div>
         <p class="muted" id="room-loading">방 정보를 불러오는 중…</p>
         <!-- 준비 중인 방 (V16): 일반 회원은 이 안내만, 관리자 · 테스트 계정은 방 위에 띠로 -->
         <section class="room room-preparing" id="room-preparing" hidden>
@@ -148,6 +160,7 @@
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/stages.js}"></script>
+<script th:src="@{/js/room-api.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/achievements.js}"></script>
 <script th:src="@{/js/image-viewer.js}"></script>

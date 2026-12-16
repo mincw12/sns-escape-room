@@ -72,21 +72,24 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
     Optional<StageProgress> findInProgressForUpdate(@Param("memberId") Long memberId);
 
     // ---------- 관리자 통계 (PLAN.md 4장) ----------
+    // 관리자 체험용 그림자 계정(@preview.local, AdminPreviewService)은 통계에서 뺀다
 
     /** 단계별 지금 푸는 중인 사람 수 (탈퇴 제외). id = 단계 id */
     @Query("""
             select sp.stage.id as id, count(sp) as total from StageProgress sp
             where sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS
               and sp.member.status = com.single.snsanimal.member.MemberStatus.ACTIVE
+              and sp.member.email not like '%@preview.local'
             group by sp.stage.id
             """)
     List<StageStatRow> countInProgressByStage();
 
     /** 단계별 탈출한 사람 수와 들어와서 탈출하기까지 평균 초. id = 단계 id, extra = 평균 초 */
     @Query(nativeQuery = true, value = """
-            SELECT stage_id AS id, COUNT(*) AS total,
-                   AVG(TIMESTAMPDIFF(SECOND, started_at, escaped_at)) AS extra
-            FROM stage_progress WHERE status = 'ESCAPED' GROUP BY stage_id
+            SELECT sp.stage_id AS id, COUNT(*) AS total,
+                   AVG(TIMESTAMPDIFF(SECOND, sp.started_at, sp.escaped_at)) AS extra
+            FROM stage_progress sp JOIN member m ON m.id = sp.member_id
+            WHERE sp.status = 'ESCAPED' AND m.email NOT LIKE '%@preview.local' GROUP BY sp.stage_id
             """)
     List<StageStatRow.WithExtra> escapeStatsByStage();
 
@@ -96,6 +99,7 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
             from StageProgress sp join sp.stage s
             where sp.status = com.single.snsanimal.stage.StageProgressStatus.ESCAPED
               and s.stageNo = (select max(s2.stageNo) from Stage s2 where s2.partNo = s.partNo)
+              and sp.member.email not like '%@preview.local'
             group by s.partNo
             """)
     List<StageStatRow> countClearedByPart();

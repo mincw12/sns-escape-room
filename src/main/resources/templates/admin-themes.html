@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('테마 관리')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: header('admin')}"></div>
+
+<!--
+    테마 관리 (관리자). admin-themes.js 가 /api/admin/themes 로 채운다.
+    1) 테마 정보: 제목 · 장르 · 난이도 · 소개 · 몇 부작 · 대표 · 순서 (방탈출 목록 /escape 에 보이는 값)
+    2) 부: 이름표 · 소개 · 공개 (공개 전에는 플레이어에게 이름표 · 소개가 내려가지 않는다)
+    3) 단계별 콘텐츠 준비 정도 (있는지 · 몇 개인지만, 정답 · 진상 값은 없다)와 '체험하기'
+       → 관리자의 그림자 계정을 그 방으로 보내고 /admin/themes/preview 에서 실제와 똑같이 풀어 본다 (내 진행과 분리)
+    바꾸는 요청은 관리자 비밀번호 재확인(10분)이 필요하다. 체험은 그림자 계정만 바꿔서 재확인이 없다. 값은 textContent 로만 넣는다.
+-->
+<main class="page page-wide">
+    <p class="muted" id="themes-loading">관리자 정보를 확인하는 중…</p>
+
+    <div id="themes-body" hidden>
+        <h1 class="card-title">테마 관리 · 체험</h1>
+        <p class="message" id="themes-message" role="status"></p>
+        <div id="themes"></div>
+    </div>
+
+    <!-- 테마 하나 (admin-themes.js 가 복사해서 채운다) -->
+    <template id="theme-template">
+        <section class="theme-admin">
+            <form class="theme-form" novalidate>
+                <h2 class="section-title theme-admin-title"></h2>
+                <p class="hint">방탈출 목록(<a th:href="@{/escape}">/escape</a>)에 보이는 값이에요. 소개에는 스포일러를 쓰지 마세요.</p>
+                <div class="theme-grid">
+                    <div class="field"><label>제목</label><input name="title" maxlength="100" required></div>
+                    <div class="field"><label>장르</label><input name="genre" maxlength="50" required></div>
+                    <div class="field"><label>난이도 (★ 1~4)</label><input name="difficulty" type="number" min="1" max="4" required></div>
+                    <div class="field"><label>몇 부작</label><input name="plannedParts" type="number" min="1" max="20" required></div>
+                    <div class="field"><label>목록 순서</label><input name="displayOrder" type="number" min="0" max="1000" required></div>
+                    <div class="field theme-check"><label><input name="featured" type="checkbox"> 대표 테마 (목록 맨 위 큰 자리)</label></div>
+                    <div class="field theme-wide"><label>소개</label><textarea name="description" maxlength="300" rows="3" required></textarea></div>
+                </div>
+                <p class="theme-form-actions"><button type="submit" class="btn btn-primary">테마 정보 저장</button></p>
+            </form>
+            <div class="theme-parts"></div>
+        </section>
+    </template>
+
+    <!-- 부 하나 -->
+    <template id="part-template">
+        <section class="theme-part">
+            <h3 class="theme-part-title"></h3>
+            <form class="theme-part-form" novalidate>
+                <div class="theme-grid">
+                    <div class="field"><label>이름표 (30자)</label><input name="subtitle" maxlength="30"></div>
+                    <div class="field theme-check"><label><input name="released" type="checkbox"> 공개 (플레이어에게 이름표 · 소개를 보여 줌)</label></div>
+                    <div class="field theme-wide"><label>부 소개</label><textarea name="description" maxlength="300" rows="2"></textarea></div>
+                </div>
+                <p class="theme-form-actions"><button type="submit" class="btn btn-secondary">부 정보 저장</button></p>
+            </form>
+            <div class="admin-table-wrap">
+                <table class="admin-table theme-stage-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">단계</th><th scope="col">종류</th><th scope="col">상태</th>
+                        <th scope="col">준비된 콘텐츠</th><th scope="col">체험</th>
+                    </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class="hint theme-part-empty" hidden>이 부에는 아직 방이 없어요.</p>
+        </section>
+    </template>
+
+    <!-- 관리자 비밀번호 재확인 (테마 · 부 저장에 필요, 10분 유지) -->
+    <dialog class="admin-dialog" id="reauth-dialog">
+        <form method="dialog" id="reauth-form">
+            <h2 class="section-title">관리자 비밀번호 확인</h2>
+            <p class="board-desc">바꾸는 작업을 하려면 비밀번호를 다시 확인해요. 확인하면 10분 동안 다시 묻지 않아요.</p>
+            <label for="reauth-password">관리자 비밀번호</label>
+            <input type="password" id="reauth-password" maxlength="100" autocomplete="current-password">
+            <p class="message message-error" id="reauth-message" role="alert"></p>
+            <div class="row admin-dialog-actions">
+                <button type="submit" value="cancel" class="btn btn-secondary">취소</button>
+                <button type="submit" value="ok" class="btn btn-primary">확인</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/stages.js}"></script>
+<script th:src="@{/js/admin-reauth.js}"></script>
+<script th:src="@{/js/admin-themes.js}"></script>
+</body>
+</html>

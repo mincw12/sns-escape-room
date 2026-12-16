@@ -17,6 +17,7 @@ import java.util.Set;
  * 예외 (AdminWebConfig 에서 경로로 뺀다):
  * - /api/admin/reauth : 확인하는 요청 자체
  * - 제재 · 강제 탈퇴 : 요청 본문으로 비밀번호를 받거나 서비스가 직접 확인한다 (AdminMemberService)
+ * - /api/admin/preview/** : 관리자 체험. 그림자 계정의 진행만 바뀐다 (AdminPreviewService)
  * 관리자 권한 자체는 그보다 먼저 SecurityConfig 가 검사한다.
  */
 @Component
