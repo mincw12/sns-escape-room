@@ -39,6 +39,15 @@ public class PageController {
         return "room";
     }
 
+    /**
+     * 머더 미스터리 한 판 (PLAN.md 6-5): 교신 기록 · 현장 보고 · 심문 · 수첩 · 추리 · 엔딩 · 타이머.
+     * 사건 id 는 mystery.js 가 주소에서 읽어 /api/mystery 로 시작 · 이어 하기를 한다 (로그인 여부도 JS 가 본다)
+     */
+    @GetMapping("/mystery/{caseId}")
+    public String mystery(@PathVariable Long caseId) {
+        return "mystery";
+    }
+
     /** 1부 채팅방: 단계별 채팅방 + 후기 채팅방 (?room=stage-{id} / review-{부}). 로그인·1단계 여부는 JS 가 판단 */
     @GetMapping("/chat")
     public String chat() {

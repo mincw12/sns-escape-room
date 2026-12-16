@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('머더 미스터리')}"></head>
+<!--
+    머더 미스터리 한 판 (/mystery/{caseId}, PLAN.md 6-5). 방탈출 목록의 머더 미스터리 카드가 여기로 온다.
+    - 교신 기록: 행동 순서대로. 대화 한 줄은 '수첩에 적기' 로 수첩에 옮길 수 있다 (어떤 말이 증거인지는 알리지 않는다)
+    - 행동: 현장 보고 (살펴볼 곳) · 심문 (인물 고르기 → 열쇠 낱말로 질문 / 증거 보여 주기) · 추리 (지금 단계)
+    - 수첩: 단서 + 적어 둔 말. 추리 · 증거에 낸다
+    - 마지막 단계(범인 지목)는 한 번만 → 엔딩. 걸린 시간만 표시 (다른 탭을 보는 동안 멈춤)
+    내용은 mystery.js 가 /api/mystery/** 로 받아 그린다. 서버 글은 모두 textContent 로만 넣는다
+-->
+<body class="escape-zone">
+<div th:replace="~{fragments/layout :: header('room')}"></div>
+
+<main class="page">
+    <div class="mys-wrap">
+        <p class="muted" id="mys-loading">사건 기록을 불러오는 중…</p>
+        <p class="form-error" id="mys-error" role="alert" hidden></p>
+
+        <section class="mys" id="mys" hidden>
+            <!-- 머리: 사건 제목 · 걸린 시간 · 처음부터 -->
+            <div class="mys-bar">
+                <div>
+                    <p class="room-stage">머더 미스터리</p>
+                    <h1 class="board-title" id="mys-title"></h1>
+                </div>
+                <div class="mys-bar-side">
+                    <p class="mys-timer" aria-label="걸린 시간"><span aria-hidden="true">⏱</span> <span id="mys-timer">00:00</span></p>
+                    <button type="button" class="btn-text" id="mys-intro-toggle" aria-controls="mys-intro" aria-expanded="false">사건 개요</button>
+                    <button type="button" class="btn-text" id="mys-restart">처음부터</button>
+                </div>
+            </div>
+
+            <div class="mys-intro" id="mys-intro" hidden></div>
+
+            <!-- 추리 단계 진행 -->
+            <ol class="mys-stages" id="mys-stages" aria-label="추리 단계"></ol>
+
+            <!-- 엔딩 (끝난 판만) -->
+            <section class="mys-ending" id="mys-ending" hidden aria-labelledby="mys-ending-title">
+                <p class="mys-ending-kind" id="mys-ending-kind"></p>
+                <h2 class="board-title" id="mys-ending-title"></h2>
+                <div class="mys-ending-body" id="mys-ending-body"></div>
+                <p class="hint" id="mys-ending-time"></p>
+                <div class="mys-ending-actions">
+                    <button type="button" class="btn btn-primary" id="mys-again">처음부터 다시</button>
+                    <a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a>
+                </div>
+            </section>
+
+            <div class="mys-grid">
+                <!-- 왼쪽: 교신 기록 + 행동 -->
+                <div class="mys-main">
+                    <section class="mys-panel" aria-labelledby="mys-log-title">
+                        <h2 class="section-title" id="mys-log-title">교신 기록</h2>
+                        <ol class="mys-log" id="mys-log" aria-live="polite"></ol>
+                        <p class="hint" id="mys-log-empty">아직 기록이 없어요. 현장을 살피거나 인물에게 물어보세요.</p>
+                    </section>
+
+                    <section class="mys-panel mys-actions" id="mys-actions" aria-label="행동">
+                        <div class="mys-tabs" role="tablist" aria-label="행동 고르기">
+                            <button type="button" role="tab" class="mys-tab" id="tab-report" aria-controls="pane-report" aria-selected="true">현장 보고</button>
+                            <button type="button" role="tab" class="mys-tab" id="tab-talk" aria-controls="pane-talk" aria-selected="false" tabindex="-1">심문</button>
+                            <button type="button" role="tab" class="mys-tab" id="tab-deduce" aria-controls="pane-deduce" aria-selected="false" tabindex="-1">추리</button>
+                        </div>
+
+                        <!-- 현장 보고: 살펴볼 곳 -->
+                        <div class="mys-pane" role="tabpanel" id="pane-report" aria-labelledby="tab-report">
+                            <p class="hint" id="report-hint"></p>
+                            <div class="mys-chips" id="report-places"></div>
+                        </div>
+
+                        <!-- 심문: 인물 → 질문 / 증거 -->
+                        <div class="mys-pane" role="tabpanel" id="pane-talk" aria-labelledby="tab-talk" hidden>
+                            <div class="mys-chips" id="talk-npcs" role="group" aria-label="인물 고르기"></div>
+                            <div id="talk-box" hidden>
+                                <form class="chat-form mys-ask" id="ask-form" novalidate autocomplete="off">
+                                    <label class="mys-label" for="ask-input"><span id="ask-who"></span>에게 묻기</label>
+                                    <input id="ask-input" maxlength="100" placeholder="궁금한 낱말을 쳐 보세요" role="combobox"
+                                           aria-autocomplete="list" aria-controls="ask-suggest" aria-expanded="false">
+                                    <ul class="chat-suggest mys-suggest" id="ask-suggest" role="listbox" hidden></ul>
+                                </form>
+                                <form class="mys-show" id="show-form" novalidate>
+                                    <label class="mys-label" for="show-select">증거 보여 주기</label>
+                                    <div class="row">
+                                        <select id="show-select"></select>
+                                        <button type="submit" class="btn btn-secondary" id="show-submit">보여 주기</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- 추리: 지금 단계 -->
+                        <div class="mys-pane" role="tabpanel" id="pane-deduce" aria-labelledby="tab-deduce" hidden>
+                            <form id="deduce-form" novalidate>
+                                <p class="mys-question" id="deduce-question"></p>
+                                <fieldset class="mys-fieldset">
+                                    <legend class="mys-label" id="deduce-options-label"></legend>
+                                    <div class="mys-options" id="deduce-options"></div>
+                                </fieldset>
+                                <fieldset class="mys-fieldset" id="deduce-evidence-box">
+                                    <legend class="mys-label" id="deduce-evidence-label"></legend>
+                                    <div class="mys-options" id="deduce-evidence"></div>
+                                </fieldset>
+                                <p class="hint mys-final-warn" id="deduce-final" hidden>⚠ 마지막 지목은 한 번만 할 수 있어요.</p>
+                                <button type="submit" class="btn btn-primary" id="deduce-submit">추리 내기</button>
+                            </form>
+                        </div>
+
+                        <p class="message" id="mys-message" role="status"></p>
+                    </section>
+                </div>
+
+                <!-- 오른쪽: 수첩 -->
+                <aside class="mys-panel mys-notebook" aria-labelledby="mys-notebook-title">
+                    <h2 class="section-title" id="mys-notebook-title">수첩</h2>
+                    <h3 class="mys-sub">단서</h3>
+                    <ul class="mys-notes" id="nb-clues"></ul>
+                    <p class="hint" id="nb-clues-empty">아직 찾은 단서가 없어요.</p>
+                    <h3 class="mys-sub">적어 둔 말</h3>
+                    <ul class="mys-notes" id="nb-notes"></ul>
+                    <p class="hint" id="nb-notes-empty">교신 기록의 대화를 수첩에 적을 수 있어요.</p>
+                    <h3 class="mys-sub">인물</h3>
+                    <ul class="mys-people" id="nb-npcs"></ul>
+                </aside>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/toast.js}"></script>
+<script th:src="@{/js/keywords.js}"></script>
+<script th:src="@{/js/mystery.js}"></script>
+</body>
+</html>

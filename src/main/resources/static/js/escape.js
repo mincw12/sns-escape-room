@@ -93,11 +93,21 @@
         renderCover($('esc-art'), theme);
         $('esc-kick').textContent = theme.id === data.featuredThemeId ? '대표 테마' : '선택한 테마';
         $('esc-title').textContent = theme.title;
+        const mystery = theme.kind === 'MYSTERY';
         const open = theme.parts.find((p) => p.status === 'OPEN');
-        const meta = [theme.genre, `난이도 ${stars(theme.difficulty)}`, `${theme.plannedParts}부작`];
+        const meta = mystery
+            ? [theme.genre, '머더 미스터리', `난이도 ${stars(theme.difficulty)}`]
+            : [theme.genre, `난이도 ${stars(theme.difficulty)}`, `${theme.plannedParts}부작`];
         if (open) meta.splice(1, 0, `${open.partNo}부 ${open.stages.length}단계`);
         $('esc-meta').replaceChildren(...meta.flatMap((m, i) => (i ? [el('span', 'esc-sep', '·'), el('span', '', m)] : [el('span', '', m)])));
         $('esc-desc').textContent = theme.description;
+        $('esc-part').replaceChildren();
+        if (mystery) {
+            // 머더 미스터리 (PLAN.md 6-5): 부 없이 사건 하나. 진행 중인 판이 있으면 그 화면에서 이어 한다
+            $('esc-parts').replaceChildren(mysteryButton(theme));
+            $('esc-hero').hidden = false;
+            return;
+        }
         $('esc-parts').replaceChildren(...theme.parts.map((p) => {
             const b = el('button', `esc-part-btn ${p.status === 'OPEN' ? 'is-open' : 'is-locked'}`);
             b.type = 'button';
@@ -109,6 +119,22 @@
         $('esc-part').replaceChildren();
         if (open) showPart(open.partNo, true);
         $('esc-hero').hidden = false;
+    }
+
+    /** 머더 미스터리 시작 · 이어 하기 (사건이 아직 없으면 '준비 중') */
+    function mysteryButton(theme) {
+        const box = el('div', 'esc-mystery-start');
+        if (theme.mysteryCaseId == null) {
+            const b = el('button', 'btn btn-primary esc-enter', '준비 중');
+            b.type = 'button';
+            b.disabled = true;
+            box.append(b);
+            return box;
+        }
+        const a = el('a', 'btn btn-primary esc-enter', '수사 시작 · 이어 하기');
+        a.href = `/mystery/${theme.mysteryCaseId}`;
+        box.append(a, el('small', 'muted', '시간 제한 없이, 걸린 시간만 재요'));
+        return box;
     }
 
     // ---------- 부 상세 ----------
@@ -191,6 +217,10 @@
             const body = el('div', 'esc-card-body');
             body.append(el('h3', '', t.title));
             const chips = el('div', 'esc-chips');
+            if (t.kind === 'MYSTERY') {
+                chips.append(el('span', `esc-chip${t.mysteryCaseId != null ? ' is-open' : ''}`,
+                    t.mysteryCaseId != null ? '머더 미스터리' : '머더 미스터리 · 준비 중'));
+            }
             t.parts.forEach((p) => chips.append(el('span', `esc-chip${p.status === 'OPEN' ? ' is-open' : ''}`, `${p.partNo}부${p.status === 'OPEN' ? '' : ' 🔒'}`)));
             body.append(chips);
             const open = t.parts.find((p) => p.status === 'OPEN');
