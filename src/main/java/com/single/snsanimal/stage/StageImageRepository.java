@@ -8,30 +8,33 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
-public interface StageImageRepository extends JpaRepository<StageImage, Long> {
+public interface StageImageRepository extends JpaRepository<StageImage, Long>, StageImageStorage {
 
-    /** 이미지 데이터 없이 순서와 설명 글만 (방 화면 목록용) */
-    interface Info {
-        int getSeq();
-
-        String getAltText();
-    }
-
-    /** 이미지 한 장의 형식과 데이터 (내려줄 때) */
-    interface Content {
-        String getContentType();
-
-        byte[] getData();
-    }
-
-    @Query("select i.seq as seq, i.altText as altText from StageImage i where i.stage.id = :stageId order by i.seq")
+    @Query("select i.id as id, i.seq as seq, i.altText as altText from StageImage i where i.stage.id = :stageId and i.seq > 0 order by i.seq")
     List<Info> findInfos(@Param("stageId") Long stageId);
 
     @Query("select i.contentType as contentType, i.data as data from StageImage i where i.stage.id = :stageId and i.seq = :seq")
     Optional<Content> findContent(@Param("stageId") Long stageId, @Param("seq") int seq);
 
-    /** 관리자가 이미지를 통째로 바꿀 때 */
+    @Query("select i.id as id, i.seq as seq, i.altText as altText from StageImage i where i.stage.id = :stageId and i.seq = 0")
+    Optional<Info> findReward(@Param("stageId") Long stageId);
+
+    @Query("select i.thumbnail from StageImage i where i.stage.id = :stageId and i.seq = 0 and i.thumbnail is not null")
+    Optional<byte[]> findThumbnailData(@Param("stageId") Long stageId);
+
+    /** 보상 그림의 썸네일. 형식(PNG · JPEG)은 저장하지 않고 데이터 앞부분으로 판별한다 */
+    @Override
+    default Optional<Content> findThumbnail(Long stageId) {
+        return findThumbnailData(stageId)
+                .map(data -> new StageImageStorage.Bytes(ImageProcessor.thumbnailContentType(data), data));
+    }
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from StageImage i where i.stage.id = :stageId")
+    @Query("delete from StageImage i where i.stage.id = :stageId and i.seq = 0")
+    void deleteReward(@Param("stageId") Long stageId);
+
+    /** 관리자가 퍼즐 이미지를 통째로 바꿀 때 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from StageImage i where i.stage.id = :stageId and i.seq > 0")
     void deleteByStage(@Param("stageId") Long stageId);
 }

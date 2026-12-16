@@ -544,7 +544,8 @@ class RoomServiceTest {
     @Test
     void 지금_방에_없는_번호면_ROOM_012() {
         given(stageProgressRepository.findInProgressWithStage(1L)).willReturn(Optional.of(progress(null)));
-        given(stageImageRepository.findContent(1L, 9)).willReturn(Optional.empty());
+        assertThatThrownBy(() -> roomService.image(1L, StageImage.REWARD))
+                .extracting("errorCode").isEqualTo(ErrorCode.IMAGE_NOT_FOUND);
 
         assertThatThrownBy(() -> roomService.image(1L, 9))
                 .isInstanceOf(BusinessException.class)

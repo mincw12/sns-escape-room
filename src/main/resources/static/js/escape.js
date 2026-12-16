@@ -5,7 +5,7 @@
  *   (COMING_SOON '준비 중' / NEED_PREVIOUS 'N부를 깨면 열려요'). 들어갈 수 있는 첫 부는 처음부터 펼쳐 둔다
  * - 단계 칸: 깬 방 ✓ · 지금 방 · 못 간 방 🔒 (못 간 방은 서버가 종류도 보내지 않는다). 방은 'N단계' 로만 부른다
  * - 전체 테마 가로 목록 + 끝에 '다음 테마 · 준비 중' 카드 (아직 테마가 하나뿐)
- * - 테마 그림은 아직 없어서 기본 그림(SVG)을 그린다 (그림 올리기는 PLAN.md 6-4 메모)
+ * - 열세 시는 전용 표지를 쓰고, 표지가 없는 테마에는 기본 SVG를 보여 준다.
  * 서버 글은 모두 textContent 로만 넣는다
  */
 (() => {
@@ -18,6 +18,29 @@
         if (cls) n.className = cls;
         if (text != null) n.textContent = text;
         return n;
+    }
+
+    function renderCover(container, theme, thumbnail = false) {
+        const fallback = () => { container.innerHTML = art(); };
+        if (theme.slug !== 'thirteen-oclock') {
+            fallback();
+            return;
+        }
+        const img = new Image();
+        img.alt = '';
+        img.addEventListener('error', () => {
+            if (img.parentNode === container) img.outerHTML = art();
+        }, { once: true });
+        if (thumbnail) {
+            img.loading = 'lazy';
+            img.src = '/img/thirteen-oclock-card.webp';
+        } else {
+            img.fetchPriority = 'high';
+            img.srcset = '/img/thirteen-oclock-mobile.webp 960w, /img/thirteen-oclock.webp 1942w';
+            img.sizes = '(max-width: 600px) 100vw, (max-width: 960px) 1152px, 100vw';
+            img.src = '/img/thirteen-oclock.webp';
+        }
+        container.replaceChildren(img);
     }
 
     let artCount = 0;
@@ -67,7 +90,7 @@
 
     function renderHero(theme) {
         current = theme;
-        $('esc-art').innerHTML = art();
+        renderCover($('esc-art'), theme);
         $('esc-kick').textContent = theme.id === data.featuredThemeId ? '대표 테마' : '선택한 테마';
         $('esc-title').textContent = theme.title;
         const open = theme.parts.find((p) => p.status === 'OPEN');
@@ -163,7 +186,7 @@
             c.type = 'button';
             c.dataset.theme = t.id;
             const thumb = el('div', 'esc-thumb');
-            thumb.innerHTML = art();
+            renderCover(thumb, t, true);
             if (t === current) thumb.append(el('span', 'esc-now', '지금 보는 중'));
             const body = el('div', 'esc-card-body');
             body.append(el('h3', '', t.title));

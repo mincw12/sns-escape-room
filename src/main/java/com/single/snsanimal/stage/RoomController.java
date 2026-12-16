@@ -66,10 +66,11 @@ public class RoomController {
             ROOM_001 진행 중인 방 없음 · ROOM_012 이미지 없음""")
     @GetMapping("/images/{seq}")
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthMember me, @PathVariable int seq) {
-        StageImageRepository.Content image = roomService.image(me.memberId(), seq);
+        StageImageStorage.Content image = roomService.image(me.memberId(), seq);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(image.getContentType()))
-                // 로그인한 사람만 받는 이미지 → 공유 캐시(프록시)에 남기지 않는다
+                // 로그인한 사람만 받는 이미지 → 공유 캐시(프록시)에는 남기지 않고 이 브라우저에만 1시간.
+                // 주소에 이미지 버전(v = 행 id)이 붙어서, 관리자가 그림을 바꾸면 주소가 바뀌어 새로 받는다
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
                 .body(image.getData());
     }

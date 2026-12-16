@@ -488,7 +488,7 @@
 
     const LOADERS = {
         stats: loadStats, members: loadMembers, sanctions: loadSanctions,
-        posts: loadPosts, logs: loadLogs, withdrawn: loadWithdrawn,
+        images: () => AdminImages.init(write), posts: loadPosts, logs: loadLogs, withdrawn: loadWithdrawn,
     };
 
     function openTab(name) {

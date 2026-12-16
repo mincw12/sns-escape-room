@@ -24,6 +24,7 @@
 | `V14__add_stage_inscription.sql` | 3·5단계 해독할 글: `stage.inscription`(TEXT, 그림 토큰 `id` · `id:past|future|ban`, 한 줄 = 한 문장, 빈 줄 = 묶음). 해독문은 기존 `stage.truth` 를 같이 쓴다 (맞힌 응답에만). 글 · 해독문 · 정답은 넣지 않는다 (관리자 API) |
 | `V15__add_comment_reply.sql` | 답글: `comment.parent_id`(맨 위 댓글 FK, NULL = 맨 위 댓글). 한 단계만 (서비스가 답글의 답글을 맨 위 댓글로 붙인다). 답글은 부모보다 id 가 커서 오래된 순 목록에서 부모가 먼저 나온다 |
 | `V16__add_stage_preparing.sql` | 단계 준비 중: `stage.preparing`(관리자가 콘텐츠를 바꾸면 TRUE, 방탈출 관리 화면에서 공개하면 FALSE) · `preparing_since`. 콘텐츠가 자리표시 글 그대로인 방은 처음부터 준비 중 |
+| `V17__stage_image_reward.sql` | 퍼즐은 `seq=1..3`, 독립 보상은 `seq=0`. 기존 PICTURE 보상의 퍼즐 1번을 복사한다. 신규 보상은 긴 변 최대 320px 썸네일을 함께 저장한다 (투명한 픽셀이 있으면 PNG, 없으면 JPEG. 원본보다 작지 않으면 저장하지 않고 원본을 쓴다). 썸네일 형식은 따로 저장하지 않고 데이터 앞부분으로 판별한다. |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신
@@ -76,3 +77,16 @@
 `/api/admin/**` 는 이미 ADMIN 만 접근할 수 있다. 응답에도 정답 값은 담지 않는다 (등록 결과는 `{stageId, answerCount}` — 그 방의 정답 개수만).
 
 (검토했던 다른 방법: git 에 올리지 않는 SQL 파일을 Flyway 가 읽게 하는 방식 — 서버마다 파일을 따로 옮겨야 해서 제외)
+
+## 방 이미지 관리
+
+관리자 페이지의 **방 이미지**에서 방과 종류를 선택하고 불러온다. 퍼즐과 보상 그림은 별도로 저장한다.
+보상 그림을 등록해도 보상 종류가 바뀌지는 않는다. 지급하려면 해당 방의 보상을 `PICTURE`로 설정한다.
+
+- 기존 그림 보상이 있는 방은 V17에서 퍼즐 1번을 보상으로 복사한다. 원본이 없던 방은 별도로 등록해야 한다.
+- `POST /api/admin/stages/{stageId}/images`는 퍼즐 전체를, `?reward=true`는 보상 그림만 교체한다.
+  multipart 필드 `files`와 `alts`를 순서대로 짝지어 보낸다. 빈 목록은 선택한 종류의 전체 삭제다.
+- 장당 2MiB, 한 변 8192px, 전체 1600만 픽셀까지 허용한다. PNG, JPEG, WebP를 디코딩해 검사한다.
+- 보관함은 `GET /api/inventory/{stageId}/image?thumbnail=true`로 미리보기를 요청한다.
+  V17에서 복사한 보상은 썸네일이 없어 원본을 사용한다. 보상 편집에서 설명을 수정하거나 그림을 교체해 저장하면 생성된다.
+- 퍼즐과 보상 원본은 그대로 보존한다. 플레이어용 이미지 응답(방 · 보관함)은 `Cache-Control: private, max-age=3600` 이고, 주소에 `?v={행 id}` 를 붙인다. 그림을 다시 저장하면 새 행이 생겨 주소가 바뀌므로 바뀐 그림이 캐시에 가리지 않는다. 관리자 미리보기(`GET /api/admin/stages/{id}/images/{seq}`)는 `no-store`.

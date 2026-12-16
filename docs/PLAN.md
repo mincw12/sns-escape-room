@@ -165,7 +165,7 @@
 - **방 이미지** [결정] (2026-11-26): 문제 글 아래에 처음부터 보이는 이미지, 방마다 3장까지 (1부 2단계: 이미지 3장 + 힌트 2개, 인물 없음).
   - 이미지도 단서라서 공개 저장소(`static/`)에 두지 않는다. 관리자 API(`POST /api/admin/stages/{id}/images`, multipart)로 올려 DB(`stage_image`)에 둔다. 작업 기록에는 장수만.
   - 형식은 파일 이름·Content-Type 을 믿지 않고 **파일 앞부분(시그니처)으로 판별**해 PNG·JPEG·WebP 만 받는다 (SVG 는 스크립트를 담을 수 있어 받지 않음). 한 장 2MB, 장마다 설명 글(alt) 필수 (ADMIN_009).
-  - 플레이어는 `GET /api/rooms/current/images/{seq}` 로 **지금 있는 방의 이미지만** 받는다 (다른 방 이미지는 번호를 알아도 못 받음, ROOM_012). 공유 캐시에 남지 않게 `Cache-Control: private`.
+  - 플레이어는 `GET /api/rooms/current/images/{seq}` 로 **지금 있는 방의 이미지만** 받는다 (다른 방 이미지는 번호를 알아도 못 받음, ROOM_012). 공유 캐시에 남지 않게 `Cache-Control: private` (1시간, 주소의 `?v={행 id}` 가 그림을 바꿀 때마다 달라진다).
   - Access 토큰이 메모리에 있어서 `<img src>` 로는 토큰을 못 붙인다 → 화면이 fetch 로 받아 blob URL 로 보여 준다 (CSP `img-src` 에 `blob:` 추가).
 - 방탈출은 상단 메뉴의 **별도 카테고리** (`/room`). "게시판" 메뉴(`/`)는 전체 게시판.
 - **1단계(튜토리얼) 화면은 뮤즈와의 대화만 있다.** 1단계를 깨기 전에는 상단 메뉴에 게시판과 1부 채팅방이 보이지 않고, 로그인하면 방탈출(`/room`)로 간다. 서버도 1단계를 깨지 않은 회원의 게시판·채팅방 API 요청을 거절한다 (화면만 숨기면 API로 들어올 수 있다). [결정] (2026-11-25)
@@ -299,7 +299,7 @@ MVP = 핵심 재미가 동작하는 가장 작은 버전. 이 순서가 끝나�
 | 3-4 | 관리자 페이지 — 회원 관리 (4장): 통계, 회원 검색, 제재(글쓰기 금지·계정 정지)와 해제, 강제 탈퇴, 게시글·댓글 삭제, 작업 기록 | 구현 (2026-11-25, 브라우저 확인 전). `/admin`, `member_sanction`·`admin_action_log`·`member.last_login_at`. 관리자 지정은 아직 DB 에서 직접 (`member.role = 'ADMIN'`) |
 | 3-5 | 방 이미지 (5-4-1): 문제 글 아래 이미지 3장까지, 관리자 업로드(시그니처로 형식 판별), 지금 방 사람만 받기 | 구현 (2026-11-26, 브라우저 확인 전). `stage_image`, `POST /api/admin/stages/{id}/images`, `GET /api/rooms/current/images/{seq}` (ROOM_012), ADMIN_009 |
 | 3-6 | 1부 작업 명세(`story/1부_작업명세.md`, 2026-11-30) ① 테마: 사이트 상태값, color-scheme 메타, 7단계용 강제 테마(`Theme.force/release`), `.only-light/.only-dark` | 구현 (2026-12-01, 브라우저 확인 전) |
-| 3-7 | 명세 ② 보관함 + 보상 + 토스트: 방 보상(`stage_reward`, 1·3·5 바늘 카드 / 2·4·6 그 방 1번 이미지), 회원별 저장 없이 탈출 기록으로 계산, 방탈출 화면 🎒 버튼·목록·그림 확대, 맞히면 토스트 | 구현 (2026-12-01, 브라우저 확인 전). V5, `PUT /api/admin/stages/{id}/reward`(ADMIN_010), `GET /api/inventory`, `GET /api/inventory/{stageId}/image`(ROOM_013, 탈출한 방의 그림만). 카드는 SVG 로 그리고 확대 안 함 |
+| 3-7 | 명세 ② 보관함 + 보상 + 토스트: 방 보상(`stage_reward`, 1·3·5 바늘 카드 / 2·4·6 별도 보상 그림 (V17부터)), 회원별 저장 없이 탈출 기록으로 계산, 방탈출 화면 🎒 버튼·목록·그림 확대, 맞히면 토스트 | 구현 (2026-12-01, 브라우저 확인 전). V5, `PUT /api/admin/stages/{id}/reward`(ADMIN_010), `GET /api/inventory`, `GET /api/inventory/{stageId}/image`(ROOM_013, 탈출한 방의 그림만). 카드는 SVG 로 그리고 확대 안 함 |
 | 3-8 | 명세 ③-1 빈칸 정답: 문장 안에 빈칸마다 입력칸, 빈칸별 허용 표현, 모든 빈칸이 맞아야 정답, 빈칸 수가 다르거나 빈 칸이면 횟수 안 깎음 | 구현 (2026-12-01, 브라우저 확인 전). V6, `PUT /api/admin/stages/{id}/answer-blanks`(ADMIN_011), 방 응답 `answerTemplate`, 제출 `blanks`. 제출 기록은 "여행객 / 캠핑 / …". 빈칸 표현은 스포 필터 제외 |
 | 3-9 | 명세 ③-2 열쇠 낱말 자동완성 (2단계 질문 + 1·3·5단계 대화): 친 말에 열쇠 낱말이 들어 있는 문장만 뜬다, 아무것도 안 치면 안 뜬다, 두 글자 이상인데 없으면 안내 | 구현 (2026-12-01, 브라우저 확인 전). V7, 관리자 질문표 `keywords`(자동완성 방은 필수), 대본 `replies: [{text, keywords}]`(필수), ADMIN_012. 응답 `availableQuestions`·`replies` = `{text, keywords}`. 로컬 DB 2단계에 `story/2단계-질문표.md` 86개 등록 |
 | 3-10 | 명세 ④⑤ 보상 그림 + 7단계 메타 퍼즐: 바늘은 그림에 직접 그림(SVG 겹치기 안 함), 그림마다 시계 위치 저장 → 확대 화면에서 시계가 화면 정가운데인 원으로, 단어는 각도·거리로 화면 중심 둘레에 밝은 모드에서만 그림(다크 모드는 DOM 에서 제거), 7단계 입장 시 강제 다크(새로고침해도) → 깨면 해제, 정답칸 글자 3칸 | 구현 (2026-12-01, 브라우저 확인 전). V8, `PUT /api/admin/stages/{id}/reward` 에 clockX·clockY·clockRadius, `PUT /api/admin/stages/{id}/words`(ADMIN_013), 방 응답 `words`, 보관함 `clock`. 고침: 이미지 업로드 `alts` 가 쉼표에서 쪼개지던 문제. 로컬 DB 에 2·4·6단계 그림·보상·7단계 단어 18개·정답 등록 |

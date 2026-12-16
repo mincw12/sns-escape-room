@@ -29,6 +29,7 @@ repositories {
 }
 
 dependencies {
+    implementation("com.twelvemonkeys.imageio:imageio-webp:3.12.0")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")

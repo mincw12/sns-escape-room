@@ -25,7 +25,7 @@ import com.single.snsanimal.stage.StageDialogueLineRepository;
 import com.single.snsanimal.stage.StageHint;
 import com.single.snsanimal.stage.StageHintRepository;
 import com.single.snsanimal.stage.StageImage;
-import com.single.snsanimal.stage.StageImageRepository;
+import com.single.snsanimal.stage.StageImageStorage;
 import com.single.snsanimal.stage.StageRepository;
 import com.single.snsanimal.stage.StageReward;
 import com.single.snsanimal.stage.StageRewardRepository;
@@ -54,7 +54,7 @@ public class AdminStageService {
     private final StageHintRepository stageHintRepository;
     private final ExpectedQuestionRepository expectedQuestionRepository;
     private final StageDialogueLineRepository stageDialogueLineRepository;
-    private final StageImageRepository stageImageRepository;
+    private final StageImageStorage imageStorage;
     private final StageRewardRepository stageRewardRepository;
     private final StageWordRepository stageWordRepository;
 
@@ -165,6 +165,22 @@ public class AdminStageService {
         return new StageContentResultResponse(stageId, questions.size());
     }
 
+    public record ImageInfo(int seq, String alt) {}
+
+    @Transactional(readOnly = true)
+    public List<ImageInfo> images(Long stageId, boolean reward) {
+        if (!stageRepository.existsById(stageId)) throw new BusinessException(ErrorCode.STAGE_NOT_FOUND);
+        var infos = reward ? imageStorage.findReward(stageId).stream()
+                : imageStorage.findInfos(stageId).stream();
+        return infos.map(i -> new ImageInfo(i.getSeq(), i.getAltText())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StageImageStorage.Content image(Long stageId, int seq) {
+        return imageStorage.findContent(stageId, seq)
+                .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
+    }
+
     /** 관리자가 올린 이미지 한 장 (파일 내용과 설명 글) */
     public record ImageUpload(byte[] data, String altText) {
     }
@@ -174,8 +190,12 @@ public class AdminStageService {
      * 형식은 파일 앞부분(시그니처)으로 판별해서 PNG·JPEG·WebP 만 받는다. 파일 이름·Content-Type 은 믿지 않는다.
      */
     public StageContentResultResponse replaceImages(Long stageId, List<ImageUpload> images) {
+        return replaceImages(stageId, images, false);
+    }
+
+    public StageContentResultResponse replaceImages(Long stageId, List<ImageUpload> images, boolean reward) {
         Stage stage = stage(stageId);
-        if (images.size() > StageImage.MAX_PER_STAGE) {
+        if (images.size() > (reward ? 1 : StageImage.MAX_PER_STAGE)) {
             throw new BusinessException(ErrorCode.INVALID_IMAGE);
         }
         List<StageImage> rows = new ArrayList<>();
@@ -189,10 +209,11 @@ public class AdminStageService {
             }
             ImageFormat format = ImageFormat.detect(data)
                     .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_IMAGE));
-            rows.add(StageImage.of(stage, i + 1, alt, format, data));
+            rows.add(StageImage.of(stage, reward ? StageImage.REWARD : i + 1, alt, format, data));
         }
-        stageImageRepository.deleteByStage(stageId);
-        stageImageRepository.saveAll(rows);
+        if (reward) imageStorage.deleteReward(stageId);
+        else imageStorage.deleteByStage(stageId);
+        imageStorage.saveAll(rows);
         return new StageContentResultResponse(stageId, rows.size());
     }
 

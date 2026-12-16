@@ -421,9 +421,21 @@ class AdminStageServiceTest {
 
     // ---------- 방 이미지 ----------
 
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0};
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0};
-    private static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 0};
+    private static byte[] sample(String format) {
+        var out = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4, 3,
+                    java.awt.image.BufferedImage.TYPE_INT_RGB), format, out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static final byte[] PNG = sample("png");
+    private static final byte[] JPEG = sample("jpeg");
+    private static final byte[] WEBP = java.util.Base64.getDecoder()
+            .decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==");
 
     private static AdminStageService.ImageUpload upload(byte[] data, String alt) {
         return new AdminStageService.ImageUpload(data, alt);
@@ -468,6 +480,7 @@ class AdminStageServiceTest {
 
         assertImageRejected(List.of(upload("<svg onload=alert(1)>".getBytes(), "그림")));
         assertImageRejected(List.of(upload("GIF89a....".getBytes(), "그림")));
+        assertImageRejected(List.of(upload(java.util.Arrays.copyOf(PNG, 12), "손상")));
         assertImageRejected(List.of(upload(new byte[0], "그림")));
         verify(stageImageRepository, never()).deleteByStage(any());
     }

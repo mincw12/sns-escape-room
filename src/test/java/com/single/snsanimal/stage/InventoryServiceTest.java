@@ -40,6 +40,7 @@ class InventoryServiceTest {
 
     private static StageImageRepository.Info info(int seq, String alt) {
         return new StageImageRepository.Info() {
+            public long getId() { return 40L + seq; }
             public int getSeq() { return seq; }
             public String getAltText() { return alt; }
         };
@@ -52,7 +53,7 @@ class InventoryServiceTest {
         given(stageRewardRepository.findEarned(7L)).willReturn(List.of(
                 StageReward.card(first, "시침", ClockHand.HOUR),
                 StageReward.picture(second, "2단계 그림")));
-        given(stageImageRepository.findInfos(2L)).willReturn(List.of(info(1, "주문 화면"), info(2, "다른 그림")));
+        given(stageImageRepository.findReward(2L)).willReturn(Optional.of(info(0, "주문 화면")));
 
         List<InventoryItemResponse> items = inventoryService.inventory(7L).getItems();
 
@@ -61,16 +62,16 @@ class InventoryServiceTest {
         assertThat(card.getHand()).isEqualTo(ClockHand.HOUR);
         assertThat(card.getImage()).isNull();
         InventoryItemResponse picture = items.get(1);
-        assertThat(picture.getImage().getUrl()).isEqualTo("/api/inventory/2/image");
-        assertThat(picture.getImage().getAlt()).isEqualTo("주문 화면"); // 1번 이미지
-        verify(stageImageRepository, never()).findInfos(1L); // 카드는 이미지를 찾지 않는다
+        assertThat(picture.getImage().getUrl()).isEqualTo("/api/inventory/2/image?v=40");
+        assertThat(picture.getImage().getAlt()).isEqualTo("주문 화면"); // 보상 그림
+        verify(stageImageRepository, never()).findReward(1L); // 카드는 이미지를 찾지 않는다
     }
 
     @Test
     void 그림이_아직_없으면_그림_주소는_비워_둔다() {
         Stage second = stage(2L, 2);
         given(stageRewardRepository.findEarned(7L)).willReturn(List.of(StageReward.picture(second, "2단계 그림")));
-        given(stageImageRepository.findInfos(2L)).willReturn(List.of());
+        given(stageImageRepository.findReward(2L)).willReturn(Optional.empty());
 
         InventoryItemResponse picture = inventoryService.inventory(7L).getItems().get(0);
 
@@ -83,7 +84,7 @@ class InventoryServiceTest {
         StageImageRepository.Content content = mock(StageImageRepository.Content.class);
         given(stageRewardRepository.findById(2L)).willReturn(Optional.of(StageReward.picture(second, "그림")));
         given(stageProgressRepository.existsByMemberIdAndStageIdAndStatus(7L, 2L, StageProgressStatus.ESCAPED)).willReturn(true);
-        given(stageImageRepository.findContent(2L, 1)).willReturn(Optional.of(content));
+        given(stageImageRepository.findContent(2L, 0)).willReturn(Optional.of(content));
 
         assertThat(inventoryService.image(7L, 2L)).isSameAs(content);
     }

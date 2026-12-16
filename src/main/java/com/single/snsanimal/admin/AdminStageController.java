@@ -32,6 +32,9 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -113,15 +116,29 @@ public class AdminStageController {
         return result;
     }
 
+    @GetMapping("/images")
+    public List<AdminStageService.ImageInfo> images(@PathVariable Long stageId,
+            @RequestParam(defaultValue = "false") boolean reward) {
+        return adminStageService.images(stageId, reward);
+    }
+
+    @GetMapping("/images/{seq}")
+    public ResponseEntity<byte[]> image(@PathVariable Long stageId, @PathVariable int seq) {
+        var image = adminStageService.image(stageId, seq);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(image.getContentType())).body(image.getData());
+    }
+
     @Operation(summary = "방 이미지", description = """
             문제 글 아래에 처음부터 보이는 이미지. 방마다 3장까지, 보낸 순서대로 통째로 바꾼다 (아무것도 안 보내면 모두 지움).
             files 와 alts(그림 설명, 200자 이하)는 같은 개수·같은 순서로 보낸다.
-            PNG·JPEG·WebP 만 받고 형식은 파일 앞부분으로 판별한다. 한 장 2MB 이하. ADMIN_009 이미지 조건 어긋남""")
+            reward=true 이면 별도 보상 그림 1장만 교체한다. PNG·JPEG·WebP를 디코딩해 검증한다. 한 장 2MB 이하. ADMIN_009 이미지 조건 어긋남""")
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public StageContentResultResponse replaceImages(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
                                                     @RequestPart(value = "files", required = false) List<MultipartFile> files,
                                                     // Swagger 화면에 입력칸을 보여 주려고 남겨 둔다. 값은 아래 httpRequest 에서 읽는다
                                                     @RequestParam(value = "alts", required = false) List<String> alts,
+                                                    @RequestParam(defaultValue = "false") boolean reward,
                                                     HttpServletRequest httpRequest)
             throws IOException {
         List<MultipartFile> fileList = files == null ? List.of() : files;
@@ -139,15 +156,15 @@ public class AdminStageController {
             }
             uploads.add(new AdminStageService.ImageUpload(file.getBytes(), altList.get(i)));
         }
-        StageContentResultResponse result = adminStageService.replaceImages(stageId, uploads);
+        StageContentResultResponse result = adminStageService.replaceImages(stageId, uploads, reward);
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_STAGE_IMAGES, AdminActionLog.TargetType.STAGE, stageId,
-                "이미지 " + result.getCount() + "장");
+                (reward ? "보상 그림 " : "퍼즐 이미지 ") + result.getCount() + "장");
         return result;
     }
 
     @Operation(summary = "방 보상", description = """
             방을 깨면 보관함에 들어가는 물품 (방마다 하나, 있으면 바꾼다).
-            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 그 방의 1번 이미지: hand 없음.
+            CARD 바늘 카드: hand(HOUR/MINUTE/SECOND) 필수. PICTURE 별도로 등록한 보상 그림: hand 없음.
             ADMIN_010 형식 오류""")
     @PutMapping("/reward")
     @ResponseStatus(HttpStatus.NO_CONTENT)

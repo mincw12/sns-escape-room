@@ -17,7 +17,6 @@ const Inventory = (() => {
         MINUTE: { length: 36, width: 4, tail: 0 },
         SECOND: { length: 40, width: 1.6, tail: 10 },
     };
-    const blobUrls = new Map(); // 그림 url → blob URL (한 번만 받는다)
 
     function svg(name, attrs) {
         const el = document.createElementNS(SVG, name);
@@ -44,27 +43,6 @@ const Inventory = (() => {
         return root;
     }
 
-    /** 그림 url → blob URL (한 번만 받는다) */
-    function blobUrl(url) {
-        if (blobUrls.has(url)) return Promise.resolve(blobUrls.get(url));
-        return Api.blob(url).then((blob) => {
-            const objectUrl = URL.createObjectURL(blob);
-            blobUrls.set(url, objectUrl);
-            return objectUrl;
-        });
-    }
-
-    function loadImage(img, url, onFail) {
-        blobUrl(url).then((objectUrl) => { img.src = objectUrl; }).catch(onFail);
-    }
-
-    function pictureImg(item, onFail) {
-        const img = document.createElement('img');
-        img.alt = item.image.alt;
-        loadImage(img, item.image.url, onFail);
-        return img;
-    }
-
     function renderItem(item) {
         const li = document.createElement('li');
         li.className = 'inventory-item';
@@ -83,14 +61,11 @@ const Inventory = (() => {
         }
 
         // 그림: 누르면 확대
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'inventory-thumb inventory-picture';
-        button.setAttribute('aria-label', `${item.name} 크게 보기`);
-        if (item.image) {
-            button.append(pictureImg(item, () => { button.textContent = '그림을 불러오지 못했어요'; }));
-            button.addEventListener('click', () => zoom(item));
-        } else {
+        const button = item.image
+            ? ImageViewer.button([{ ...item.image, name: item.name }], 0, 'inventory-thumb inventory-picture', true)
+            : document.createElement('button');
+        if (!item.image) {
+            button.className = 'inventory-thumb inventory-picture';
             button.textContent = '그림 준비 중';
             button.disabled = true;
         }
@@ -114,34 +89,12 @@ const Inventory = (() => {
         }
     }
 
-    /** 그림 전체를 화면 가운데에 크게. 목록 창은 닫는다 (확대한 그림 위를 가리지 않게) */
-    function zoom(item) {
-        $('inventory').close();
-        $('inventory-zoom-caption').textContent = item.name;
-        const fail = () => { $('inventory-zoom-caption').textContent = `${item.name} · 그림을 불러오지 못했어요`; };
-        $('inventory-zoom-figure').replaceChildren(pictureImg(item, fail));
-        $('inventory-zoom').hidden = false;
-        $('inventory-zoom-close').focus();
-    }
-
-    /** 확대를 닫으면 목록으로 돌아간다 */
-    function closeZoom() {
-        if ($('inventory-zoom').hidden) return;
-        $('inventory-zoom').hidden = true;
-        open();
-    }
-
     function init() {
         $('room-tools').hidden = false;
         $('inventory-open').addEventListener('click', open);
         $('inventory-close').addEventListener('click', () => $('inventory').close());
-        $('inventory-zoom-close').addEventListener('click', closeZoom);
-        // 확대 바깥(어두운 곳)을 누르면 닫는다
-        $('inventory-zoom').addEventListener('click', (e) => {
-            if (e.target === $('inventory-zoom')) closeZoom();
-        });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeZoom();
+        $('inventory').addEventListener('close', () => {
+            ImageViewer.clear($('inventory-list'));
         });
     }
 

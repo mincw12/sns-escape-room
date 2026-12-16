@@ -160,7 +160,7 @@ data class DialogueReplyRequest(
 /**
  * 방을 깨면 보관함에 들어가는 보상 (1부 작업 명세 1-1). 방마다 하나, 보낸 값으로 바꾼다.
  * - CARD: hand 필수 (HOUR / MINUTE / SECOND)
- * - PICTURE: 그 방의 1번 이미지 (바늘은 그림에 그려 둔다). hand 는 보내지 않는다
+ * - PICTURE: 별도로 등록한 보상 그림 (바늘은 그림에 그려 둔다). hand 는 보내지 않는다
  */
 data class StageRewardRequest(
     @field:Schema(example = "CARD")

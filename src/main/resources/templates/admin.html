@@ -16,6 +16,7 @@
         <h1 class="card-title">관리자</h1>
         <nav class="chat-tabs" aria-label="관리 메뉴" id="admin-tabs">
             <button type="button" class="chat-tab" data-tab="stats">통계</button>
+            <button type="button" class="chat-tab" data-tab="images">방 이미지</button>
             <button type="button" class="chat-tab" data-tab="members">회원</button>
             <button type="button" class="chat-tab" data-tab="sanctions">제재 중</button>
             <button type="button" class="chat-tab" data-tab="posts">게시글</button>
@@ -29,6 +30,32 @@
             <div class="admin-stats" id="stats-cards"></div>
             <h2 class="section-title">단계별</h2>
             <div class="admin-table-wrap"><table class="admin-table" id="stats-stages"></table></div>
+        </section>
+
+        <section class="admin-panel" data-panel="images" hidden>
+            <h2 class="section-title">방 이미지 관리</h2>
+            <fieldset id="image-selection" class="row">
+                <legend>편집 대상</legend>
+                <select id="image-stage" aria-label="방 선택"></select>
+                <select id="image-role" aria-label="이미지 종류">
+                    <option value="false">퍼즐 (최대 3장)</option>
+                    <option value="true">보상 그림 (1장)</option>
+                </select>
+                <button class="btn btn-secondary" id="image-load">불러오기</button>
+            </fieldset>
+            <p class="hint">보상 그림은 그림 보상이 설정된 방에서만 지급됩니다. 퍼즐을 수정해도 보상은 유지됩니다.</p>
+            <p class="hint">저장하면 방이 준비 중으로 바뀝니다. 확인 후 <a href="/admin/rooms">방탈출 관리</a>에서 공개하세요.</p>
+            <form id="image-form" hidden>
+                <fieldset class="image-editor" id="image-editor">
+                    <legend id="image-title"></legend>
+                    <p>PNG · JPEG · WebP 파일을 선택하거나 여기로 끌어오세요.</p>
+                    <p class="hint">장당 2MB, 가로·세로 각각 8192px, 전체 1,600만 화소 이하</p>
+                    <input type="file" id="image-files" multiple accept="image/png,image/jpeg,image/webp" aria-label="이미지 추가">
+                    <div id="image-rows"></div>
+                    <button class="btn btn-primary" type="submit">변경 저장</button>
+                </fieldset>
+            </form>
+            <p role="status" id="image-status"></p>
         </section>
 
         <!-- 회원 -->
@@ -151,6 +178,7 @@
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/admin-images.js}"></script>
 <script th:src="@{/js/admin.js}"></script>
 </body>
 </html>

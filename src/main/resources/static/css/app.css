@@ -930,14 +930,18 @@ input[readonly] {
 }
 
 .puzzle-image {
+    cursor: zoom-in;
+    padding: 0;
+    background: transparent;
+    border: 0;
     margin: 0;
 }
 
 .puzzle-image img {
     display: block;
     width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
+    height: auto;
+    object-fit: contain;
     border-radius: 6px;
     border: 1px solid var(--color-border);
     background: var(--color-primary-soft);
@@ -1642,7 +1646,7 @@ textarea:focus {
 .inventory-picture img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 /* 바늘 카드: 시침 짧고 굵게, 분침 길게, 초침 가늘고 빨갛게 (명세 7) */
@@ -1674,55 +1678,46 @@ textarea:focus {
     fill: var(--color-text);
 }
 
-/*
-   보관함 그림 확대: 그림 전체를 화면 가운데에 크게 (2026-12-02, 시계만 둥글게 자르던 방식에서 바뀜).
-   이름과 닫기 버튼은 위쪽 막대에 둔다
-*/
-.inventory-zoom {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+/* 퍼즐과 보상 그림의 공통 확대 화면 */
+.image-viewer {
+    padding: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    color: white;
+    background: #111;
+    border: none;
 }
-
-.inventory-zoom[hidden] {
-    display: none;
-}
-
-.inventory-zoom-bar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 16px;
-}
-
-.inventory-zoom-caption {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--color-text);
-}
-
-.inventory-zoom-figure {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    margin: 0;
-    transform: translate(-50%, -50%);
-}
-
-.inventory-zoom-figure img {
-    display: block;
-    width: min(92vw, calc(88vh - 64px));
-    height: min(92vw, calc(88vh - 64px));
-    object-fit: contain;
-    background: var(--color-surface);
+.image-viewer[open] { display: flex; flex-direction: column; }
+.image-controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 10px; }
+.image-controls button {
+    appearance: none;
+    min-height: 44px;
+    min-width: 44px;
+    border: 1px solid #74747b;
+    background: #29292f;
+    color: #fff;
+    cursor: pointer;
     border-radius: 8px;
 }
+.image-controls button:active { background: #494950; }
+.image-controls button:focus-visible { outline: 2px solid #ffab80; }
+.image-canvas { grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; touch-action: none; display: grid; place-items: center; }
+.image-canvas img { width: 100%; height: 100%; object-fit: contain; min-height: 0; min-width: 0; user-select: none; }
+.image-caption { padding: 8px; text-align: center; overflow-wrap: anywhere; max-height: 20vh; overflow: auto; }
+.image-loading { min-height: 72px; background: var(--color-primary-soft); }
+@media (max-width: 560px) {
+    #image-selection { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+    #image-selection select, #image-editor input { width: 100%; font-size: 16px; }
+    #image-editor .image-editor-row input { flex-basis: 100%; }
+}
+
+.image-editor-row { display: flex; align-items: center; gap: 8px; margin-block: 12px; flex-wrap: wrap; }
+.image-editor-row img { width: 96px; height: 76px; object-fit: contain; }
+.image-editor-row input { flex: 1; min-width: 130px; }
+.image-editor { border: 1px dashed var(--color-border); padding: 16px; min-width: 0; }
+.image-editor input[type=file] { max-width: 100%; }
 
 /* 7단계 시계 (명세 8, meta-clock.js): 시침·분침·초침을 끌어서 돌린다. 상자 = 정사각형, 시계판은 가운데 지름 48% */
 .meta-clock {
@@ -2301,6 +2296,15 @@ textarea:focus {
     inset: 0;
 }
 
+.esc-art img,
+.esc-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 84% 35%;
+}
+
 .esc-art svg {
     display: block;
     width: 100%;
@@ -2362,6 +2366,8 @@ textarea:focus {
 }
 
 .esc-desc {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
     max-width: 46ch;
     margin: 0 0 22px;
 }
@@ -2424,6 +2430,20 @@ textarea:focus {
 .esc-part-btn:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 3px;
+}
+
+@media (min-width: 961px) {
+    .esc-hero { min-height: max(clamp(400px, 62vh, 600px), 34vw); }
+}
+
+@media (min-width: 601px) and (max-width: 960px) {
+    .esc-art { bottom: auto; height: 42vw; }
+    .esc-hero { min-height: 0; padding-top: 29vw; }
+    .esc-hero::after {
+        height: 42vw;
+        background: linear-gradient(0deg, var(--color-bg), transparent 48%);
+    }
+    .esc-copy { max-width: 100%; padding-top: 0; }
 }
 
 @media (max-width: 600px) {

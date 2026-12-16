@@ -42,7 +42,7 @@ public class RoomService {
     private final AnswerAttemptRepository answerAttemptRepository;
     private final StageHintRepository stageHintRepository;
     private final StageDialogueLineRepository stageDialogueLineRepository;
-    private final StageImageRepository stageImageRepository;
+    private final StageImageStorage imageStorage;
     private final InventoryService inventoryService;
     private final StageWordRepository stageWordRepository;
     private final Clock clock;
@@ -207,11 +207,14 @@ public class RoomService {
      * 지금 있는 방의 이미지 한 장. 다른 방(탈출한 방, 아직 못 간 방)의 이미지는 seq 를 알아도 받을 수 없다 —
      * 방 번호를 받지 않고 진행 중인 방에서만 찾는다.
      */
-    public StageImageRepository.Content image(Long memberId, int seq) {
+    public StageImageStorage.Content image(Long memberId, int seq) {
         StageProgress progress = stageProgressRepository.findInProgressWithStage(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_ROOM_IN_PROGRESS));
         RoomGate.assertOpen(progress);
-        return stageImageRepository.findContent(progress.getStage().getId(), seq)
+        if (seq < 1 || seq > StageImage.MAX_PER_STAGE) {
+            throw new BusinessException(ErrorCode.IMAGE_NOT_FOUND);
+        }
+        return imageStorage.findContent(progress.getStage().getId(), seq)
                 .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
     }
 
@@ -230,8 +233,8 @@ public class RoomService {
     }
 
     private List<RoomImageResponse> images(Long stageId) {
-        return stageImageRepository.findInfos(stageId).stream()
-                .map(i -> new RoomImageResponse(i.getSeq(), i.getAltText(), IMAGE_URL + i.getSeq()))
+        return imageStorage.findInfos(stageId).stream()
+                .map(i -> new RoomImageResponse(i.getSeq(), i.getAltText(), IMAGE_URL + i.getSeq() + "?v=" + i.getId()))
                 .toList();
     }
 

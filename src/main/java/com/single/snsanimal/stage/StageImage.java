@@ -22,6 +22,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StageImage {
 
+    public static final int REWARD = 0;
+
     /** 한 방에 올릴 수 있는 장수 */
     public static final int MAX_PER_STAGE = 3;
     /** 한 장 크기 (MEDIUMBLOB 은 16MB 까지지만, 화면에서 빨리 뜨도록 작게 둔다) */
@@ -49,12 +51,16 @@ public class StageImage {
     @Column(nullable = false, columnDefinition = "MEDIUMBLOB")
     private byte[] data;
 
+    @Column(columnDefinition = "MEDIUMBLOB")
+    private byte[] thumbnail;
+
     private StageImage(Stage stage, int seq, String altText, ImageFormat format, byte[] data) {
         this.stage = stage;
         this.seq = seq;
         this.altText = altText;
         this.contentType = format.contentType();
         this.data = data;
+        this.thumbnail = ImageProcessor.validateAndThumbnail(data, format, seq == REWARD);
     }
 
     public static StageImage of(Stage stage, int seq, String altText, ImageFormat format, byte[] data) {

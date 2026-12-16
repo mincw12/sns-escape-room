@@ -19,11 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class InventoryService {
 
-    /** 보상 그림 = 그 방의 1번 이미지 */
-    static final int PICTURE_IMAGE_SEQ = 1;
 
     private final StageRewardRepository stageRewardRepository;
-    private final StageImageRepository stageImageRepository;
+    private final StageImageStorage imageStorage;
     private final StageProgressRepository stageProgressRepository;
 
     /** 내 보관함 (부, 단계 순) */
@@ -41,7 +39,11 @@ public class InventoryService {
     }
 
     /** 보관함의 그림 파일. 탈출한 방의 그림 보상만 받을 수 있다 (아니면 있는지도 알려 주지 않는다) */
-    public StageImageRepository.Content image(Long memberId, Long stageId) {
+    public StageImageStorage.Content image(Long memberId, Long stageId) {
+        return image(memberId, stageId, false);
+    }
+
+    public StageImageStorage.Content image(Long memberId, Long stageId, boolean thumbnail) {
         boolean earned = stageProgressRepository.existsByMemberIdAndStageIdAndStatus(
                 memberId, stageId, StageProgressStatus.ESCAPED);
         boolean picture = stageRewardRepository.findById(stageId)
@@ -50,7 +52,11 @@ public class InventoryService {
         if (!earned || !picture) {
             throw new BusinessException(ErrorCode.ITEM_IMAGE_NOT_FOUND);
         }
-        return stageImageRepository.findContent(stageId, PICTURE_IMAGE_SEQ)
+        if (thumbnail) {
+            var preview = imageStorage.findThumbnail(stageId);
+            if (preview.isPresent()) return preview.get();
+        }
+        return imageStorage.findContent(stageId, StageImage.REWARD)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ITEM_IMAGE_NOT_FOUND));
     }
 
@@ -67,10 +73,8 @@ public class InventoryService {
     }
 
     private InventoryImageResponse pictureImage(Long stageId) {
-        return stageImageRepository.findInfos(stageId).stream()
-                .filter(i -> i.getSeq() == PICTURE_IMAGE_SEQ)
-                .findFirst()
-                .map(i -> new InventoryImageResponse("/api/inventory/" + stageId + "/image", i.getAltText()))
+        return imageStorage.findReward(stageId)
+                .map(i -> new InventoryImageResponse("/api/inventory/" + stageId + "/image?v=" + i.getId(), i.getAltText()))
                 .orElse(null);
     }
 }
