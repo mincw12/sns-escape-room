@@ -2870,3 +2870,152 @@ textarea:focus {
 .esc-stage.is-preparing span {
     color: var(--color-muted);
 }
+
+/* ---------- 잠깐의 장애 안내 띠 (api.js ConnectionBanner, CLAUDE_REVIEW P1-1) ---------- */
+.connection-banner {
+    position: sticky;
+    top: 0;
+    z-index: 70;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px;
+    font-size: 14px;
+    color: var(--color-error);
+    background: var(--color-surface);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent);
+}
+
+.connection-banner[hidden] {
+    display: none;
+}
+
+.connection-banner .btn {
+    min-height: 36px;
+    padding: 6px 12px;
+}
+
+.connection-banner-close {
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 20px;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+/* ---------- 탈출 직후 (CLAUDE_REVIEW P1-3): 보상은 카드 안, 버튼은 나란히, 업적 토스트는 위쪽 ---------- */
+.answer-reward {
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.answer-success-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+}
+
+.toasts-top .toast-box {
+    top: 72px;
+    bottom: auto;
+}
+
+/* ---------- 7단계 바늘 고르기 (meta-clock.js, CLAUDE_REVIEW P1-7) ---------- */
+.meta-clock-svg {
+    cursor: crosshair;
+}
+
+.meta-hand.is-selected .meta-hand-line {
+    stroke: var(--color-primary);
+}
+
+.meta-hand.is-selected .meta-hand-hit {
+    stroke-width: 18;
+}
+
+.meta-clock-picker {
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+    margin: 0 auto 8px;
+}
+
+.meta-clock-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.meta-clock-buttons .btn {
+    min-width: 64px;
+    min-height: 44px;
+}
+
+.meta-clock-buttons .btn[aria-pressed="true"] {
+    color: var(--color-surface);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.meta-clock-guide {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-muted);
+    text-align: center;
+}
+
+/* ---------- 첫 방문 소개 (login.html, CLAUDE_REVIEW P1-8) ---------- */
+.guest-intro {
+    max-width: 440px;
+    margin: 8px auto 16px;
+    padding: 0 4px;
+}
+
+.guest-intro-title {
+    margin: 0 0 10px;
+    font: 700 19px/1.45 "Noto Serif KR", "Apple SD Gothic Neo", serif;
+    word-break: keep-all;
+}
+
+.guest-intro-list {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 0;
+    font-size: 14px;
+    list-style: none;
+    word-break: keep-all;
+}
+
+.guest-intro-start {
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-muted);
+}
+
+/* 모바일에서도 서비스 이름이 보이게 (CLAUDE_REVIEW P1-8): 로그인 전 화면은 메뉴가 짧아 이름을 둔다.
+   로그인 뒤에는 방탈출 · 게시판 · 채팅방 메뉴와 겹쳐서 예전처럼 마크만 (400px 이하) */
+@media (max-width: 400px) {
+    .site-header.is-guest .logo span:not(.logo-mark) {
+        display: inline;
+    }
+}
+
+/* 방탈출 목록 (escape.html): 작은 화면에서 시작 버튼이 첫 화면 아래로 밀리지 않게 그림을 줄이고 버튼을 꽉 채운다 */
+@media (max-width: 600px) {
+    .esc-detail-top .esc-enter {
+        flex: 1 1 100%;
+    }
+}
+
+@media (max-width: 600px) and (max-height: 760px) {
+    .esc-art,
+    .esc-hero::after {
+        height: 170px;
+    }
+}

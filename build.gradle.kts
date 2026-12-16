@@ -37,6 +37,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     // 화면: 서버에서 HTML 템플릿 렌더링 (templates/*.html)
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
+    // 가입 인증 메일 (운영 prod 에서만 보낸다. 로컬은 화면에 인증번호를 보여 주는 데모 방식)
+    implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.flywaydb:flyway-mysql")
 
     // Kotlin DTO 지원 (Jackson 3가 Kotlin data class를 JSON으로 변환할 수 있게)

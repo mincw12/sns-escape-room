@@ -58,6 +58,9 @@ class DevRoomServiceTest {
         Long stage4 = jdbc.queryForObject("SELECT id FROM stage WHERE part_no = 1 AND stage_no = 4", Long.class);
         jdbc.update("INSERT INTO turtle_soup_question (member_id, stage_id, question, verdict, created_at) VALUES (?, ?, '질문', 'YES', NOW(6))",
                 tester, stage4);
+        // 정답 제출 기록도 FK 에 막히지 않는다 (예전엔 500)
+        jdbc.update("INSERT INTO answer_attempt (member_id, stage_id, submitted, correct, created_at) VALUES (?, ?, '오답', FALSE, NOW(6))",
+                tester, stage4);
         devRoomService.moveTo(tester, 2);
         assertThat(progress(tester)).containsExactlyInAnyOrderEntriesOf(Map.of(1, "ESCAPED", 2, "IN_PROGRESS"));
     }
@@ -109,5 +112,18 @@ class DevRoomServiceTest {
         assertThat(com.single.snsanimal.member.TestAccounts.isTestEmail("demo01@demo.local")).isTrue();
         assertThat(com.single.snsanimal.member.TestAccounts.isTestEmail("someone@test.local.evil.com")).isFalse();
         assertThat(com.single.snsanimal.member.TestAccounts.isTestEmail("me@gmail.com")).isFalse();
+    }
+
+    @Test
+    void 뒤_단계_채팅방에_쓴_글이_있으면_되돌리지_않고_알아볼_수_있는_오류() {
+        devRoomService.moveTo(tester, 3);
+        Long stage3 = jdbc.queryForObject("SELECT id FROM stage WHERE part_no = 1 AND stage_no = 3", Long.class);
+        jdbc.update("INSERT INTO post (stage_id, member_id, content, created_at, updated_at) VALUES (?, ?, '글', NOW(6), NOW(6))",
+                stage3, tester);
+
+        assertThatThrownBy(() -> devRoomService.moveTo(tester, 2))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("되돌릴 수 없어요");
+        assertThat(progress(tester)).containsEntry(3, "IN_PROGRESS"); // 그대로
     }
 }

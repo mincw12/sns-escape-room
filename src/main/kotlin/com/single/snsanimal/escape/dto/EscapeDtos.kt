@@ -47,6 +47,8 @@ data class EscapeStageResponse(
     val stageType: StageType?,
     /** 관리자가 고치는 중 (V16). 목록에 '준비 중'으로 보인다 */
     val preparing: Boolean,
+    /** 준비 중이라 이 회원은 들어가도 막힌다 (일반 회원). 관리자 · 테스트 계정은 준비 중이어도 false (미리 보기) */
+    val closed: Boolean,
 )
 
 enum class PartStatus { OPEN, COMING_SOON, NEED_PREVIOUS }

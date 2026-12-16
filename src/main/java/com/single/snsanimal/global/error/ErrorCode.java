@@ -73,6 +73,7 @@ public enum ErrorCode {
     VERIFICATION_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "EMAIL_003", "인증번호가 일치하지 않습니다."),
     VERIFICATION_ATTEMPTS_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_004", "인증 시도 횟수를 초과했습니다. 인증번호를 다시 요청해주세요."),
     EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "EMAIL_005", "이메일 인증이 필요합니다."),
+    VERIFICATION_SEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_006", "인증 메일을 보내지 못했어요. 잠시 후 다시 시도해주세요."),
 
     // 아이디·비밀번호 찾기 (비밀 질문)
     RECOVERY_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "RECOVERY_001", "입력한 정보와 일치하는 회원이 없어요."),

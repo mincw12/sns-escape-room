@@ -38,9 +38,9 @@
                 <p class="message" aria-live="polite"></p>
 
                 <div id="code-box" class="code-box" hidden>
-                    <!-- 메일을 보내지 않는 데모 방식: 발급된 번호를 여기에 표시 -->
+                    <!-- 로컬 데모: 발급된 번호를 여기에 표시. 운영은 메일로만 보내므로 번호 자리를 숨기고 타이머만 -->
                     <p class="code-demo">
-                        인증번호 <strong id="code-value"></strong>
+                        <span id="code-shown">인증번호 <strong id="code-value"></strong></span>
                         <span class="code-timer" id="code-timer"></span>
                     </p>
                     <div class="row">

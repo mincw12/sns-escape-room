@@ -82,7 +82,8 @@
             } catch (e) {
                 // 저장하지 못해도 이번 화면에는 반영한다
             }
-            location.reload();
+            // 새로고침하지 않는다: 쓰던 글이 사라지지 않게 목록만 다시 받는다 (CLAUDE_REVIEW P0-1)
+            Feed.reload({ hideSpoilers: event.target.checked });
         });
     }
 

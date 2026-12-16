@@ -149,7 +149,15 @@
         }
     }
 
+    /**
+     * 댓글 다음 묶음. 받는 중이면 겹쳐 보내지 않는다. 실패하면 더보기 버튼을 띄워 같은 커서로 다시 받게 한다
+     * (CLAUDE_REVIEW P1-2)
+     */
+    let commentsLoading = false;
     async function loadComments() {
+        if (commentsLoading) return;
+        commentsLoading = true;
+        $('comments-more').disabled = true;
         try {
             const query = commentCursor ? `?cursor=${commentCursor}` : '';
             const res = await Api.get(`/api/posts/${postId}/comments${query}`);
@@ -158,6 +166,10 @@
             $('comments-more').hidden = !res.hasNext;
         } catch (e) {
             showError(e.message);
+            $('comments-more').hidden = false;
+        } finally {
+            commentsLoading = false;
+            $('comments-more').disabled = false;
         }
     }
 

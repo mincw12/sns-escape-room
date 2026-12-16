@@ -184,10 +184,15 @@
             const res = await Api.post('/api/auth/email-verifications', { email });
             state.verifiedEmail = null;
             codeBox.hidden = false;
-            codeValue.textContent = res.code;
+            // 로컬 데모만 번호가 온다. 운영은 메일로 보내고 code 가 없다 (CLAUDE_REVIEW P0-3)
+            const demo = Boolean(res.code);
+            codeValue.textContent = demo ? res.code : '';
+            $('code-shown').hidden = !demo;
             codeInput.value = '';
             verifyCodeButton.disabled = false;
-            setCodeMessage('데모 버전이라 메일 대신 화면에 인증번호를 보여드려요.', null);
+            setCodeMessage(demo
+                ? '데모 버전이라 메일 대신 화면에 인증번호를 보여드려요.'
+                : `${email} 으로 인증번호를 보냈어요. 메일이 안 보이면 스팸함도 확인해 주세요.`, null);
             setMessage('email', '', null);
             sendCodeButton.textContent = '다시 받기';
             startTimer(res.expiresInSeconds);

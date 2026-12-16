@@ -7,6 +7,7 @@ import com.single.snsanimal.escape.dto.PartAction;
 import com.single.snsanimal.escape.dto.PartStatus;
 import com.single.snsanimal.escape.dto.StageState;
 import com.single.snsanimal.member.Member;
+import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
@@ -25,6 +26,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -42,6 +44,7 @@ class EscapeThemeServiceTest {
     @Mock ThemePartRepository themePartRepository;
     @Mock StageRepository stageRepository;
     @Mock StageProgressRepository stageProgressRepository;
+    @Mock MemberRepository memberRepository;
     @InjectMocks EscapeThemeService service;
 
     private final Member me = Member.signup("user1", "user1@test.local", "hash", "user1");
@@ -170,5 +173,42 @@ class EscapeThemeServiceTest {
         assertThat(part1.getAction()).isEqualTo(PartAction.REVIEW);
         assertThat(part1.getEscapedCount()).isEqualTo(7);
         assertThat(part1.getCurrentStageNo()).isNull();
+    }
+
+    @Test
+    void 준비_중인_지금_방은_일반_회원에게_막힘으로_나온다() {
+        Member normal = Member.signup("user2", "user2@example.com", "hash", "user2");
+        given(memberRepository.findById(1L)).willReturn(Optional.of(normal));
+        ReflectionTestUtils.setField(stages.get(0), "preparing", true);
+        givenParts(ThemePart.of(1L, 1, "사건", "소개", true));
+
+        EscapeStageResponse first = themesWith(progress(stages.get(0), StageProgressStatus.IN_PROGRESS))
+                .getThemes().get(0).getParts().get(0).getStages().get(0);
+
+        assertThat(first.getPreparing()).isTrue();
+        assertThat(first.getClosed()).isTrue();
+    }
+
+    @Test
+    void 테스트_계정은_준비_중이어도_막히지_않는다() {
+        given(memberRepository.findById(1L)).willReturn(Optional.of(me)); // user1@test.local
+        ReflectionTestUtils.setField(stages.get(0), "preparing", true);
+        givenParts(ThemePart.of(1L, 1, "사건", "소개", true));
+
+        EscapeStageResponse first = themesWith(progress(stages.get(0), StageProgressStatus.IN_PROGRESS))
+                .getThemes().get(0).getParts().get(0).getStages().get(0);
+
+        assertThat(first.getPreparing()).isTrue();
+        assertThat(first.getClosed()).isFalse();
+    }
+
+    @Test
+    void 공개된_방은_누구에게도_막히지_않는다() {
+        givenParts(ThemePart.of(1L, 1, "사건", "소개", true));
+
+        EscapeStageResponse first = themesWith(progress(stages.get(0), StageProgressStatus.IN_PROGRESS))
+                .getThemes().get(0).getParts().get(0).getStages().get(0);
+
+        assertThat(first.getClosed()).isFalse();
     }
 }

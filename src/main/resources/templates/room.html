@@ -19,7 +19,8 @@
         <section class="room room-preparing" id="room-preparing" hidden>
             <p class="board-emoji" aria-hidden="true">🛠</p>
             <h1 class="board-title" id="room-preparing-title">지금 이 방을 고치고 있어요</h1>
-            <p class="board-desc">준비가 끝나면 다시 열려요. 그동안 게시판에서 이야기 나눠 보세요.</p>
+            <p class="board-desc" id="room-preparing-desc">준비가 끝나면 다시 열려요.</p>
+            <p><a class="btn btn-primary" id="room-preparing-go" href="/escape">방탈출 목록으로</a></p>
         </section>
         <p class="banner banner-info" id="room-preparing-banner" hidden>🛠 준비 중인 방이에요. 관리자 · 테스트 계정이라 보여요 (일반 회원은 못 들어와요).</p>
 
@@ -133,7 +134,13 @@
                         <p class="truth-body" id="truth-body"></p>
                     </div>
                 </div>
-                <button type="button" class="btn btn-primary" id="answer-next">다음 방으로</button>
+                <!-- 받은 보상: 토스트로 띄우면 모바일에서 버튼을 가려서 카드 안에 적는다 (CLAUDE_REVIEW P1-3) -->
+                <p class="answer-reward" id="answer-reward" hidden></p>
+                <div class="answer-success-actions">
+                    <button type="button" class="btn btn-primary" id="answer-next">다음 방으로</button>
+                    <!-- 1단계를 깨면 바로 게시판으로 (새로고침 없이) -->
+                    <a class="btn btn-secondary" id="answer-board" th:href="@{/}" hidden>게시판 둘러보기</a>
+                </div>
             </div>
         </section>
 

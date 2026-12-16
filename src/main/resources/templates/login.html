@@ -5,6 +5,17 @@
 <div th:replace="~{fragments/layout :: header('guest')}"></div>
 
 <main class="page">
+    <!-- 처음 온 사람에게: 어떤 서비스인지 · 어떻게 시작하는지 (CLAUDE_REVIEW P1-8). 진행 정보는 로그인한 본인에게만 -->
+    <section class="guest-intro" aria-labelledby="guest-intro-title">
+        <h2 class="guest-intro-title" id="guest-intro-title">추리하고, 같은 단계 사람들과 이야기하는 방탈출</h2>
+        <ul class="guest-intro-list">
+            <li>🔍 방마다 문제를 풀어 정답을 내면 다음 방이 열려요.</li>
+            <li>🗨️ 같은 단계에 있는 사람들과 채팅방에서 추리를 나눠요.</li>
+            <li>🙈 먼저 깬 사람의 글은 가려져서 스포일러 걱정이 없어요.</li>
+        </ul>
+        <p class="guest-intro-start">처음이라면 <a th:href="@{/signup}">회원가입</a> 후 1단계부터 시작해요.</p>
+    </section>
+
     <section class="card">
         <!-- 가입 직후 /login?joined 로 오면 표시 -->
         <p class="banner banner-success" th:if="${param.joined != null}">
@@ -19,7 +30,7 @@
         </p>
 
         <h1 class="card-title">로그인</h1>
-        <p class="card-desc">같은 단계 사람들이 기다리고 있어요.</p>
+        <p class="card-desc">이어서 하려면 로그인하세요.</p>
 
         <form id="login-form" novalidate>
             <div class="field">

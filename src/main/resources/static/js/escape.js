@@ -130,6 +130,15 @@
 
     function actionButton(part) {
         if (part.action === 'CONTINUE') {
+            // 지금 방이 준비 중이라 들어가도 막히면 (일반 회원) 시작 버튼 대신 '준비 중' (CLAUDE_REVIEW P0-2)
+            const now = part.stages.find((s) => s.state === 'NOW');
+            if (now && now.closed) {
+                const b = el('button', 'btn btn-primary esc-enter', `${part.currentStageNo}단계 준비 중`);
+                b.type = 'button';
+                b.disabled = true;
+                b.title = '준비가 끝나면 다시 열려요';
+                return b;
+            }
             const a = el('a', 'btn btn-primary esc-enter',
                 part.escapedCount === 0 && part.currentStageNo === 1 ? '1단계 시작하기' : `${part.currentStageNo}단계 이어서 하기`);
             a.href = '/room';

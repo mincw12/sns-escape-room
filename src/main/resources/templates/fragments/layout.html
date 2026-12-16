@@ -21,7 +21,7 @@
       'guest'          : 로그인 전 화면 → 로그인 · 회원가입
     서버가 처음부터 그리므로 JS 를 기다리지 않고 바로 보인다. 로그아웃 버튼 동작만 nav.js 가 붙인다.
 -->
-<header th:fragment="header(active)" class="site-header">
+<header th:fragment="header(active)" class="site-header" th:classappend="${active == 'guest'} ? 'is-guest' : ''">
     <div class="site-header-inner">
         <a th:href="@{/}" class="logo">
             <!-- 로고 마크: 눈금이 13개인 시계판 (보통 시계는 12개. 아는 사람만 알아채는 표시) -->

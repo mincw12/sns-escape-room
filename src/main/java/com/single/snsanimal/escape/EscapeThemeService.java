@@ -7,6 +7,9 @@ import com.single.snsanimal.escape.dto.EscapeThemesResponse;
 import com.single.snsanimal.escape.dto.PartAction;
 import com.single.snsanimal.escape.dto.PartStatus;
 import com.single.snsanimal.escape.dto.StageState;
+import com.single.snsanimal.member.Member;
+import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.stage.RoomGate;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
@@ -41,6 +44,7 @@ public class EscapeThemeService {
     private final ThemePartRepository themePartRepository;
     private final StageRepository stageRepository;
     private final StageProgressRepository stageProgressRepository;
+    private final MemberRepository memberRepository;
 
     public EscapeThemesResponse themes(Long memberId) {
         List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc();
@@ -55,7 +59,8 @@ public class EscapeThemeService {
                 .collect(Collectors.groupingBy(Stage::getPartNo));
         Map<Long, StageProgressStatus> myStatus = stageProgressRepository.findAllWithStageByMemberId(memberId).stream()
                 .collect(Collectors.toMap(sp -> sp.getStage().getId(), StageProgress::getStatus));
-        Progress progress = new Progress(stagesByPart, myStatus);
+        Member member = memberRepository.findById(memberId).orElse(null);
+        Progress progress = new Progress(stagesByPart, myStatus, member);
 
         Long featured = themes.stream().filter(EscapeTheme::isFeatured).findFirst()
                 .orElse(themes.get(0)).getId();
@@ -101,7 +106,8 @@ public class EscapeThemeService {
                 state = StageState.LOCKED;
             }
             // 아직 못 간 방은 종류도 감춘다
-            cells.add(new EscapeStageResponse(s.getStageNo(), state, state == StageState.LOCKED ? null : s.getStageType(), s.isPreparing()));
+            cells.add(new EscapeStageResponse(s.getStageNo(), state, state == StageState.LOCKED ? null : s.getStageType(),
+                    s.isPreparing(), progress.closedFor(s)));
         }
         PartAction action = current != null ? PartAction.CONTINUE
                 : escaped == stages.size() ? PartAction.REVIEW
@@ -115,7 +121,12 @@ public class EscapeThemeService {
     }
 
     /** 방 목록과 내 진행 (부, 단계) */
-    private record Progress(Map<Integer, List<Stage>> stagesByPart, Map<Long, StageProgressStatus> myStatus) {
+    private record Progress(Map<Integer, List<Stage>> stagesByPart, Map<Long, StageProgressStatus> myStatus, Member member) {
+
+        /** 준비 중이라 이 회원은 들어가도 막히는지 (관리자 · 테스트 계정은 열림, RoomGate) */
+        boolean closedFor(Stage stage) {
+            return stage.isPreparing() && (member == null || RoomGate.isClosedFor(stage, member));
+        }
 
         List<Stage> stages(int partNo) {
             return stagesByPart.getOrDefault(partNo, List.of());

@@ -98,6 +98,21 @@ const RoomSoup = (() => {
             }
         }
 
+        /**
+         * 질문하기 전 목록에 없던 질문 수 (CLAUDE_REVIEW P1-4). 방금 쓴 질문이 빠져 전체 수가 같아도 새 질문을 센다.
+         * 처음 불러올 때 · 다시 들어올 때는 부르지 않으므로 알림이 반복되지 않는다
+         */
+        function newlyOpened(before, after) {
+            const known = new Set(before.map((q) => q.text));
+            return (after || []).filter((q) => !known.has(q.text)).length;
+        }
+
+        /** 무엇이 열렸는지는 알려 주지 않는다 (낱말로 찾는 재미). 몇 개가 열렸는지와 찾는 방법만 */
+        function showOpened(count) {
+            message.textContent = `✨ 새 질문이 ${count}개 열렸어요. 방금 들은 답에서 떠오르는 낱말을 쳐 보세요.`;
+            message.className = 'message message-success';
+        }
+
         // ---------- 질문 ----------
 
         async function ask(question) {
@@ -110,7 +125,11 @@ const RoomSoup = (() => {
                 list.append(row(result.answer));
                 Achievements.check();
                 renderLimit(result.limit);
-                if (autocomplete) setAvailable(result.availableQuestions);
+                if (autocomplete) {
+                    const opened = newlyOpened(available, result.availableQuestions);
+                    setAvailable(result.availableQuestions);
+                    if (opened > 0) showOpened(opened);
+                }
                 input.value = '';
             } catch (e) {
                 // ROOM_005 판정하지 못함 → 다른 말로 / ROOM_010 오늘 횟수를 다 씀 / ROOM_011 목록에 없는 질문

@@ -17,6 +17,8 @@ const Feed = (() => {
         cursor: null,
         hasNext: false,
         loading: false,
+        /** 목록을 새로 시작할 때마다 +1. 그 전에 보낸 요청이 늦게 와도 새 목록에 섞지 않는다 */
+        generation: 0,
     };
 
     // ---------- 공통 ----------
@@ -82,26 +84,28 @@ const Feed = (() => {
     async function loadMore() {
         if (state.loading || state.boardKey === null) return;
         state.loading = true;
+        const generation = state.generation;
         $('feed-loading').hidden = false;
         $('feed-more').hidden = true;
-        const key = state.boardKey;
         try {
             const params = new URLSearchParams();
             if (state.cursor) params.set('cursor', state.cursor);
             if (state.hideSpoilers) params.set('hideSpoilers', 'true');
             const query = params.toString() ? `?${params}` : '';
-            const res = await Api.get(`/api/boards/${key}/posts${query}`);
-            if (key !== state.boardKey) return; // 그 사이 다른 게시판으로 바뀜
+            const res = await Api.get(`/api/boards/${state.boardKey}/posts${query}`);
+            if (generation !== state.generation) return; // 그 사이 목록을 새로 시작함 (필터를 바꿈)
             res.posts.forEach((post) => $('feed').append(renderPost(post)));
             state.cursor = res.nextCursor;
             state.hasNext = res.hasNext;
         } catch (e) {
-            showError(e.message);
+            if (generation === state.generation) showError(e.message);
         } finally {
-            state.loading = false;
-            $('feed-loading').hidden = true;
-            $('feed-more').hidden = !state.hasNext;
-            $('feed-empty').hidden = $('feed').children.length > 0;
+            if (generation === state.generation) {
+                state.loading = false;
+                $('feed-loading').hidden = true;
+                $('feed-more').hidden = !state.hasNext;
+                $('feed-empty').hidden = $('feed').children.length > 0;
+            }
         }
     }
 
@@ -190,13 +194,13 @@ const Feed = (() => {
         });
 
         // 댓글 열기·닫기
-        const comments = { cursor: null, hasNext: false, loaded: false };
+        // loaded 는 첫 묶음을 받아 온 뒤에만 true (실패하면 다시 열 때 또 받는다). loading 은 같은 요청이 겹치지 않게
+        const comments = { cursor: null, hasNext: false, loaded: false, loading: false };
         action(card, 'comments').addEventListener('click', async (event) => {
             const section = role(card, 'comments');
             section.hidden = !section.hidden;
             event.currentTarget.setAttribute('aria-expanded', String(!section.hidden));
             if (!section.hidden && !comments.loaded) {
-                comments.loaded = true;
                 await loadComments(card, post, comments);
             }
             if (!section.hidden) role(card, 'comment-input').focus();
@@ -227,7 +231,12 @@ const Feed = (() => {
     }
 
     // ---------- 댓글 ----------
+    /** 댓글 다음 묶음. 이미 받는 중이면 아무것도 하지 않는다. 성공했을 때만 loaded · 커서를 바꾼다 (CLAUDE_REVIEW P1-2) */
     async function loadComments(card, post, comments) {
+        if (comments.loading) return;
+        comments.loading = true;
+        const more = action(card, 'comments-more');
+        more.disabled = true;
         try {
             const params = new URLSearchParams();
             if (comments.cursor) params.set('cursor', comments.cursor);
@@ -237,9 +246,13 @@ const Feed = (() => {
             res.comments.forEach((c) => CommentThread.place(role(card, 'comment-list'), renderComment(card, c), c));
             comments.cursor = res.nextCursor;
             comments.hasNext = res.hasNext;
-            action(card, 'comments-more').hidden = !res.hasNext;
+            comments.loaded = true;
+            more.hidden = !res.hasNext;
         } catch (e) {
             showError(e.message);
+        } finally {
+            comments.loading = false;
+            more.disabled = false;
         }
     }
 
@@ -316,5 +329,21 @@ const Feed = (() => {
         await loadMore();
     }
 
-    return { start, showError };
+    /**
+     * 같은 게시판의 목록만 처음부터 다시 받는다 (스포글 숨기기를 바꿨을 때, CLAUDE_REVIEW P0-1).
+     * 글쓰기 칸(쓰던 글 · 글자 수 · 등록 버튼)은 건드리지 않는다. 그 전에 보낸 목록 요청의 응답은 버린다
+     */
+    async function reload(options = {}) {
+        state.generation += 1;
+        state.hideSpoilers = Boolean(options.hideSpoilers);
+        state.cursor = null;
+        state.hasNext = false;
+        state.loading = false;
+        $('feed').replaceChildren();
+        $('feed-empty').hidden = true;
+        showError('');
+        await loadMore();
+    }
+
+    return { start, reload, showError };
 })();

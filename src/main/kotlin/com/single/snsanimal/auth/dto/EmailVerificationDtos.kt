@@ -19,12 +19,14 @@ data class EmailVerificationRequest(
 )
 
 /**
- * 인증번호 발급 응답. 메일을 보내지 않으므로 code 를 그대로 내려주고 프론트가 화면(alert/span)에 표시한다.
- * 가입 전용이라 가능한 방식 — 계정 찾기에 이 방식을 쓰면 남의 계정을 가로챌 수 있다.
+ * 인증번호 발급 응답. 로컬 데모(prod 가 아님)는 메일을 보내지 않으므로 code 를 담아 화면에 표시한다.
+ * 운영(prod)은 메일로만 보내고 code = null (CLAUDE_REVIEW P0-3).
+ * 데모 방식은 가입 전용이라 가능하다 — 계정 찾기에 쓰면 남의 계정을 가로챌 수 있다.
  */
 data class EmailVerificationIssueResponse(
     val email: String,
-    val code: String,
+    /** 데모에서만 값이 있다. 운영은 null */
+    val code: String?,
     val expiresAt: LocalDateTime,
     /** 화면 타이머용. 브라우저 시간대와 상관없이 남은 시간을 표시할 수 있게 초 단위로 함께 준다 */
     val expiresInSeconds: Long,

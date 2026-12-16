@@ -15,7 +15,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 /**
- * 가입 이메일 인증. 흐름: 발급(issue) → 화면에 표시 → 확인(verify) → 가입 시 assertVerified
+ * 가입 이메일 인증. 흐름: 발급(issue) → 전달(로컬은 화면, 운영은 메일: VerificationCodeSender) → 확인(verify) → 가입 시 assertVerified
  */
 @Service
 @RequiredArgsConstructor
@@ -28,6 +28,7 @@ public class EmailVerificationService {
     private final MemberRepository memberRepository;
     private final WithdrawnMemberRepository withdrawnMemberRepository;
     private final SignupPolicy signupPolicy;
+    private final VerificationCodeSender codeSender;
     private final Clock clock;
 
     /** 인증번호 발급. 이미 가입(또는 탈퇴 보관)된 이메일이면 발급하지 않는다 */
@@ -40,7 +41,8 @@ public class EmailVerificationService {
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         EmailVerification verification = emailVerificationRepository.save(
                 EmailVerification.issue(email, code, now()));
-        return new EmailVerificationIssueResponse(email, code, verification.getExpiresAt(),
+        codeSender.send(email, code); // 못 보내면 예외 → 발급도 롤백
+        return new EmailVerificationIssueResponse(email, codeSender.exposesCode() ? code : null, verification.getExpiresAt(),
                 EmailVerification.CODE_TTL.toSeconds());
     }
 

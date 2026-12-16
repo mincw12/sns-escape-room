@@ -22,7 +22,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.matches;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 
 @ExtendWith(MockitoExtension.class)
 class EmailVerificationServiceTest {
@@ -34,11 +38,12 @@ class EmailVerificationServiceTest {
     @Mock EmailVerificationRepository emailVerificationRepository;
     @Mock MemberRepository memberRepository;
     @Mock WithdrawnMemberRepository withdrawnMemberRepository;
+    @Mock VerificationCodeSender codeSender;
 
     private EmailVerificationService serviceAt(LocalDateTime now) {
         Clock fixed = Clock.fixed(now.atZone(SEOUL).toInstant(), SEOUL);
         return new EmailVerificationService(emailVerificationRepository, memberRepository,
-                withdrawnMemberRepository, new SignupPolicy(), fixed);
+                withdrawnMemberRepository, new SignupPolicy(), codeSender, fixed);
     }
 
     private EmailVerification latest;
@@ -61,12 +66,32 @@ class EmailVerificationServiceTest {
     @Test
     void 발급하면_6자리_숫자와_10분_뒤_만료시각을_돌려준다() {
         given(emailVerificationRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(codeSender.exposesCode()).willReturn(true); // 로컬 데모
 
         EmailVerificationIssueResponse response = serviceAt(ISSUED_AT).issue(" Rabbit01@Test.com ");
 
         assertThat(response.getEmail()).isEqualTo(EMAIL);
         assertThat(response.getCode()).matches("^\\d{6}$");
         assertThat(response.getExpiresAt()).isEqualTo(ISSUED_AT.plusMinutes(10));
+    }
+
+    @Test
+    void 운영은_인증번호를_메일로만_보내고_응답에_담지_않는다() {
+        given(emailVerificationRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(codeSender.exposesCode()).willReturn(false);
+
+        EmailVerificationIssueResponse response = serviceAt(ISSUED_AT).issue(EMAIL);
+
+        assertThat(response.getCode()).isNull();
+        then(codeSender).should().send(eq(EMAIL), matches("^\\d{6}$"));
+    }
+
+    @Test
+    void 메일을_못_보내면_발급_실패로_알린다() {
+        given(emailVerificationRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        willThrow(new BusinessException(ErrorCode.VERIFICATION_SEND_FAILED)).given(codeSender).send(any(), any());
+
+        assertError(() -> serviceAt(ISSUED_AT).issue(EMAIL), ErrorCode.VERIFICATION_SEND_FAILED);
     }
 
     @Test

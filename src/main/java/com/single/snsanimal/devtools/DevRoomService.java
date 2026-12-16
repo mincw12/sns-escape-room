@@ -67,7 +67,15 @@ public class DevRoomService {
         List<Long> from = stages.entrySet().stream().filter(e -> e.getKey() >= stageNo).map(Map.Entry::getValue).toList();
         if (!from.isEmpty()) {
             String ids = from.stream().map(String::valueOf).collect(Collectors.joining(","));
-            // 바다거북 스프 질문 기록이 진행 행을 참조하므로 먼저 지운다
+            // 그 단계에서 쓴 채팅 글이 진행 행을 참조하면 지울 수 없다 (글은 지우지 않는다) → 500 대신 알아볼 수 있는 오류
+            Integer posts = jdbc.queryForObject("SELECT COUNT(*) FROM post WHERE member_id = ? AND stage_id IN (" + ids + ")",
+                    Integer.class, memberId);
+            if (posts != null && posts > 0) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT,
+                        stageNo + "단계 이후 채팅방에 쓴 글이 있어서 " + stageNo + "단계로 되돌릴 수 없어요.");
+            }
+            // 정답 제출 · 바다거북 스프 질문 기록이 진행 행을 참조하므로 먼저 지운다
+            jdbc.update("DELETE FROM answer_attempt WHERE member_id = ? AND stage_id IN (" + ids + ")", memberId);
             jdbc.update("DELETE FROM turtle_soup_question WHERE member_id = ? AND stage_id IN (" + ids + ")", memberId);
             jdbc.update("DELETE FROM stage_progress WHERE member_id = ? AND stage_id IN (" + ids + ")", memberId);
         }

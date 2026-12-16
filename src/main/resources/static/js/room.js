@@ -44,6 +44,14 @@
     // 준비 중인 방 (V16): 일반 회원에게는 내용이 오지 않는다 → 안내만. 관리자 · 테스트 계정은 띠를 달고 그대로
     if (room.preparing && room.puzzle == null) {
         $('room-preparing-title').textContent = `${Stages.name(stage)}를 고치고 있어요`;
+        // 갈 수 있는 곳만 권한다 (CLAUDE_REVIEW P0-2): 게시판이 열린 사람 → 게시판, 아니면 → 방탈출 목록
+        const me = await Api.me();
+        const toBoard = Boolean(me && me.snsUnlocked);
+        $('room-preparing-desc').textContent = toBoard
+            ? '준비가 끝나면 다시 열려요. 그동안 게시판에서 이야기 나눠 보세요.'
+            : '준비가 끝나면 다시 열려요. 조금 뒤에 다시 와 주세요.';
+        $('room-preparing-go').textContent = toBoard ? '게시판 가기' : '방탈출 목록으로';
+        $('room-preparing-go').href = toBoard ? '/' : '/escape';
         $('room-preparing').hidden = false;
         return;
     }
@@ -313,12 +321,16 @@
         }
         if (stage.stageType === 'TUTORIAL') {
             $('answer-success-desc').textContent += ' 이제 전체 게시판이 열렸어요.';
+            // 새로고침 없이 바로 게시판 · 채팅방으로 갈 수 있게 (CLAUDE_REVIEW P1-3)
+            $('answer-board').hidden = false;
+            $('room-chat-link').hidden = false;
+            document.querySelectorAll('[data-requires-sns]').forEach((el) => { el.hidden = false; });
         }
+        // 보상은 카드 안에 적는다. 업적 토스트는 화면 위쪽에 띄워 버튼을 가리지 않게
+        showText('answer-reward', result.reward && `🎒 ${Inventory.addedMessage(result.reward.name)}`);
+        document.body.classList.add('toasts-top');
         $('answer-success').hidden = false;
         $('answer-next').focus();
-        if (result.reward) {
-            Toast.show(Inventory.addedMessage(result.reward.name));
-        }
         Achievements.check(); // 탈출로 얻은 업적 (첫 걸음 · 한밤의 탈출 등)
         // 7단계를 깨면 시계와 둘레 단어를 치운다
         if (isFinale) {

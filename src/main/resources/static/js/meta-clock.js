@@ -5,7 +5,9 @@
  * - 둘레 단어: 시계판 바깥 고리에 각도(12시 = 0°, 시계방향) 방향으로, 바깥으로 뻗게 놓는다 (관리자 API 의 stage_word)
  *   밝은 모드에서만 그린다. 다크 모드에서는 DOM 에서 아예 지운다 (글자색을 배경색과 같게 숨기지 않는다, 명세 1-3)
  *   모든 단어는 글꼴·크기·색이 같다 (정답·오답·가짜가 겉모습으로 구분되면 안 된다)
- * - 조작: 바늘을 끌어서 돌린다 (마우스·터치). 바늘에 초점을 두고 화살표 키로 1°, Shift+화살표로 6°씩
+ * - 조작: 바늘을 끌어서 돌린다 (마우스·터치). 바늘에 초점을 두고 화살표 키로 1°, Shift+화살표로 6°씩.
+ *   시계 아래 시침·분침·초침 버튼으로 바늘을 고르면 그 바늘이 맨 위로 오고, 시계판 아무 데나 끌어도 그 바늘이 돈다
+ *   (겹친 바늘을 따로 잡을 수 있게, CLAUDE_REVIEW P1-7)
  * - 바늘 각도는 이 브라우저에만 기억한다 (localStorage). 서버는 바늘 위치를 저장·판정하지 않는다
  *   (정답은 글자 칸으로 낸다)
  */
@@ -29,6 +31,9 @@ const MetaClock = (() => {
     let wordLayer = null;
     let angles = { hour: 0, minute: 0, second: 0 };
     const handEls = {};
+    /** 지금 고른 바늘 (시계판을 끌면 이 바늘이 돈다). 처음엔 맨 위에 그려지는 초침 */
+    let selected = 'second';
+    let picker = null;
 
     function el(name, attrs = {}) {
         const node = document.createElementNS(NS, name);
@@ -76,7 +81,73 @@ const MetaClock = (() => {
         }
         HANDS.forEach((shape) => root.append(hand(shape, root)));
         root.append(el('circle', { r: 3, class: 'meta-clock-pin' }));
+
+        // 바늘이 아닌 곳(시계판 · 빈자리)을 끌면 선택한 바늘이 돌아간다 — 겹친 바늘 · 가는 초침을 잡기 어려워서 (CLAUDE_REVIEW P1-7)
+        root.addEventListener('pointerdown', (event) => {
+            event.preventDefault();
+            root.setPointerCapture(event.pointerId);
+            setAngle(selected, angleFrom(root, event));
+        });
+        root.addEventListener('pointermove', (event) => {
+            if (root.hasPointerCapture(event.pointerId)) setAngle(selected, angleFrom(root, event));
+        });
+        const stop = (event) => {
+            if (!root.hasPointerCapture(event.pointerId)) return;
+            root.releasePointerCapture(event.pointerId);
+            saveAngles();
+        };
+        root.addEventListener('pointerup', stop);
+        root.addEventListener('pointercancel', stop);
         return root;
+    }
+
+    /** 시계 중심에서 포인터까지의 방향 = 바늘 각도 */
+    function angleFrom(root, event) {
+        const rect = root.getBoundingClientRect();
+        const dx = event.clientX - (rect.left + rect.width / 2);
+        const dy = event.clientY - (rect.top + rect.height / 2);
+        return (Math.atan2(dx, -dy) * 180) / Math.PI;
+    }
+
+    // ---------- 바늘 고르기 (CLAUDE_REVIEW P1-7) ----------
+
+    /**
+     * 고른 바늘을 맨 위로 올리고 강조한다 (처음엔 세 바늘이 12시에 겹쳐 있어 아래 바늘을 잡을 수 없었다).
+     * 시계 아래 버튼 · 바늘을 잡거나 키보드로 초점을 옮겨도 고른다
+     */
+    function select(key, raise = true) {
+        selected = key;
+        HANDS.forEach(({ key: k }) => {
+            handEls[k].classList.toggle('is-selected', k === key);
+            if (picker) picker.querySelector(`[data-hand="${k}"]`).setAttribute('aria-pressed', String(k === key));
+        });
+        const g = handEls[key];
+        const pin = svgRoot && svgRoot.querySelector('.meta-clock-pin');
+        if (raise && pin && g.nextSibling !== pin) svgRoot.insertBefore(g, pin); // 맨 위 (중심 핀 바로 아래)
+    }
+
+    function handPicker() {
+        const wrap = document.createElement('div');
+        wrap.className = 'meta-clock-picker';
+        const guide = document.createElement('p');
+        guide.className = 'meta-clock-guide';
+        guide.textContent = '바늘을 골라 시계판을 끌면 돌아가요. 고른 바늘은 화살표 키로도 돌릴 수 있어요.';
+        const buttons = document.createElement('div');
+        buttons.className = 'meta-clock-buttons';
+        buttons.setAttribute('role', 'group');
+        buttons.setAttribute('aria-label', '돌릴 바늘 고르기');
+        HANDS.forEach(({ key, label }) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-secondary';
+            b.dataset.hand = key;
+            b.textContent = label;
+            b.setAttribute('aria-pressed', 'false');
+            b.addEventListener('click', () => select(key));
+            buttons.append(b);
+        });
+        wrap.append(buttons, guide);
+        return wrap;
     }
 
     /** 바늘 하나 = 보이는 선 + 잡기 쉬운 넓은 투명 선. 화면 읽기 프로그램에는 각도 조절기(slider)로 알린다 */
@@ -94,20 +165,16 @@ const MetaClock = (() => {
             el('line', { x1: 0, y1: R * tail, x2: 0, y2: -R * length, class: 'meta-hand-line', 'stroke-width': width }),
         );
         handEls[key] = g;
-
-        // 끌어서 돌리기: 시계 중심에서 포인터까지의 방향 = 바늘 각도
-        const angleAt = (event) => {
-            const rect = root.getBoundingClientRect();
-            const dx = event.clientX - (rect.left + rect.width / 2);
-            const dy = event.clientY - (rect.top + rect.height / 2);
-            return (Math.atan2(dx, -dy) * 180) / Math.PI;
-        };
+        const angleAt = (event) => angleFrom(root, event);
         g.addEventListener('pointerdown', (event) => {
             event.preventDefault();
+            event.stopPropagation(); // 시계판 끌기(선택한 바늘 돌리기)와 겹치지 않게
+            select(key);
             g.setPointerCapture(event.pointerId);
             g.classList.add('is-dragging');
             g.focus({ preventScroll: true });
         });
+        g.addEventListener('focus', () => select(key, false)); // 초점이 있는 채로 옮기면 초점을 잃으므로 강조만
         g.addEventListener('pointermove', (event) => {
             if (g.hasPointerCapture(event.pointerId)) setAngle(key, angleAt(event));
         });
@@ -168,7 +235,11 @@ const MetaClock = (() => {
         loadAngles();
         svgRoot = face();
         box.replaceChildren(svgRoot);
+        if (picker) picker.remove();
+        picker = handPicker();
+        box.after(picker); // 시계 영역은 정사각형이라 그 밖(바로 아래)에 둔다
         HANDS.forEach(({ key }) => setAngle(key, angles[key]));
+        select(selected);
         box.hidden = false;
         renderWords();
         document.addEventListener('themechange', renderWords);
@@ -181,6 +252,8 @@ const MetaClock = (() => {
             box.replaceChildren();
             box.hidden = true;
         }
+        if (picker) picker.remove();
+        picker = null;
         svgRoot = null;
         wordLayer = null;
     }
