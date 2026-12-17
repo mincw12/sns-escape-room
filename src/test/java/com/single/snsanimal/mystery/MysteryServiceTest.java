@@ -38,6 +38,7 @@ class MysteryServiceTest {
     @Mock PlaySessionRepository sessionRepository;
     @Mock SessionEventRepository eventRepository;
     @Mock MemberRepository memberRepository;
+    @Mock MysteryEndingRepository endingRepository;
     MysteryService service;
 
     Member user;
@@ -45,6 +46,7 @@ class MysteryServiceTest {
     @BeforeEach
     void setUp() {
         service = new MysteryService(caseRepository, contentLoader, sessionRepository, eventRepository, memberRepository,
+                new EndingCollection(sessionRepository, endingRepository),
                 Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
         user = Member.signup("user1", "user1@test.com", "hash", "탐정");
     }
@@ -141,6 +143,34 @@ class MysteryServiceTest {
         ReflectionTestUtils.setField(insufficient, "endingKind", EndingKind.TRUE);
         given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 401L));
         assertThat(service.start(7L, 1L, false).getSessionId()).isEqualTo(401L);
+    }
+
+    @Test
+    void 엔딩_모음은_시작할_수_있는_사람만_본다() {
+        givenCase(false);
+        given(memberRepository.findById(7L)).willReturn(Optional.of(user)); // 일반 회원, 공개 전
+
+        assertThatThrownBy(() -> service.endings(7L, 1L)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_CASE_NOT_FOUND);
+    }
+
+    @Test
+    void 엔딩_모음은_내_끝낸_판으로_센다() {
+        givenCase(true);
+        PlaySession done = id(PlaySession.start(1L, 7L), 400L);
+        ReflectionTestUtils.setField(done, "status", SessionStatus.FINISHED);
+        ReflectionTestUtils.setField(done, "endingKind", EndingKind.TRUE);
+        ReflectionTestUtils.setField(done, "endingId", 70L);
+        given(endingRepository.findByCaseIdIn(List.of(1L))).willReturn(List.of(
+                id(MysteryEnding.of(1L, EndingKind.TRUE, null, "진실", "글"), 70L),
+                id(MysteryEnding.of(1L, EndingKind.WRONGFUL, null, "누명", "글"), 71L)));
+        given(sessionRepository.findByMemberIdAndCaseIdInAndStatus(7L, List.of(1L), SessionStatus.FINISHED))
+                .willReturn(List.of(done));
+
+        var r = service.endings(7L, 1L);
+
+        assertThat(r.getCollected()).isEqualTo(1);
+        assertThat(r.getTotal()).isEqualTo(2);
     }
 
     @Test

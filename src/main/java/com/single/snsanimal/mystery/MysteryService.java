@@ -5,6 +5,7 @@ import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.mystery.dto.MysteryActionResponse;
+import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
 import com.single.snsanimal.mystery.dto.MysterySessionResponse;
 import com.single.snsanimal.stage.RoomGate;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class MysteryService {
     private final PlaySessionRepository sessionRepository;
     private final SessionEventRepository eventRepository;
     private final MemberRepository memberRepository;
+    private final EndingCollection endingCollection;
     private final Clock clock;
 
     /**
@@ -103,6 +105,15 @@ public class MysteryService {
         MysteryPlay play = load(memberId, sessionId);
         play.retry();
         return new MysteryActionResponse(null, play.view());
+    }
+
+    /** 이 사건에서 본 엔딩 모음 (못 본 엔딩은 종류만). 공개 전 사건은 시작할 수 있는 사람만 */
+    @Transactional(readOnly = true)
+    public MysteryEndingsResponse endings(Long memberId, Long caseId) {
+        MysteryCase mysteryCase = caseRepository.findById(caseId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
+        assertCanPlay(memberId, mysteryCase);
+        return endingCollection.of(memberId, caseId);
     }
 
     /** 화면이 잰 걸린 시간 (끝난 판은 그대로) */

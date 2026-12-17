@@ -10,7 +10,9 @@ import com.single.snsanimal.escape.dto.StageState;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.mystery.MysteryCase;
+import com.single.snsanimal.mystery.EndingCollection;
 import com.single.snsanimal.mystery.MysteryCaseRepository;
+import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
 import com.single.snsanimal.stage.RoomGate;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
@@ -30,7 +32,7 @@ import java.util.stream.Collectors;
 
 /**
  * 방탈출 목록 화면 (PLAN.md 6-4): 테마 → 부 → 내 단계 진행.
- * 쿼리는 테마 1번 + 부 1번 + 방 1번 + 내 진행 1번 (테마 · 부 수와 상관없이).
+ * 쿼리는 테마 1번 + 부 1번 + 방 1번 + 내 진행 1번 (테마 · 부 수와 상관없이). 머더 미스터리 테마가 있으면 사건 1번 + 엔딩 모음 2번
  *
  * 부를 여는 조건:
  * - 관리자가 공개(released)했고 그 부의 방이 있어야 보인다. 아니면 COMING_SOON '준비 중'
@@ -48,6 +50,7 @@ public class EscapeThemeService {
     private final StageProgressRepository stageProgressRepository;
     private final MemberRepository memberRepository;
     private final MysteryCaseRepository mysteryCaseRepository;
+    private final EndingCollection endingCollection;
 
     public EscapeThemesResponse themes(Long memberId) {
         List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc();
@@ -68,9 +71,11 @@ public class EscapeThemeService {
         Long featured = themes.stream().filter(EscapeTheme::isFeatured).findFirst()
                 .orElse(themes.get(0)).getId();
         Map<Long, Long> caseByTheme = mysteryCases(themes, member);
+        Map<Long, MysteryEndingsResponse> endings = caseByTheme.isEmpty() ? Map.of()
+                : endingCollection.cards(memberId, caseByTheme.values());
         List<EscapeThemeResponse> list = themes.stream()
                 .map(t -> t.getKind() == ThemeKind.MYSTERY
-                        ? mystery(t, caseByTheme.get(t.getId()))
+                        ? mystery(t, caseByTheme.get(t.getId()), endings)
                         : theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
                 .toList();
         return new EscapeThemesResponse(featured, list);
@@ -92,9 +97,11 @@ public class EscapeThemeService {
     }
 
     /** 머더 미스터리: 부 없이 사건 하나. 시작할 수 없는 사건이면 caseId 가 없다 ('준비 중') */
-    private static EscapeThemeResponse mystery(EscapeTheme t, Long caseId) {
+    private static EscapeThemeResponse mystery(EscapeTheme t, Long caseId, Map<Long, MysteryEndingsResponse> endings) {
+        MysteryEndingsResponse e = caseId == null ? null : endings.get(caseId);
         return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getKind(), caseId, t.getTitle(), t.getGenre(),
-                t.getDifficulty(), t.getDescription(), t.getPlannedParts(), List.of());
+                t.getDifficulty(), t.getDescription(), t.getPlannedParts(), List.of(),
+                e == null ? null : e.getCollected(), e == null ? null : e.getTotal());
     }
 
     private EscapeThemeResponse theme(EscapeTheme t, List<ThemePart> rows, Progress progress) {

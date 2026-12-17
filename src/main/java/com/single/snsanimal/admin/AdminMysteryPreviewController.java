@@ -5,6 +5,7 @@ import com.single.snsanimal.mystery.MysteryService;
 import com.single.snsanimal.mystery.dto.MysteryActionResponse;
 import com.single.snsanimal.mystery.dto.MysteryDeductionRequest;
 import com.single.snsanimal.mystery.dto.MysteryElapsedRequest;
+import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
 import com.single.snsanimal.mystery.dto.MysteryEvidenceRequest;
 import com.single.snsanimal.mystery.dto.MysteryNoteRequest;
 import com.single.snsanimal.mystery.dto.MysteryQuestionRequest;
@@ -90,6 +91,12 @@ public class AdminMysteryPreviewController {
                                         @Valid @RequestBody MysteryDeductionRequest request) {
         return mysteryService.deduce(sandbox(me), sessionId, request.getOptionIds(), request.getClueIds(),
                 request.getNoteIds(), request.getNotePairs());
+    }
+
+    @Operation(summary = "체험: 엔딩 모음 (그림자 계정 기준)")
+    @GetMapping("/cases/{caseId}/endings")
+    public MysteryEndingsResponse endings(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId) {
+        return mysteryService.endings(sandbox(me), caseId);
     }
 
     @Operation(summary = "체험: 마지막 추리 재도전")

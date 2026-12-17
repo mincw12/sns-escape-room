@@ -4,6 +4,7 @@ import com.single.snsanimal.global.security.AuthMember;
 import com.single.snsanimal.mystery.dto.MysteryActionResponse;
 import com.single.snsanimal.mystery.dto.MysteryDeductionRequest;
 import com.single.snsanimal.mystery.dto.MysteryElapsedRequest;
+import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
 import com.single.snsanimal.mystery.dto.MysteryEvidenceRequest;
 import com.single.snsanimal.mystery.dto.MysteryNoteRequest;
 import com.single.snsanimal.mystery.dto.MysteryQuestionRequest;
@@ -99,6 +100,14 @@ public class MysteryController {
                                         @Valid @RequestBody MysteryDeductionRequest request) {
         return mysteryService.deduce(me.memberId(), sessionId, request.getOptionIds(), request.getClueIds(),
                 request.getNoteIds(), request.getNotePairs());
+    }
+
+    @Operation(summary = "엔딩 모음", description = """
+            이 사건에서 본 엔딩 (collected / total). 끝낸 판의 엔딩 + 재도전한 판의 첫 결과.
+            못 본 엔딩은 종류만 (title = null). 재도전으로만 얻은 엔딩은 retryOnly. MYSTERY_001 없는 사건 · 공개 전""")
+    @GetMapping("/cases/{caseId}/endings")
+    public MysteryEndingsResponse endings(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId) {
+        return mysteryService.endings(me.memberId(), caseId);
     }
 
     @Operation(summary = "마지막 추리 재도전", description = """

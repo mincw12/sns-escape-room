@@ -6,6 +6,7 @@
  * - 단계 칸: 깬 방 ✓ · 지금 방 · 못 간 방 🔒 (못 간 방은 서버가 종류도 보내지 않는다). 방은 'N단계' 로만 부른다
  * - 전체 테마 가로 목록 + 끝에 '다음 테마 · 준비 중' 카드 (아직 테마가 하나뿐)
  * - 열세 시와 꺼진 등대는 전용 표지를 쓰고, 표지가 없는 테마에는 기본 SVG를 보여 준다.
+ * - 머더 미스터리는 본 엔딩 수를 '엔딩 n / 전체' 로 (머리글 · 카드)
  * 서버 글은 모두 textContent 로만 넣는다
  */
 (() => {
@@ -101,6 +102,7 @@
             ? [...new Set([theme.genre, '머더 미스터리'].filter(Boolean)), `난이도 ${stars(theme.difficulty)}`]
             : [theme.genre, `난이도 ${stars(theme.difficulty)}`, `${theme.plannedParts}부작`];
         if (open) meta.splice(1, 0, `${open.partNo}부 ${open.stages.length}단계`);
+        if (mystery && theme.mysteryEndingsTotal) meta.push(`엔딩 ${theme.mysteryEndingsCollected} / ${theme.mysteryEndingsTotal}`);
         $('esc-meta').replaceChildren(...meta.flatMap((m, i) => (i ? [el('span', 'esc-sep', '·'), el('span', '', m)] : [el('span', '', m)])));
         $('esc-desc').textContent = theme.description;
         $('esc-part').replaceChildren();
@@ -222,6 +224,7 @@
             if (t.kind === 'MYSTERY') {
                 chips.append(el('span', `esc-chip${t.mysteryCaseId != null ? ' is-open' : ''}`,
                     t.mysteryCaseId != null ? '머더 미스터리' : '머더 미스터리 · 준비 중'));
+                if (t.mysteryEndingsTotal) chips.append(el('span', 'esc-chip', `엔딩 ${t.mysteryEndingsCollected}/${t.mysteryEndingsTotal}`));
             }
             t.parts.forEach((p) => chips.append(el('span', `esc-chip${p.status === 'OPEN' ? ' is-open' : ''}`, `${p.partNo}부${p.status === 'OPEN' ? '' : ' 🔒'}`)));
             body.append(chips);

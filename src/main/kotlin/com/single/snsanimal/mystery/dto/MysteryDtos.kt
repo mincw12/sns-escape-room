@@ -115,6 +115,27 @@ data class MysteryEndingResponse(
     val canRetry: Boolean,
 )
 
+/** 엔딩 모음 (사건 하나): collected / total 과 엔딩마다 카드 */
+data class MysteryEndingsResponse(
+    val caseId: Long,
+    val collected: Int,
+    val total: Int,
+    val endings: List<MysteryEndingCardResponse>,
+)
+
+/**
+ * 엔딩 카드. 못 본 엔딩은 종류만 (title = null — 제목도 답의 실마리라 보내지 않는다).
+ * retryOnly = 증거 부족 뒤 재도전으로만 얻었다 (모음에서는 똑같이 친다)
+ */
+data class MysteryEndingCardResponse(
+    val id: Long,
+    val kind: EndingKind,
+    val title: String?,
+    val got: Boolean,
+    val gotAt: java.time.LocalDateTime?,
+    val retryOnly: Boolean,
+)
+
 /** 마지막 지목에 낸 증거 하나: 단서 이름 또는 적은 말, 그리고 증거로 인정됐는지 */
 data class MysteryEvidenceVerdict(val label: String, val accepted: Boolean)
 

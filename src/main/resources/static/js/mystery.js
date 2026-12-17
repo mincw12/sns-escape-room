@@ -332,7 +332,46 @@
         $('mys-ending-title').textContent = s.ending.title || kind.title;
         $('mys-ending-body').replaceChildren(...(s.ending.body || '').split(/\r?\n/).filter((p) => p.trim()).map((p) => el('p', '', p)));
         renderVerdicts(s.ending);
+        loadCollection();
         $('mys-ending-time').textContent = `걸린 시간 ${format(s.elapsedMs)}`;
+        box.hidden = false;
+    }
+
+    // 엔딩 모음: 엔딩이 바뀔 때만 다시 받는다 (같은 판을 다시 그릴 때마다 부르지 않게)
+    let collectionKey = '';
+
+    async function loadCollection() {
+        const key = `${s.sessionId}:${s.ending.kind}:${s.ending.title}`;
+        if (key === collectionKey) return;
+        collectionKey = key;
+        try {
+            const c = await Api.request('GET', `${API}/cases/${caseId}/endings`);
+            if (collectionKey === key) renderCollection(c);
+        } catch (e) {
+            $('mys-collection').hidden = true; // 모음은 덤이라 못 받아도 엔딩은 그대로
+            collectionKey = '';
+        }
+    }
+
+    function renderCollection(c) {
+        const box = $('mys-collection');
+        if (!c || !c.total) {
+            box.hidden = true;
+            return;
+        }
+        $('mys-collection-count').textContent = `${c.collected} / ${c.total}`;
+        $('mys-collection-list').replaceChildren(...c.endings.map((e) => {
+            const li = el('li', `mys-collect${e.got ? ' is-got' : ''}`);
+            li.append(el('span', 'mys-collect-kind', (KIND_TEXT[e.kind] || {}).label || e.kind),
+                el('b', 'mys-collect-title', e.got ? e.title : '???'));
+            if (e.got && s.ending && e.kind === s.ending.kind && e.title === s.ending.title) li.append(el('span', 'mys-tag is-changed', '이번 엔딩'));
+            if (e.retryOnly) li.append(el('span', 'mys-tag', '재도전'));
+            return li;
+        }));
+        const left = c.total - c.collected;
+        $('mys-collection-hint').textContent = left > 0
+            ? `아직 못 본 엔딩이 ${left}개 있어요. 처음부터 다시 해서 다른 결말을 찾아보세요.`
+            : '모든 엔딩을 모았어요.';
         box.hidden = false;
     }
 

@@ -2,12 +2,17 @@ package com.single.snsanimal.mystery;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface PlaySessionRepository extends JpaRepository<PlaySession, Long> {
 
     Optional<PlaySession> findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(Long memberId, Long caseId,
                                                                             SessionStatus status);
+
+    /** 이 회원이 이 사건들에서 끝낸 판 (엔딩 모음) */
+    List<PlaySession> findByMemberIdAndCaseIdInAndStatus(Long memberId, java.util.Collection<Long> caseIds,
+                                                         SessionStatus status);
 
     /** 이 회원의 이 사건 마지막 판 (상태 무관) */
     Optional<PlaySession> findFirstByMemberIdAndCaseIdOrderByIdDesc(Long memberId, Long caseId);

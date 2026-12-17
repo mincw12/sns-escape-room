@@ -10,6 +10,9 @@ import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.mystery.MysteryCase;
 import com.single.snsanimal.mystery.MysteryCaseRepository;
+import com.single.snsanimal.mystery.EndingCollection;
+import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
+import com.single.snsanimal.escape.dto.EscapeThemeResponse;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
@@ -28,6 +31,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +52,7 @@ class EscapeThemeServiceTest {
     @Mock StageProgressRepository stageProgressRepository;
     @Mock MemberRepository memberRepository;
     @Mock MysteryCaseRepository mysteryCaseRepository;
+    @Mock EndingCollection endingCollection;
     @InjectMocks EscapeThemeService service;
 
     private final Member me = Member.signup("user1", "user1@test.local", "hash", "user1");
@@ -208,6 +213,10 @@ class EscapeThemeServiceTest {
     // ---------------------------------------------------------------- 머더 미스터리 (시작 가능 여부 = MysteryService 와 같은 기준)
 
     private Long mysteryCaseIdFor(Member viewer, boolean released) {
+        return themeFor(viewer, released).getMysteryCaseId();
+    }
+
+    private EscapeThemeResponse themeFor(Member viewer, boolean released) {
         EscapeTheme t = theme(1);
         ReflectionTestUtils.setField(t, "kind", ThemeKind.MYSTERY);
         given(themeRepository.findAllByOrderByDisplayOrderAscIdAsc()).willReturn(List.of(t));
@@ -216,7 +225,7 @@ class EscapeThemeServiceTest {
         MysteryCase c = MysteryCase.of(1L, "예시 사건", "소개", "보고자", "없음", released);
         ReflectionTestUtils.setField(c, "id", 9L);
         given(mysteryCaseRepository.findByThemeIdIn(List.of(1L))).willReturn(List.of(c));
-        return themesWith().getThemes().get(0).getMysteryCaseId();
+        return themesWith().getThemes().get(0);
     }
 
     @Test
@@ -232,6 +241,17 @@ class EscapeThemeServiceTest {
     @Test
     void 공개된_사건은_누구나_시작한다() {
         assertThat(mysteryCaseIdFor(Member.signup("user2", "user2@example.com", "hash", "user2"), true)).isEqualTo(9L);
+    }
+
+    @Test
+    void 시작할_수_있는_사건에는_본_엔딩_수와_전체_수를_준다() {
+        given(endingCollection.cards(any(), any()))
+                .willReturn(Map.of(9L, new MysteryEndingsResponse(9L, 2, 4, List.of())));
+
+        EscapeThemeResponse theme = themeFor(me, false);
+
+        assertThat(theme.getMysteryEndingsCollected()).isEqualTo(2);
+        assertThat(theme.getMysteryEndingsTotal()).isEqualTo(4);
     }
 
     @Test

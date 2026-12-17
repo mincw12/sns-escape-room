@@ -9,7 +9,7 @@ data class EscapeThemesResponse(
     val themes: List<EscapeThemeResponse>,
 )
 
-data class EscapeThemeResponse(
+data class EscapeThemeResponse @JvmOverloads constructor(
     val id: Long,
     val slug: String,
     /** ESCAPE 방탈출 (parts) / MYSTERY 머더 미스터리 (parts 는 비고 mysteryCaseId 로 시작한다) */
@@ -24,6 +24,9 @@ data class EscapeThemeResponse(
     /** 몇 부작 (아직 없는 부도 '준비 중' 으로 parts 에 들어 있다) */
     val plannedParts: Int,
     val parts: List<EscapePartResponse>,
+    /** 머더 미스터리: 이 사건에서 본 엔딩 수 / 전체 엔딩 수 (시작할 수 없거나 엔딩이 없으면 null) */
+    val mysteryEndingsCollected: Int? = null,
+    val mysteryEndingsTotal: Int? = null,
 )
 
 /**
