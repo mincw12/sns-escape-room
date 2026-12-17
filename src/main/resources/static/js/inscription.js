@@ -1,14 +1,14 @@
 /**
  * 석판에 새긴 해독할 글 (3·5단계, 뮤즈어 = 그림 하나가 낱말 하나인 고대 언어). room.js 가 부른다.
  * 서버는 묶음 → 줄(문장) → 그림 칸 { icon, mark } 만 준다 (낱말 뜻 · 해독문 · 정답은 없다).
- * - 그림: /img/muse-icons.svg 의 symbol "muse-{icon}" 을 <use> 로 (64 × 64 타일, 밝은 바탕 + 둥근 모서리)
+ * - 그림: /img/muse-icons.svg 의 symbol "muse-{icon}" 을 <use> 로 (64 × 64 금빛 선화)
  * - 모서리 표시: past ↖ 왼쪽 위 / future ↗ 오른쪽 위 / ban ※ 왼쪽 아래 (설계서 4장 배지)
  * - 한 줄에 한 문장, 묶음 사이는 띄운다. 문장 구분 기호는 없다
  * 화면 낭독기에는 낱말을 읽어 주지 않는다 ("그림 3") — 낱말을 알려 주면 퍼즐이 풀리므로. 처리 방식은 설계서 [미정]
  */
 const InscriptionTablet = (() => {
     const NS = 'http://www.w3.org/2000/svg';
-    const SPRITE = '/img/muse-icons.svg';
+    const SPRITE = '/img/muse-icons.svg?v=gold1';
 
     function el(name, attrs = {}) {
         const node = document.createElementNS(NS, name);
@@ -19,19 +19,19 @@ const InscriptionTablet = (() => {
     /** 배지: 원 + 흰 그림 (설계서 4장 SVG 그대로) */
     function badge(mark) {
         if (mark === 'past') {
-            const g = el('g', { transform: 'translate(2 2)', class: 'tile-badge' });
+            const g = el('g', { transform: 'translate(-9 -8) scale(1.2)', class: 'tile-badge' });
             g.append(el('circle', { cx: 9, cy: 9, r: 8.5, fill: '#3b2a1a' }),
                 el('path', { d: 'M13 13L6 6M6 11V6H11', fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
             return g;
         }
         if (mark === 'future') {
-            const g = el('g', { transform: 'translate(45 2)', class: 'tile-badge' });
+            const g = el('g', { transform: 'translate(51 -8) scale(1.2)', class: 'tile-badge' });
             g.append(el('circle', { cx: 9, cy: 9, r: 8.5, fill: '#3b2a1a' }),
                 el('path', { d: 'M5 13L12 6M7 6H12V11', fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
             return g;
         }
         if (mark === 'ban') {
-            const g = el('g', { transform: 'translate(2 45)', class: 'tile-badge' });
+            const g = el('g', { transform: 'translate(-9 46) scale(1.2)', class: 'tile-badge' });
             g.append(el('circle', { cx: 9, cy: 9, r: 8.5, fill: '#c8312b' }),
                 el('path', { d: 'M5.5 5.5L12.5 12.5M12.5 5.5L5.5 12.5', fill: 'none', stroke: '#fff', 'stroke-width': 1.6, 'stroke-linecap': 'round' }));
             [[9, 4.2], [9, 13.8], [4.2, 9], [13.8, 9]].forEach(([cx, cy]) => g.append(el('circle', { cx, cy, r: 1.1, fill: '#fff' })));
@@ -42,14 +42,15 @@ const InscriptionTablet = (() => {
 
     function tile(cell, number) {
         const svg = el('svg', { viewBox: '0 0 64 64', class: 'tile', role: 'img', 'aria-label': `그림 ${number}` });
-        svg.append(el('rect', { x: 0.5, y: 0.5, width: 63, height: 63, rx: 12, class: 'tile-bg' }));
         if (/^[a-z_]+$/.test(cell.icon)) {
-            const art = el('g', { transform: 'translate(5 5) scale(0.84375)' });
-            art.append(el('use', { href: `${SPRITE}#muse-${cell.icon}` }));
-            svg.append(art);
+            svg.append(el('use', { href: `${SPRITE}#muse-${cell.icon}` }));
         }
         const mark = badge(cell.mark);
-        if (mark) svg.append(mark);
+        if (mark) {
+            const position = { past: '왼쪽 위 화살표', future: '오른쪽 위 화살표', ban: '왼쪽 아래 금지 표시' };
+            svg.setAttribute('aria-label', `그림 ${number}, ${position[cell.mark]}`);
+            svg.append(mark);
+        }
         return svg;
     }
 
