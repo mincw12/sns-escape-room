@@ -67,7 +67,7 @@ public class EscapeThemeService {
 
         Long featured = themes.stream().filter(EscapeTheme::isFeatured).findFirst()
                 .orElse(themes.get(0)).getId();
-        Map<Long, Long> caseByTheme = mysteryCases(themes);
+        Map<Long, Long> caseByTheme = mysteryCases(themes, member);
         List<EscapeThemeResponse> list = themes.stream()
                 .map(t -> t.getKind() == ThemeKind.MYSTERY
                         ? mystery(t, caseByTheme.get(t.getId()))
@@ -76,17 +76,22 @@ public class EscapeThemeService {
         return new EscapeThemesResponse(featured, list);
     }
 
-    /** 머더 미스터리 테마의 사건 id (테마 id → 사건 id). 머더 미스터리 테마가 없으면 읽지 않는다 */
-    private Map<Long, Long> mysteryCases(List<EscapeTheme> themes) {
+    /**
+     * 머더 미스터리 테마의 이 회원이 시작할 수 있는 사건 id (테마 id → 사건 id). 머더 미스터리 테마가 없으면 읽지 않는다.
+     * 공개 전 사건은 관리자 · 테스트 계정에게만 (MysteryService.assertCanPlay 와 같은 기준) — 일반 회원에게는 '준비 중'
+     */
+    private Map<Long, Long> mysteryCases(List<EscapeTheme> themes, Member member) {
         List<Long> ids = themes.stream().filter(t -> t.getKind() == ThemeKind.MYSTERY).map(EscapeTheme::getId).toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
+        boolean tester = member != null && RoomGate.canTest(member);
         return mysteryCaseRepository.findByThemeIdIn(ids).stream()
+                .filter(c -> c.isReleased() || tester)
                 .collect(Collectors.toMap(MysteryCase::getThemeId, MysteryCase::getId, (a, b) -> a));
     }
 
-    /** 머더 미스터리: 부 없이 사건 하나 (공개 여부는 사건을 시작할 때 본다) */
+    /** 머더 미스터리: 부 없이 사건 하나. 시작할 수 없는 사건이면 caseId 가 없다 ('준비 중') */
     private static EscapeThemeResponse mystery(EscapeTheme t, Long caseId) {
         return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getKind(), caseId, t.getTitle(), t.getGenre(),
                 t.getDifficulty(), t.getDescription(), t.getPlannedParts(), List.of());

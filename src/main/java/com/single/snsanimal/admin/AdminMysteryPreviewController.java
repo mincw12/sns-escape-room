@@ -92,6 +92,12 @@ public class AdminMysteryPreviewController {
                 request.getNoteIds());
     }
 
+    @Operation(summary = "체험: 마지막 추리 재도전")
+    @PostMapping("/sessions/{sessionId}/retry")
+    public MysteryActionResponse retry(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId) {
+        return mysteryService.retry(sandbox(me), sessionId);
+    }
+
     @Operation(summary = "체험: 걸린 시간 저장")
     @PutMapping("/sessions/{sessionId}/elapsed")
     public ResponseEntity<Void> elapsed(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,

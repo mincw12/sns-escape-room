@@ -91,12 +91,21 @@ public class MysteryController {
             지금 단계에 고른 것(optionIds)과 증거(clueIds + noteIds, 단계의 evidenceCount 개)를 낸다. 서버가 채점한다.
             틀려도 벌점 없이 다시 낼 수 있다. 맞히면 다음 단계가 열린다 (entry.correct).
             마지막 단계(범인 지목)는 한 번 내면 판이 끝나고 session.ending 이 생긴다 (TRUE 진실 · INSUFFICIENT 증거 부족 · WRONGFUL 누명).
+            증거 부족이면 같은 판에서 한 번 재도전할 수 있다 (POST .../retry).
             MYSTERY_006 형식이 틀림 (이 단계에 없는 것 · 하나만 고르는 단계에 여럿 · 증거 수가 다름 · 갖지 않은 단서)""")
     @PostMapping("/sessions/{sessionId}/deductions")
     public MysteryActionResponse deduce(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
                                         @Valid @RequestBody MysteryDeductionRequest request) {
         return mysteryService.deduce(me.memberId(), sessionId, request.getOptionIds(), request.getClueIds(),
                 request.getNoteIds());
+    }
+
+    @Operation(summary = "마지막 추리 재도전", description = """
+            증거 부족 엔딩으로 끝난 판을 다시 진행 중으로 돌린다 (한 판에 한 번). 단서 · 수첩 · 기록은 그대로, 첫 결과는 판에 남는다.
+            entry 는 없다 (null). MYSTERY_008 증거 부족이 아니거나 이미 재도전함""")
+    @PostMapping("/sessions/{sessionId}/retry")
+    public MysteryActionResponse retry(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId) {
+        return mysteryService.retry(me.memberId(), sessionId);
     }
 
     @Operation(summary = "걸린 시간 저장", description = "화면이 잰 시간 (다른 탭 · 설계도를 보는 동안 멈춤). 줄어들지 않고, 시작부터 지금까지를 넘지 않는다")

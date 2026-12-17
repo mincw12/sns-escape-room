@@ -4,6 +4,8 @@ import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.mystery.dto.MysteryClueResponse;
 import com.single.snsanimal.mystery.dto.MysteryEndingResponse;
+import com.single.snsanimal.mystery.dto.MysteryEvidenceVerdict;
+import com.single.snsanimal.mystery.dto.MysteryPlaceResponse;
 import com.single.snsanimal.mystery.dto.MysteryLogEntry;
 import com.single.snsanimal.mystery.dto.MysteryNoteResponse;
 import com.single.snsanimal.mystery.dto.MysteryNpcResponse;
@@ -37,6 +39,9 @@ import java.util.stream.Collectors;
  *   마지막 단계(범인 지목)는 한 번 내면 끝: 범인 · 증거 맞음 = TRUE, 범인만 맞음 = INSUFFICIENT, 다른 사람 = WRONGFUL
  */
 public final class MysteryPlay {
+
+    /** 재도전한 판에서 첫 지목 줄에 보이는 말 */
+    static final String RETRY_LINE = "증거가 모자랐어요. 증거를 더 모아 마지막 추리를 한 번 더 하기로 했어요.";
 
     private final CaseContent content;
     private final PlaySession session;
@@ -166,6 +171,14 @@ public final class MysteryPlay {
         return SessionEvent.deduction(session.getId(), stage.getStageNo(), answer, kind == EndingKind.TRUE);
     }
 
+    /**
+     * 증거 부족 엔딩 뒤 마지막 추리 재도전 (한 판에 한 번). 첫 결과는 판에 남고, 모은 단서 · 수첩 · 기록은 그대로 이어 간다.
+     * 행동 기록은 더하지 않는다 (교신 기록에서는 첫 지목 줄이 '다시 지목하기로 했다' 로 바뀐다). 안 되면 MYSTERY_008
+     */
+    public void retry() {
+        session.retry();
+    }
+
     private static String join(java.util.Collection<Long> ids) {
         return ids.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
@@ -241,7 +254,26 @@ public final class MysteryPlay {
                 .map(n -> new MysteryNpcResponse(n.getId(), n.getName(), n.getRole())).toList();
         return new MysterySessionResponse(session.getId(), c.getId(), c.getTitle(), c.introLines(), c.getReporterName(),
                 session.getStatus(), stage(), session.getElapsedMs(), stages(), npcs, questions, openLocations(),
-                clues, notes, log, ending());
+                places(visible), clues, notes, log, ending(), session.isRetried());
+    }
+
+    /**
+     * 살펴볼 곳마다 상태. 안 살펴봄 → 살펴봤고 지금 단계에 남은 단서가 있음 → 다 봄 (다음 단계에 새 단서가 열리면 다시 '더 있음').
+     * fresh: 그곳의 첫 단서가 지금 단계(2단계부터)에 열렸고 아직 안 살펴봤다
+     */
+    List<MysteryPlaceResponse> places(Set<Long> visible) {
+        Set<String> reported = events.stream().filter(e -> e.getKind() == EventKind.REPORT)
+                .map(SessionEvent::getLocation).collect(Collectors.toSet());
+        int first = content.stages().isEmpty() ? 1 : content.stages().get(0).getStageNo();
+        return openLocations().stream().map(place -> {
+            List<MysteryClue> here = content.clues().stream()
+                    .filter(c -> place.equals(c.getLocation()) && c.getOpensAtStage() <= stage()).toList();
+            boolean left = here.stream().anyMatch(c -> !visible.contains(c.getId()));
+            PlaceState state = !reported.contains(place) ? PlaceState.UNVISITED : left ? PlaceState.MORE : PlaceState.DONE;
+            int opensAt = here.stream().mapToInt(MysteryClue::getOpensAtStage).min().orElse(first);
+            boolean fresh = state == PlaceState.UNVISITED && stage() > first && opensAt == stage();
+            return new MysteryPlaceResponse(place, state, fresh);
+        }).toList();
     }
 
     /** 방금 한 행동의 기록 한 줄 (NOTE 는 기록에 안 보이니 null) */
@@ -269,8 +301,53 @@ public final class MysteryPlay {
         }
         Optional<MysteryEnding> row = content.endings().stream()
                 .filter(e -> e.getId() != null && e.getId().equals(session.getEndingId())).findFirst();
+        List<MysteryEvidenceVerdict> evidence = session.getEndingKind() == EndingKind.WRONGFUL ? List.of() : finalEvidence();
         return new MysteryEndingResponse(session.getEndingKind(),
-                row.map(MysteryEnding::getTitle).orElse(null), row.map(MysteryEnding::getBody).orElse(null));
+                row.map(MysteryEnding::getTitle).orElse(null), row.map(MysteryEnding::getBody).orElse(null), evidence,
+                session.isRetried(), session.canRetry());
+    }
+
+    /** 재도전한 판의 첫 지목 기록 (그 줄은 '다시 지목하기로 했다' 로 보인다). 없으면 null */
+    private Long firstAccusationId() {
+        if (!session.isRetried()) {
+            return null;
+        }
+        return events.stream()
+                .filter(e -> e.getKind() == EventKind.DEDUCTION && e.getStageNo() == content.lastStageNo())
+                .findFirst().map(SessionEvent::getId).orElse(null);
+    }
+
+    /** 마지막 지목에 낸 증거마다 인정됐는지 (기록된 answer 'o:..|c:..|n:..' 를 다시 읽는다). 판이 끝난 뒤에만 쓴다 */
+    private List<MysteryEvidenceVerdict> finalEvidence() {
+        Optional<MysteryStage> last = content.stage(content.lastStageNo());
+        Optional<SessionEvent> accusation = events.stream()
+                .filter(e -> e.getKind() == EventKind.DEDUCTION && e.getStageNo() == content.lastStageNo())
+                .reduce((a, b) -> b);
+        if (last.isEmpty() || accusation.isEmpty() || accusation.get().getAnswer() == null) {
+            return List.of();
+        }
+        List<Long> accepted = content.acceptedEvidence(last.get());
+        Set<Long> counted = new HashSet<>(); // 같은 근거를 두 번 내면 두 번째는 인정하지 않는다 (판정과 같게)
+        List<MysteryEvidenceVerdict> list = new ArrayList<>();
+        for (String part : accusation.get().getAnswer().split("\\|")) {
+            if (part.length() <= 2 || part.charAt(1) != ':') {
+                continue;
+            }
+            for (String raw : part.substring(2).split(",")) {
+                Long id = Long.valueOf(raw);
+                if (part.charAt(0) == 'c') {
+                    content.clue(id).ifPresent(cl -> list.add(new MysteryEvidenceVerdict("단서 · " + cl.getName(),
+                            accepted.contains(cl.getId()) && counted.add(cl.getId()))));
+                } else if (part.charAt(0) == 'n') {
+                    event(id).ifPresent(note -> event(note.getRefEventId()).ifPresent(talk -> {
+                        Long gained = note.getGainedClueId();
+                        list.add(new MysteryEvidenceVerdict("적은 말 · " + speaker(talk) + " “" + talkLine(talk) + "”",
+                                gained != null && accepted.contains(gained) && counted.add(gained)));
+                    }));
+                }
+            }
+        }
+        return list;
     }
 
     private MysteryLogEntry entry(SessionEvent e, Set<Long> noted) {
@@ -290,6 +367,10 @@ public final class MysteryPlay {
                 Optional<MysteryStage> s = content.stage(e.getStageNo());
                 boolean last = e.getStageNo() >= content.lastStageNo();
                 boolean correct = Boolean.TRUE.equals(e.getCorrect());
+                if (last && e.getId() != null && e.getId().equals(firstAccusationId())) {
+                    yield new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(),
+                            s.map(MysteryStage::getTitle).orElse(null), null, RETRY_LINE, null, false);
+                }
                 yield new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(),
                         s.map(MysteryStage::getTitle).orElse(null), content.mysteryCase().getReporterName(),
                         !last && correct ? s.map(MysteryStage::getSolvedLine).orElse(null) : null,

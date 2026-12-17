@@ -3451,11 +3451,13 @@ textarea:focus {
     gap: 6px;
 }
 
+/* 라벨 전체가 누르는 곳 (44px 이상). 공통 input 의 폭 100% · 높이 44px 가 선택 원에 붙지 않게 아래에서 되돌린다 */
 .mys-choice {
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 8px 10px;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 12px;
     font-size: 14px;
     border: 1px solid var(--color-border);
     border-radius: 8px;
@@ -3472,8 +3474,27 @@ textarea:focus {
     cursor: not-allowed;
 }
 
-.mys-choice input {
-    margin-top: 3px;
+.mys-choice input[type="radio"],
+.mys-choice input[type="checkbox"] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--color-primary);
+    box-shadow: none;
+}
+
+.mys-choice input:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.mys-choice > span {
+    flex: 1;
+    min-width: 0;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
 }
 
 .mys-final-warn {
@@ -3608,4 +3629,292 @@ textarea:focus {
 
 .theme-grid .field[hidden] {
     display: none;
+}
+
+/* ---------- 머더 미스터리 플레이 리뷰 고침 (docs/CLAUDE_THEME2_REVIEW.md P0 · P1) ---------- */
+
+/* 살펴볼 곳: 이름 + 상태 (안 살펴봄 · 더 볼 게 있어요 · 다 살펴봄 · 새로 열림). 색 없이도 글로 구분된다 */
+.mys-place {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-height: 44px;
+    height: auto;
+    padding: 6px 14px;
+    line-height: 1.3;
+    text-align: left;
+}
+
+.mys-place-state {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-muted);
+}
+
+.mys-place.is-more {
+    border-color: var(--color-primary);
+}
+
+.mys-place.is-more .mys-place-state {
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.mys-place.is-done {
+    border-style: dashed;
+}
+
+.mys-place.is-done .mys-place-name::before {
+    content: "✓ ";
+}
+
+.mys-place.is-fresh {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.mys-place.is-fresh .mys-place-state {
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+.mys-tab-badge {
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--color-primary);
+    border-radius: 999px;
+    vertical-align: 1px;
+}
+
+.mys-tab-badge[hidden] {
+    display: none;
+}
+
+/* 단계를 맞혔을 때 알림 (토스트와 따로) */
+.mys-notice {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    background: var(--color-primary-soft);
+    border: 1px solid var(--color-primary);
+    border-radius: 10px;
+}
+
+.mys-notice[hidden] {
+    display: none;
+}
+
+.mys-notice p {
+    margin: 0 0 8px;
+    font-weight: 600;
+}
+
+.mys-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.mys-notice-actions [hidden] {
+    display: none;
+}
+
+/* 증거 보여 주기: 고른 것의 전체 내용 */
+.mys-preview {
+    margin-top: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.mys-preview[hidden] {
+    display: none;
+}
+
+.mys-preview p,
+.mys-ev-body p,
+.mys-dialog-evidence p {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+}
+
+/* 증거 고르기: 한 줄 + 내용 보기 */
+.mys-ev {
+    display: grid;
+    gap: 2px;
+}
+
+.mys-ev-more {
+    margin: 0 0 2px 12px;
+    font-size: 13px;
+}
+
+.mys-ev-more summary {
+    display: inline-block;
+    padding: 4px 0;
+    color: var(--color-primary);
+    cursor: pointer;
+}
+
+.mys-ev-body {
+    padding: 6px 10px;
+    background: var(--color-bg);
+    border-radius: 8px;
+}
+
+.mys-final-guide[hidden] {
+    display: none;
+}
+
+.mys-final-guide p {
+    margin: 0 0 6px;
+}
+
+/* 마지막 지목 확인창 */
+.mys-dialog {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 20px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.mys-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.mys-dialog-evidence {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0 12px;
+    padding-left: 20px;
+    font-size: 14px;
+}
+
+.mys-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* 엔딩: 낸 증거가 인정됐는지 */
+.mys-ending-evidence {
+    margin: 12px 0;
+}
+
+.mys-ending-evidence[hidden] {
+    display: none;
+}
+
+.mys-verdicts {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+}
+
+.mys-verdicts li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    overflow-wrap: anywhere;
+}
+
+.mys-verdict-mark {
+    flex: none;
+    font-weight: 700;
+}
+
+.mys-verdicts .is-accepted .mys-verdict-mark {
+    color: var(--color-success);
+}
+
+.mys-verdicts .is-rejected .mys-verdict-mark {
+    color: var(--color-error);
+}
+
+.mys-ending:focus {
+    outline: none;
+}
+
+/* 수첩: 넓은 화면은 오른쪽 그대로. 좁은 화면은 아래 버튼으로 여는 패널 */
+.mys-notebook-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.mys-nb-close,
+.mys-nb-open {
+    display: none;
+}
+
+@media (max-width: 860px) {
+    .mys-notebook {
+        display: none;
+    }
+
+    .mys-notebook.is-sheet {
+        position: fixed;
+        inset: auto 0 0 0;
+        z-index: 50;
+        display: block;
+        max-height: 85vh;
+        overflow-y: auto;
+        border-radius: var(--radius) var(--radius) 0 0;
+        box-shadow: var(--shadow);
+        overscroll-behavior: contain;
+    }
+
+    .mys-notebook.is-sheet .mys-nb-close {
+        display: inline-block;
+        min-height: 44px;
+    }
+
+    .mys-nb-open {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 40;
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        box-shadow: var(--shadow);
+    }
+
+    .mys-sheet-open .mys-nb-open {
+        display: none;
+    }
+
+    body.mys-sheet-open {
+        overflow: hidden;
+    }
+
+    /* 알림이 수첩 버튼 · 아래쪽 버튼을 가리지 않게 조금 위로 */
+    body:has(.mys-nb-open) .toast-box {
+        bottom: 80px;
+    }
+
+    .mys-wrap {
+        padding-bottom: 72px;
+    }
+}
+
+/* 엔딩 버튼: 링크(a.btn)도 글자를 가운데로 */
+.mys-ending-actions .btn {
+    display: inline-flex;
+    align-items: center;
 }

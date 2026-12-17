@@ -2,7 +2,9 @@ package com.single.snsanimal.mystery;
 
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.mystery.dto.MysteryEvidenceVerdict;
 import com.single.snsanimal.mystery.dto.MysteryLogEntry;
+import com.single.snsanimal.mystery.dto.MysteryPlaceResponse;
 import com.single.snsanimal.mystery.dto.MysterySessionResponse;
 import com.single.snsanimal.mystery.dto.MysteryStageResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * 머더 미스터리 규칙. 실제 사건 대신 만든 예시 사건을 쓴다 (정답 · 대사를 저장소에 남기지 않으려고).
@@ -269,6 +272,150 @@ class MysteryPlayTest {
 
         assertThat(session.getEndingKind()).isEqualTo(EndingKind.INSUFFICIENT);
         assertThat(play.view().getEnding().getTitle()).isEqualTo("증거 부족");
+        // 끝난 뒤에는 낸 증거마다 인정됐는지 알려 준다
+        assertThat(play.view().getEnding().getEvidence())
+                .extracting(MysteryEvidenceVerdict::getLabel, MysteryEvidenceVerdict::getAccepted)
+                .containsExactly(tuple("단서 · 일정표", false), tuple("적은 말 · 요리사 “글쎄요.”", false));
+    }
+
+    /** 범인은 맞히고 증거는 틀려 증거 부족으로 끝낸다 (장갑은 아직 못 찾은 채) */
+    private SessionEvent finishInsufficient() {
+        solveStage1And2();
+        saved(play.report("정원")); // 발자국
+        return saved(play.deduce(List.of(301L), List.of(1L, 2L), null, NOW));
+    }
+
+    @Test
+    void 증거_부족이면_같은_판에서_마지막_추리를_한_번_더_하고_첫_결과는_남는다() {
+        SessionEvent note = saved(play.note(saved(play.ask(40L, 50L)).getId())); // 1단계에서만 들을 수 있는 말
+        SessionEvent first = finishInsufficient();
+        assertThat(play.view().getEnding().getCanRetry()).isTrue();
+
+        play.retry();
+
+        assertThat(session.isPlaying()).isTrue();
+        assertThat(session.getCurrentStage()).isEqualTo(3);
+        assertThat(session.getFirstEndingKind()).isEqualTo(EndingKind.INSUFFICIENT);
+        assertThat(session.getFirstFinishedAt()).isEqualTo(NOW);
+        assertThat(session.getEndingKind()).isNull();
+        MysterySessionResponse view = play.view();
+        assertThat(view.getEnding()).isNull();
+        assertThat(view.getRetried()).isTrue();
+        assertThat(view.getClues()).extracting("name").containsExactly("일정표", "발자국"); // 모은 것은 그대로
+        assertThat(play.entry(first).getLine()).isEqualTo(MysteryPlay.RETRY_LINE);
+
+        // 증거를 더 모아 다시 지목
+        saved(play.report("정원")); // 장갑
+        SessionEvent again = saved(play.deduce(List.of(301L), List.of(3L), List.of(note.getId()), NOW.plusMinutes(5)));
+
+        assertThat(session.getEndingKind()).isEqualTo(EndingKind.TRUE);
+        assertThat(session.getFinishedAt()).isEqualTo(NOW.plusMinutes(5));
+        assertThat(session.getFirstEndingKind()).isEqualTo(EndingKind.INSUFFICIENT);
+        assertThat(play.view().getEnding().getRetried()).isTrue();
+        assertThat(play.view().getEnding().getCanRetry()).isFalse();
+        assertThat(play.view().getEnding().getEvidence()).extracting(MysteryEvidenceVerdict::getAccepted)
+                .containsExactly(true, true); // 두 번째 지목의 증거
+        assertThat(play.entry(again).getLine()).isNull(); // 두 번째 지목은 엔딩으로 알린다
+    }
+
+    @Test
+    void 재도전은_한_번뿐이고_증거_부족일_때만_된다() {
+        finishInsufficient();
+        play.retry();
+        assertError(play::retry, ErrorCode.MYSTERY_RETRY_NOT_AVAILABLE); // 진행 중
+
+        saved(play.deduce(List.of(301L), List.of(1L, 2L), null, NOW)); // 또 증거 부족
+
+        assertThat(session.getEndingKind()).isEqualTo(EndingKind.INSUFFICIENT);
+        assertThat(play.view().getEnding().getCanRetry()).isFalse();
+        assertError(play::retry, ErrorCode.MYSTERY_RETRY_NOT_AVAILABLE);
+    }
+
+    @Test
+    void 진실이나_누명_엔딩은_재도전할_수_없다() {
+        solveStage1And2();
+        saved(play.deduce(List.of(302L), List.of(1L), List.of(saved(play.note(saved(play.ask(41L, 50L)).getId())).getId()), NOW));
+
+        assertThat(play.view().getEnding().getCanRetry()).isFalse();
+        assertError(play::retry, ErrorCode.MYSTERY_RETRY_NOT_AVAILABLE);
+    }
+
+    @Test
+    void 진실_엔딩에는_낸_증거가_모두_인정됐다고_나온다() {
+        SessionEvent note = saved(play.note(saved(play.ask(40L, 50L)).getId()));
+        solveStage1And2();
+        saved(play.report("정원"));
+        saved(play.report("정원"));
+
+        saved(play.deduce(List.of(301L), List.of(3L), List.of(note.getId()), NOW));
+
+        assertThat(play.view().getEnding().getEvidence()).extracting(MysteryEvidenceVerdict::getAccepted)
+                .containsExactly(true, true);
+    }
+
+    @Test
+    void 같은_근거를_두_번_내면_두_번째는_인정되지_않았다고_나온다() {
+        solveStage1And2();
+        saved(play.report("정원"));
+        saved(play.report("정원"));
+
+        saved(play.deduce(List.of(301L), List.of(3L, 3L), null, NOW));
+
+        assertThat(play.view().getEnding().getEvidence()).extracting(MysteryEvidenceVerdict::getAccepted)
+                .containsExactly(true, false);
+    }
+
+    @Test
+    void 누명_엔딩에서는_증거의_정오를_알려_주지_않는다() {
+        solveStage1And2();
+        saved(play.report("정원"));
+        saved(play.report("정원"));
+
+        saved(play.deduce(List.of(302L), List.of(3L, 1L), null, NOW));
+
+        assertThat(play.view().getEnding().getEvidence()).isEmpty();
+    }
+
+    @Test
+    void 살펴볼_곳은_안_살펴봄_더_있음_다_봄으로_보이고_다음_단계에_새로_열린_곳을_알린다() {
+        assertThat(play.view().getPlaces()).extracting(MysteryPlaceResponse::getName, MysteryPlaceResponse::getState,
+                MysteryPlaceResponse::getFresh).containsExactly(
+                tuple("정원", PlaceState.UNVISITED, false), tuple("부엌", PlaceState.UNVISITED, false));
+
+        saved(play.report("정원"));
+        assertThat(play.view().getPlaces()).extracting(MysteryPlaceResponse::getState)
+                .containsExactly(PlaceState.DONE, PlaceState.UNVISITED); // 장갑은 2단계부터라 지금은 다 봄
+        // 남은 단서의 이름 · 수는 내려가지 않는다
+        assertThat(play.view().toString()).doesNotContain("장갑");
+
+        saved(play.deduce(List.of(101L), null, null, NOW));
+        assertThat(play.view().getPlaces()).extracting(MysteryPlaceResponse::getState)
+                .containsExactly(PlaceState.MORE, PlaceState.UNVISITED); // 2단계에 장갑이 열림
+        assertThat(play.view().getPlaces()).extracting(MysteryPlaceResponse::getFresh)
+                .containsExactly(false, false); // 첫 단서가 1단계부터 열린 곳은 새 곳이 아니다
+
+        saved(play.report("정원"));
+        assertThat(play.view().getPlaces().get(0).getState()).isEqualTo(PlaceState.DONE);
+    }
+
+    @Test
+    void 이번_단계에_처음_열린_곳은_살펴보기_전까지_새_곳으로_보인다() {
+        List<MysteryClue> clues = new java.util.ArrayList<>(content.clues());
+        clues.add(id(MysteryClue.found(1L, 6, "열쇠 구멍", "긁힌 자국", "서재", "긁혔어요.", 2), 6L));
+        content = new CaseContent(content.mysteryCase(), content.stages(),
+                content.stages().stream().flatMap(st -> content.options(st).stream()).toList(),
+                List.of(MysteryStageEvidence.of(30L, 3L), MysteryStageEvidence.of(30L, 5L)),
+                content.npcs(), clues, content.questions(), content.dialogues(), content.endings());
+        play = new MysteryPlay(content, session, List.of());
+
+        assertThat(play.view().getPlaces()).extracting(MysteryPlaceResponse::getName).containsExactly("정원", "부엌");
+        saved(play.deduce(List.of(101L), null, null, NOW));
+        MysteryPlaceResponse study = play.view().getPlaces().get(2);
+        assertThat(study.getName()).isEqualTo("서재");
+        assertThat(study.getFresh()).isTrue();
+
+        saved(play.report("서재"));
+        assertThat(play.view().getPlaces().get(2).getFresh()).isFalse();
     }
 
     @Test

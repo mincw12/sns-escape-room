@@ -8,6 +8,8 @@ import com.single.snsanimal.escape.dto.PartStatus;
 import com.single.snsanimal.escape.dto.StageState;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
+import com.single.snsanimal.mystery.MysteryCase;
+import com.single.snsanimal.mystery.MysteryCaseRepository;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
@@ -45,6 +47,7 @@ class EscapeThemeServiceTest {
     @Mock StageRepository stageRepository;
     @Mock StageProgressRepository stageProgressRepository;
     @Mock MemberRepository memberRepository;
+    @Mock MysteryCaseRepository mysteryCaseRepository;
     @InjectMocks EscapeThemeService service;
 
     private final Member me = Member.signup("user1", "user1@test.local", "hash", "user1");
@@ -200,6 +203,46 @@ class EscapeThemeServiceTest {
 
         assertThat(first.getPreparing()).isTrue();
         assertThat(first.getClosed()).isFalse();
+    }
+
+    // ---------------------------------------------------------------- 머더 미스터리 (시작 가능 여부 = MysteryService 와 같은 기준)
+
+    private Long mysteryCaseIdFor(Member viewer, boolean released) {
+        EscapeTheme t = theme(1);
+        ReflectionTestUtils.setField(t, "kind", ThemeKind.MYSTERY);
+        given(themeRepository.findAllByOrderByDisplayOrderAscIdAsc()).willReturn(List.of(t));
+        givenParts();
+        given(memberRepository.findById(1L)).willReturn(Optional.ofNullable(viewer));
+        MysteryCase c = MysteryCase.of(1L, "예시 사건", "소개", "보고자", "없음", released);
+        ReflectionTestUtils.setField(c, "id", 9L);
+        given(mysteryCaseRepository.findByThemeIdIn(List.of(1L))).willReturn(List.of(c));
+        return themesWith().getThemes().get(0).getMysteryCaseId();
+    }
+
+    @Test
+    void 공개_전_사건은_일반_회원에게_준비_중이라_사건_id_를_주지_않는다() {
+        assertThat(mysteryCaseIdFor(Member.signup("user2", "user2@example.com", "hash", "user2"), false)).isNull();
+    }
+
+    @Test
+    void 공개_전_사건도_테스트_계정에게는_시작할_수_있게_준다() {
+        assertThat(mysteryCaseIdFor(me, false)).isEqualTo(9L); // user1@test.local
+    }
+
+    @Test
+    void 공개된_사건은_누구나_시작한다() {
+        assertThat(mysteryCaseIdFor(Member.signup("user2", "user2@example.com", "hash", "user2"), true)).isEqualTo(9L);
+    }
+
+    @Test
+    void 사건이_없는_머더_미스터리_테마는_준비_중() {
+        EscapeTheme t = theme(1);
+        ReflectionTestUtils.setField(t, "kind", ThemeKind.MYSTERY);
+        given(themeRepository.findAllByOrderByDisplayOrderAscIdAsc()).willReturn(List.of(t));
+        givenParts();
+        given(mysteryCaseRepository.findByThemeIdIn(List.of(1L))).willReturn(List.of());
+
+        assertThat(themesWith().getThemes().get(0).getMysteryCaseId()).isNull();
     }
 
     @Test

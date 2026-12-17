@@ -44,12 +44,21 @@
             <ol class="mys-stages" id="mys-stages" aria-label="추리 단계"></ol>
 
             <!-- 엔딩 (끝난 판만) -->
-            <section class="mys-ending" id="mys-ending" hidden aria-labelledby="mys-ending-title">
+            <section class="mys-ending" id="mys-ending" tabindex="-1" hidden aria-labelledby="mys-ending-title">
                 <p class="mys-ending-kind" id="mys-ending-kind"></p>
                 <h2 class="board-title" id="mys-ending-title"></h2>
                 <div class="mys-ending-body" id="mys-ending-body"></div>
+                <!-- 범인을 맞혔을 때만: 낸 증거마다 인정됐는지 (누명이면 서버가 보내지 않는다) -->
+                <div class="mys-ending-evidence" id="mys-ending-evidence" hidden>
+                    <h3 class="mys-sub">낸 증거</h3>
+                    <ul class="mys-verdicts" id="mys-ending-verdicts"></ul>
+                    <p class="hint" id="mys-ending-advice"></p>
+                </div>
                 <p class="hint" id="mys-ending-time"></p>
+                <!-- 증거 부족이고 아직 재도전하지 않았을 때만: 같은 판에서 마지막 추리를 한 번 더 -->
+                <p class="hint" id="mys-retry-hint" hidden>모은 단서와 수첩은 그대로 두고, 증거를 더 모아 마지막 추리를 한 번 더 할 수 있어요. 이번 결과는 기록에 남아요.</p>
                 <div class="mys-ending-actions">
+                    <button type="button" class="btn btn-primary" id="mys-retry" hidden>마지막 추리 한 번 더 하기</button>
                     <button type="button" class="btn btn-primary" id="mys-again">처음부터 다시</button>
                     <a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a>
                 </div>
@@ -66,12 +75,21 @@
 
                     <section class="mys-panel mys-actions" id="mys-actions" aria-label="행동">
                         <div class="mys-tabs" role="tablist" aria-label="행동 고르기">
-                            <button type="button" role="tab" class="mys-tab" id="tab-report" aria-controls="pane-report" aria-selected="true">현장 보고</button>
+                            <button type="button" role="tab" class="mys-tab" id="tab-report" aria-controls="pane-report" aria-selected="true">현장 보고<span class="mys-tab-badge" id="tab-report-new" hidden>새 곳</span></button>
                             <button type="button" role="tab" class="mys-tab" id="tab-talk" aria-controls="pane-talk" aria-selected="false" tabindex="-1">심문</button>
                             <button type="button" role="tab" class="mys-tab" id="tab-deduce" aria-controls="pane-deduce" aria-selected="false" tabindex="-1">추리</button>
                         </div>
 
-                        <!-- 현장 보고: 살펴볼 곳 -->
+                        <!-- 단계를 맞혔을 때 알림 (새로 열린 곳이 있으면 현장 보고로 바로) -->
+                        <div class="mys-notice" id="mys-notice" role="status" hidden>
+                            <p id="mys-notice-text"></p>
+                            <div class="mys-notice-actions">
+                                <button type="button" class="btn btn-secondary" id="mys-notice-go" hidden>새로 열린 곳 살펴보기</button>
+                                <button type="button" class="btn-text" id="mys-notice-close">닫기</button>
+                            </div>
+                        </div>
+
+                        <!-- 현장 보고: 살펴볼 곳 (안 봄 · 더 있음 · 다 봄 · 새 곳) -->
                         <div class="mys-pane" role="tabpanel" id="pane-report" aria-labelledby="tab-report">
                             <p class="hint" id="report-hint"></p>
                             <div class="mys-chips" id="report-places"></div>
@@ -90,9 +108,11 @@
                                 <form class="mys-show" id="show-form" novalidate>
                                     <label class="mys-label" for="show-select">증거 보여 주기</label>
                                     <div class="row">
-                                        <select id="show-select"></select>
+                                        <select id="show-select" aria-describedby="show-preview"></select>
                                         <button type="submit" class="btn btn-secondary" id="show-submit">보여 주기</button>
                                     </div>
+                                    <!-- 고른 것의 전체 내용 (목록에서는 길면 잘리므로) -->
+                                    <div class="mys-preview" id="show-preview" hidden></div>
                                 </form>
                             </div>
                         </div>
@@ -109,18 +129,40 @@
                                     <legend class="mys-label" id="deduce-evidence-label"></legend>
                                     <div class="mys-options" id="deduce-evidence"></div>
                                 </fieldset>
-                                <p class="hint mys-final-warn" id="deduce-final" hidden>⚠ 마지막 지목은 한 번만 할 수 있어요.</p>
+                                <div class="mys-final-guide" id="deduce-final" hidden>
+                                    <p class="mys-final-warn" id="deduce-final-warn">⚠ 마지막 지목은 한 번만 할 수 있어요.</p>
+                                    <p class="hint">증거는 하나하나가 <b>이 사람이 범인</b>이라는 걸 뒷받침해야 해요.
+                                        누군가 거짓말을 했다는 것만으로는 범행의 증거가 되지 않아요.
+                                        두 증거는 서로 다른 사실을 보여 줘야 해요 (같은 근거를 두 번 내면 하나로 쳐요).</p>
+                                </div>
                                 <button type="submit" class="btn btn-primary" id="deduce-submit">추리 내기</button>
                             </form>
+
+                            <!-- 마지막 지목 확인: 고른 사람과 증거 전체 내용 -->
+                            <dialog class="mys-dialog" id="deduce-confirm" aria-labelledby="deduce-confirm-title">
+                                <form method="dialog">
+                                    <h2 class="section-title" id="deduce-confirm-title">이대로 지목할까요?</h2>
+                                    <p class="mys-dialog-who">지목: <b id="deduce-confirm-who"></b></p>
+                                    <ol class="mys-dialog-evidence" id="deduce-confirm-evidence"></ol>
+                                    <p class="mys-final-warn" id="deduce-confirm-warn">지목은 한 번만 할 수 있고, 내면 바로 엔딩이에요.</p>
+                                    <div class="mys-dialog-actions">
+                                        <button type="submit" class="btn btn-secondary" value="cancel" autofocus>다시 볼게요</button>
+                                        <button type="submit" class="btn btn-primary" value="ok">지목하기</button>
+                                    </div>
+                                </form>
+                            </dialog>
                         </div>
 
                         <p class="message" id="mys-message" role="status"></p>
                     </section>
                 </div>
 
-                <!-- 오른쪽: 수첩 -->
-                <aside class="mys-panel mys-notebook" aria-labelledby="mys-notebook-title">
-                    <h2 class="section-title" id="mys-notebook-title">수첩</h2>
+                <!-- 오른쪽: 수첩 (좁은 화면에서는 아래 '수첩' 버튼으로 여는 패널. 닫으면 보던 자리 그대로) -->
+                <aside class="mys-panel mys-notebook" id="mys-notebook" aria-labelledby="mys-notebook-title">
+                    <div class="mys-notebook-head">
+                        <h2 class="section-title" id="mys-notebook-title">수첩</h2>
+                        <button type="button" class="btn-text mys-nb-close" id="mys-nb-close">닫기</button>
+                    </div>
                     <h3 class="mys-sub">단서</h3>
                     <ul class="mys-notes" id="nb-clues"></ul>
                     <p class="hint" id="nb-clues-empty">아직 찾은 단서가 없어요.</p>
@@ -131,6 +173,10 @@
                     <ul class="mys-people" id="nb-npcs"></ul>
                 </aside>
             </div>
+
+            <!-- 좁은 화면 전용: 수첩 열기 -->
+            <button type="button" class="btn btn-primary mys-nb-open" id="mys-nb-open"
+                    aria-controls="mys-notebook" aria-expanded="false">📓 수첩</button>
         </section>
     </div>
 </main>

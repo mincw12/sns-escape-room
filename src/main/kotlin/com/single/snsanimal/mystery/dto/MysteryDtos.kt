@@ -2,6 +2,7 @@ package com.single.snsanimal.mystery.dto
 
 import com.single.snsanimal.mystery.EndingKind
 import com.single.snsanimal.mystery.EventKind
+import com.single.snsanimal.mystery.PlaceState
 import com.single.snsanimal.mystery.SessionStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Min
@@ -32,6 +33,8 @@ data class MysterySessionResponse(
     val questions: List<MysteryQuestionResponse>,
     /** 지금 살펴볼 수 있는 곳 */
     val locations: List<String>,
+    /** 살펴볼 곳마다 상태 (locations 와 같은 순서) */
+    val places: List<MysteryPlaceResponse>,
     /** 수첩의 단서 (처음부터 있던 것 + 현장에서 찾은 것) */
     val clues: List<MysteryClueResponse>,
     /** 수첩에 적어 둔 말 */
@@ -40,6 +43,8 @@ data class MysterySessionResponse(
     val log: List<MysteryLogEntry>,
     /** 끝났을 때만 */
     val ending: MysteryEndingResponse?,
+    /** 증거 부족 뒤 마지막 추리를 다시 하는 중이거나 다시 했던 판 (이번 지목이 진짜 마지막) */
+    val retried: Boolean,
 )
 
 /**
@@ -86,7 +91,27 @@ data class MysteryLogEntry(
     val noted: Boolean,
 )
 
-data class MysteryEndingResponse(val kind: EndingKind, val title: String?, val body: String?)
+/**
+ * 살펴볼 곳. state = 안 살펴봄 / 더 볼 게 있음 / 지금은 다 봄 (남은 단서 수 · 내용은 보내지 않는다).
+ * fresh = 이번 단계에 새로 열렸고 아직 안 살펴본 곳 (살펴보면 꺼진다)
+ */
+data class MysteryPlaceResponse(val name: String, val state: PlaceState, val fresh: Boolean)
+
+/**
+ * 끝난 판의 엔딩. evidence = 마지막 지목에 낸 증거마다 인정됐는지 (범인을 맞혔을 때만. 누명이면 비운다 — 다음 판의 답이 되므로)
+ * retried = 재도전해서 받은 엔딩, canRetry = 증거 부족이고 아직 재도전하지 않아 마지막 추리를 한 번 더 할 수 있다
+ */
+data class MysteryEndingResponse(
+    val kind: EndingKind,
+    val title: String?,
+    val body: String?,
+    val evidence: List<MysteryEvidenceVerdict>,
+    val retried: Boolean,
+    val canRetry: Boolean,
+)
+
+/** 마지막 지목에 낸 증거 하나: 단서 이름 또는 적은 말, 그리고 증거로 인정됐는지 */
+data class MysteryEvidenceVerdict(val label: String, val accepted: Boolean)
 
 /** 행동 결과: 이번 행동의 기록 한 줄(없으면 null) + 바뀐 판 전체 */
 data class MysteryActionResponse(

@@ -57,6 +57,13 @@ public class PlaySession extends BaseTimeEntity {
 
     private LocalDateTime finishedAt;
 
+    /** 재도전 전의 첫 결과 (V19). null 이면 재도전하지 않은 판 */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private EndingKind firstEndingKind;
+
+    private LocalDateTime firstFinishedAt;
+
     public static PlaySession start(Long caseId, Long memberId) {
         PlaySession s = new PlaySession();
         s.caseId = caseId;
@@ -88,6 +95,28 @@ public class PlaySession extends BaseTimeEntity {
         this.endingKind = kind;
         this.endingId = endingId;
         this.finishedAt = now;
+    }
+
+    public boolean isRetried() {
+        return firstEndingKind != null;
+    }
+
+    /** 증거 부족으로 끝났고 아직 재도전하지 않았으면 마지막 추리를 한 번 더 할 수 있다 */
+    public boolean canRetry() {
+        return status == SessionStatus.FINISHED && endingKind == EndingKind.INSUFFICIENT && !isRetried();
+    }
+
+    /** 마지막 추리 재도전: 첫 결과를 남기고 다시 진행 중으로 (단계는 마지막 단계 그대로). 안 되면 MYSTERY_008 */
+    void retry() {
+        if (!canRetry()) {
+            throw new BusinessException(ErrorCode.MYSTERY_RETRY_NOT_AVAILABLE);
+        }
+        this.firstEndingKind = endingKind;
+        this.firstFinishedAt = finishedAt;
+        this.status = SessionStatus.PLAYING;
+        this.endingKind = null;
+        this.endingId = null;
+        this.finishedAt = null;
     }
 
     /** 처음부터 다시 하려고 버린다 */

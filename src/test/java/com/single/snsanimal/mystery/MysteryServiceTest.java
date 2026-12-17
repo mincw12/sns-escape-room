@@ -122,6 +122,43 @@ class MysteryServiceTest {
     }
 
     @Test
+    void 증거_부족으로_끝난_판은_다시_열어도_그_판이라_재도전할_수_있고_다른_엔딩은_새_판() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(content(c));
+        PlaySession insufficient = id(PlaySession.start(1L, 7L), 400L);
+        ReflectionTestUtils.setField(insufficient, "status", SessionStatus.FINISHED);
+        ReflectionTestUtils.setField(insufficient, "endingKind", EndingKind.INSUFFICIENT);
+        given(sessionRepository.findFirstByMemberIdAndCaseIdOrderByIdDesc(7L, 1L)).willReturn(Optional.of(insufficient));
+        given(eventRepository.findBySessionIdOrderByIdAsc(400L)).willReturn(List.of());
+
+        MysterySessionResponse reopened = service.start(7L, 1L, false);
+
+        assertThat(reopened.getSessionId()).isEqualTo(400L);
+        assertThat(reopened.getEnding().getCanRetry()).isTrue();
+        verify(sessionRepository, never()).save(any());
+
+        // 진실 엔딩이면 다시 열 때 새 판
+        ReflectionTestUtils.setField(insufficient, "endingKind", EndingKind.TRUE);
+        given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 401L));
+        assertThat(service.start(7L, 1L, false).getSessionId()).isEqualTo(401L);
+    }
+
+    @Test
+    void 재도전하면_진행_중으로_돌아가고_두_번은_안_된다() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(content(c));
+        PlaySession session = id(PlaySession.start(1L, 7L), 400L);
+        ReflectionTestUtils.setField(session, "status", SessionStatus.FINISHED);
+        ReflectionTestUtils.setField(session, "endingKind", EndingKind.INSUFFICIENT);
+        given(sessionRepository.findByIdAndMemberId(400L, 7L)).willReturn(Optional.of(session));
+        given(eventRepository.findBySessionIdOrderByIdAsc(400L)).willReturn(List.of());
+
+        assertThat(service.retry(7L, 400L).getSession().getStatus()).isEqualTo(SessionStatus.PLAYING);
+        assertThatThrownBy(() -> service.retry(7L, 400L)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_RETRY_NOT_AVAILABLE);
+    }
+
+    @Test
     void 행동은_저장하고_기록_한_줄과_바뀐_판을_돌려준다() {
         MysteryCase c = givenCase(true);
         given(contentLoader.load(c)).willReturn(content(c));

@@ -33,7 +33,10 @@ public class MysteryService {
     private final MemberRepository memberRepository;
     private final Clock clock;
 
-    /** 이어 하기: 진행 중인 판이 있으면 그 판. restart 면 그 판을 버리고 새로 */
+    /**
+     * 이어 하기: 진행 중인 판이 있으면 그 판. 없어도 마지막 판이 증거 부족이라 재도전할 수 있으면 그 판 (엔딩 화면 그대로 —
+     * 새로고침해도 재도전 기회를 잃지 않게). 그 밖에는 새 판. restart 면 진행 중인 판을 버리고 새로
+     */
     public MysterySessionResponse start(Long memberId, Long caseId, boolean restart) {
         MysteryCase mysteryCase = caseRepository.findById(caseId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
@@ -47,6 +50,13 @@ public class MysteryService {
                 .orElse(null);
         if (playing != null && !restart) {
             return new MysteryPlay(content, playing, eventRepository.findBySessionIdOrderByIdAsc(playing.getId())).view();
+        }
+        if (playing == null && !restart) {
+            PlaySession retryable = sessionRepository.findFirstByMemberIdAndCaseIdOrderByIdDesc(memberId, caseId)
+                    .filter(PlaySession::canRetry).orElse(null);
+            if (retryable != null) {
+                return new MysteryPlay(content, retryable, eventRepository.findBySessionIdOrderByIdAsc(retryable.getId())).view();
+            }
         }
         if (playing != null) {
             playing.abandon();
@@ -80,6 +90,13 @@ public class MysteryService {
                                         List<Long> noteIds) {
         LocalDateTime now = LocalDateTime.now(clock);
         return act(memberId, sessionId, play -> play.deduce(optionIds, clueIds, noteIds, now));
+    }
+
+    /** 증거 부족 엔딩 뒤 마지막 추리 재도전 (한 판에 한 번, 첫 결과는 판에 남는다). 안 되면 MYSTERY_008 */
+    public MysteryActionResponse retry(Long memberId, Long sessionId) {
+        MysteryPlay play = load(memberId, sessionId);
+        play.retry();
+        return new MysteryActionResponse(null, play.view());
     }
 
     /** 화면이 잰 걸린 시간 (끝난 판은 그대로) */

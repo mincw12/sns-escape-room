@@ -208,26 +208,69 @@
         }
         const kind = KIND_TEXT[s.ending.kind] || { label: '', title: '' };
         box.className = `mys-ending is-${s.ending.kind.toLowerCase()}`;
-        $('mys-ending-kind').textContent = kind.label;
+        $('mys-ending-kind').textContent = s.ending.retried ? `재도전 · ${kind.label}` : kind.label;
+        $('mys-retry').hidden = !s.ending.canRetry;
+        $('mys-retry-hint').hidden = !s.ending.canRetry;
+        // 재도전할 수 있으면 그게 먼저 (처음부터 다시는 버금 버튼으로)
+        $('mys-again').className = `btn ${s.ending.canRetry ? 'btn-secondary' : 'btn-primary'}`;
         $('mys-ending-title').textContent = s.ending.title || kind.title;
         $('mys-ending-body').replaceChildren(...(s.ending.body || '').split(/\r?\n/).filter((p) => p.trim()).map((p) => el('p', '', p)));
+        renderVerdicts(s.ending);
         $('mys-ending-time').textContent = `걸린 시간 ${format(s.elapsedMs)}`;
         box.hidden = false;
     }
 
+    /** 범인을 맞혔을 때 낸 증거마다 인정됐는지. 증거 부족이면 무엇이 모자랐는지 한 줄 */
+    function renderVerdicts(ending) {
+        const list = ending.evidence || [];
+        $('mys-ending-evidence').hidden = list.length === 0;
+        $('mys-ending-verdicts').replaceChildren(...list.map((v) => {
+            const li = el('li', v.accepted ? 'is-accepted' : 'is-rejected');
+            li.append(el('span', 'mys-verdict-mark', v.accepted ? '✓ 인정' : '✗ 인정 안 됨'), el('span', '', v.label));
+            return li;
+        }));
+        const rejected = list.filter((v) => !v.accepted).length;
+        $('mys-ending-advice').textContent = ending.kind === 'INSUFFICIENT' && rejected
+            ? `증거 ${rejected}개가 범행을 뒷받침하지 못했어요. 이 사람만 할 수 있었던 일, 또는 범인만 알 수 있었던 사실을 보여 주는 증거가 필요해요.`
+            : '';
+    }
+
     // ---------------------------------------------------------------- 현장 보고
 
+    // 살펴볼 곳의 상태 (서버가 계산한다. 남은 단서 수는 모른다)
+    const PLACE_TEXT = { UNVISITED: '안 살펴봄', MORE: '더 볼 게 있어요', DONE: '다 살펴봄' };
+
     function renderReport() {
-        $('report-hint').textContent = s.locations.length
-            ? `${s.reporterName}에게 살펴볼 곳을 알려 주세요.`
+        const places = s.places || s.locations.map((name) => ({ name, state: 'UNVISITED', fresh: false }));
+        $('report-hint').textContent = places.length
+            ? `${s.reporterName}에게 살펴볼 곳을 알려 주세요. 한 곳을 여러 번 살펴야 할 때도 있어요.`
             : '지금 살펴볼 곳이 없어요.';
-        $('report-places').replaceChildren(...s.locations.map((loc) => {
-            const b = el('button', 'btn btn-secondary mys-chip', loc);
+        $('report-places').replaceChildren(...places.map((p) => {
+            const b = el('button', `btn btn-secondary mys-chip mys-place is-${p.state.toLowerCase()}${p.fresh ? ' is-fresh' : ''}`);
             b.type = 'button';
-            b.dataset.place = loc;
+            b.dataset.place = p.name;
+            b.append(el('span', 'mys-place-name', p.name),
+                el('small', 'mys-place-state', p.fresh ? '새로 열림' : PLACE_TEXT[p.state] || ''));
             return b;
         }));
+        $('tab-report-new').hidden = !places.some((p) => p.fresh);
     }
+
+    /** 단계를 맞혔을 때: 결과와 새로 열린 곳 (다른 알림과 섞이지 않게 따로) */
+    function stageNotice(stageNo) {
+        const fresh = (s.places || []).filter((p) => p.fresh).map((p) => p.name);
+        $('mys-notice-text').textContent = `${stageNo}단계 추리가 맞았어요. 다음 단계가 열렸어요.`
+            + (fresh.length ? ` 새로 살펴볼 곳: ${fresh.join(', ')}` : '');
+        $('mys-notice-go').hidden = fresh.length === 0;
+        $('mys-notice').hidden = false;
+    }
+
+    $('mys-notice-close').addEventListener('click', () => { $('mys-notice').hidden = true; });
+    $('mys-notice-go').addEventListener('click', () => {
+        $('mys-notice').hidden = true;
+        selectTab('report', true);
+        $('mys-actions').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
 
     // ---------------------------------------------------------------- 심문
 
@@ -254,7 +297,39 @@
         select.replaceChildren(...opts);
         if ([...select.options].some((o) => o.value === keep)) select.value = keep;
         $('show-submit').disabled = opts.length === 1;
+        showPreview();
     }
+
+    /** 수첩 항목('c:단서id' / 'n:메모id')의 전체 내용 { title, body } */
+    function evidenceInfo(value) {
+        const [type, raw] = String(value || '').split(':');
+        const id = Number(raw);
+        if (type === 'c') {
+            const c = s.clues.find((x) => x.id === id);
+            return c && { title: `단서 · ${c.name}${c.location ? ` (${c.location})` : ''}`, body: c.body };
+        }
+        if (type === 'n') {
+            const n = s.notes.find((x) => x.id === id);
+            return n && { title: `적은 말 · ${n.speaker || ''}`, body: `“${n.line || ''}”` };
+        }
+        return null;
+    }
+
+    function infoBlock(info) {
+        const frag = document.createDocumentFragment();
+        frag.append(el('b', '', info.title));
+        (info.body || '').split(/\r?\n/).forEach((line) => frag.append(el('p', '', line)));
+        return frag;
+    }
+
+    function showPreview() {
+        const box = $('show-preview');
+        const info = evidenceInfo($('show-select').value);
+        box.hidden = !info;
+        box.replaceChildren(...(info ? [infoBlock(info)] : []));
+    }
+
+    $('show-select').addEventListener('change', showPreview);
 
     function option(value, text) {
         const o = el('option', '', text);
@@ -271,7 +346,8 @@
     function updateSuggest() {
         const typed = $('ask-input').value;
         const list = $('ask-suggest');
-        suggestions = Keywords.match(typed, s.questions);
+        // 한 글자 낱말('비')은 낱말 그대로이거나 조사만 붙었을 때만 (비밀 · 예비 에 날씨 질문이 뜨지 않게)
+        suggestions = Keywords.match(typed, s.questions, { strictShort: true });
         active = suggestions.length ? 0 : -1;
         const items = suggestions.map((q, i) => {
             const li = el('li', 'chat-suggest-item', q.text);
@@ -319,8 +395,12 @@
         }
         form.hidden = false;
         // 다른 행동(질문 · 보고)으로 다시 그려도 고르던 것은 남긴다. 단계가 바뀌면 비운다
-        const keep = form.dataset.stage === String(st.stageNo)
+        const same = form.dataset.stage === String(st.stageNo);
+        const keep = same
             ? new Set([...form.querySelectorAll('input:checked')].map((i) => `${i.name}=${i.value}`)) : new Set();
+        const opened = same
+            ? new Set([...form.querySelectorAll('.mys-ev details[open]')].map((d) => d.closest('.mys-ev').querySelector('input').value))
+            : new Set();
         form.dataset.stage = st.stageNo;
         $('deduce-question').textContent = `${st.stageNo}단계 · ${st.title}${st.question ? ` — ${st.question}` : ''}`;
         $('deduce-options-label').textContent = st.multiple ? '고르기 (여럿 고를 수 있어요)' : '고르기 (하나)';
@@ -330,14 +410,24 @@
         const need = st.evidenceCount;
         $('deduce-evidence-box').hidden = need === 0;
         $('deduce-evidence-label').textContent = `증거 ${need}개 고르기 (수첩에서)`;
+        // 고르는 줄은 짧게, 전체 내용은 '내용 보기' 로 펼친다 (펼쳐도 고른 것은 바뀌지 않는다)
         const ev = [
-            ...s.clues.map((c) => choice('checkbox', 'deduce-evidence', `c:${c.id}`, `단서 · ${c.name}`)),
-            ...s.notes.map((n) => choice('checkbox', 'deduce-evidence', `n:${n.id}`, `적은 말 · ${n.speaker || ''} “${short(n.line, 40)}”`)),
+            ...s.clues.map((c) => evidenceChoice(`c:${c.id}`, `단서 · ${c.name}`)),
+            ...s.notes.map((n) => evidenceChoice(`n:${n.id}`, `적은 말 · ${n.speaker || ''} “${short(n.line, 40)}”`)),
         ];
         $('deduce-evidence').replaceChildren(...(ev.length ? ev : [el('p', 'hint', '수첩이 비어 있어요.')]));
         $('deduce-final').hidden = !isFinal(st);
+        $('deduce-final-warn').textContent = s.retried
+            ? '⚠ 재도전 중이에요. 이번 지목이 정말 마지막이에요.'
+            : '⚠ 마지막 지목은 한 번만 할 수 있어요. 증거 부족이면 한 번 더 할 수 있어요.';
+        $('deduce-confirm-warn').textContent = s.retried
+            ? '재도전한 지목이라 이번이 마지막이에요. 내면 바로 엔딩이에요.'
+            : '지목은 한 번만 할 수 있고, 내면 바로 엔딩이에요.';
         $('deduce-submit').textContent = isFinal(st) ? '범인 지목하기' : '추리 내기';
         form.querySelectorAll('input').forEach((i) => { i.checked = keep.has(`${i.name}=${i.value}`); });
+        form.querySelectorAll('.mys-ev').forEach((b) => {
+            if (opened.has(b.querySelector('input').value)) b.querySelector('details').open = true;
+        });
         limitEvidence();
     }
 
@@ -349,6 +439,19 @@
         input.value = value;
         label.append(input, el('span', '', text));
         return label;
+    }
+
+    /** 증거 고르기 한 줄 + 펼쳐 보는 전체 내용 (details 는 label 밖이라 눌러도 체크가 바뀌지 않는다) */
+    function evidenceChoice(value, text) {
+        const box = el('div', 'mys-ev');
+        const more = el('details', 'mys-ev-more');
+        more.append(el('summary', '', '내용 보기'));
+        const info = evidenceInfo(value);
+        const body = el('div', 'mys-ev-body');
+        if (info) body.append(infoBlock(info));
+        more.append(body);
+        box.append(choice('checkbox', 'deduce-evidence', value, text), more);
+        return box;
     }
 
     /** 증거는 단계 수만큼만 고를 수 있게 */
@@ -446,8 +549,19 @@
 
     $('deduce-evidence').addEventListener('change', limitEvidence);
 
+    let submitting = false; // 확인창 · 시간 저장을 기다리는 동안 다시 눌러도 한 번만 낸다
     $('deduce-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (submitting || busy) return;
+        submitting = true;
+        try {
+            await submitDeduction();
+        } finally {
+            submitting = false;
+        }
+    });
+
+    async function submitDeduction() {
         const st = currentStage();
         if (!st) return;
         const optionIds = [...document.querySelectorAll('input[name="deduce-option"]:checked')].map((i) => Number(i.value));
@@ -461,7 +575,7 @@
             return;
         }
         const final = isFinal(st);
-        if (final && !confirm('범인 지목은 한 번만 할 수 있어요. 이대로 낼까요?')) return;
+        if (final && !(await confirmAccusation(st, optionIds, evidence))) return; // 취소하면 아무것도 보내지 않는다
         if (final) await Timer.save(); // 엔딩에 걸린 시간이 맞게 나오도록 먼저 저장
         const body = {
             optionIds,
@@ -470,15 +584,67 @@
         };
         const res = await act(() => Api.post(sessionUrl('/deductions'), body));
         if (!res || final) {
-            if (res) $('mys-ending').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (res) scrollToEnding();
             return;
         }
         if (res.entry && res.entry.correct) {
-            Toast.show(`${st.stageNo}단계 추리가 맞았어요. 다음 단계가 열렸어요`);
+            stageNotice(st.stageNo);
         } else {
             message('틀렸어요. 벌점 없이 다시 낼 수 있어요.', true);
         }
-    });
+    }
+
+    /**
+     * 마지막 지목 확인: 고른 사람과 증거의 전체 내용을 보여 주고 '지목하기' 를 눌러야 true.
+     * 닫기 · Esc · '다시 볼게요' 는 false (고른 것은 그대로 남는다)
+     */
+    function confirmAccusation(st, optionIds, evidence) {
+        const dialog = $('deduce-confirm');
+        const who = st.options.filter((o) => optionIds.includes(o.id)).map((o) => o.label).join(', ');
+        $('deduce-confirm-who').textContent = who;
+        $('deduce-confirm-evidence').replaceChildren(...evidence.map((v) => {
+            const li = el('li');
+            const info = evidenceInfo(v);
+            if (info) li.append(infoBlock(info));
+            return li;
+        }));
+        if (typeof dialog.showModal !== 'function') {
+            return Promise.resolve(confirm(`${who}을(를) 지목할까요? 지목은 한 번만 할 수 있어요.`));
+        }
+        dialog.returnValue = '';
+        dialog.showModal();
+        // 누른 버튼(submit) · Esc(cancel) · 그 밖의 닫힘(close) 중 먼저 온 것 하나로 정한다
+        return new Promise((resolve) => {
+            const form = dialog.querySelector('form');
+            let done = false;
+            const finish = (ok) => {
+                if (done) return;
+                done = true;
+                form.removeEventListener('submit', onSubmit);
+                dialog.removeEventListener('cancel', onCancel);
+                dialog.removeEventListener('close', onClose);
+                if (dialog.open) dialog.close(ok ? 'ok' : 'cancel');
+                $('deduce-submit').focus();
+                resolve(ok);
+            };
+            const onSubmit = (e) => finish(e.submitter ? e.submitter.value === 'ok' : false);
+            const onCancel = () => finish(false);
+            const onClose = () => finish(dialog.returnValue === 'ok');
+            form.addEventListener('submit', onSubmit);
+            dialog.addEventListener('cancel', onCancel);
+            dialog.addEventListener('close', onClose);
+        });
+    }
+
+    /** 엔딩으로: 위에 붙은 머리 막대에 제목이 가리지 않게 그 높이만큼 덜 내린다 */
+    function scrollToEnding() {
+        const box = $('mys-ending');
+        const header = document.querySelector('.site-header');
+        const offset = (header ? header.getBoundingClientRect().height : 0) + 12;
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; // 동작 줄이기면 바로 이동
+        window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - offset, behavior: calm ? 'auto' : 'smooth' });
+        box.focus({ preventScroll: true });
+    }
 
     // 탭 (현장 보고 · 심문 · 추리)
     const tabs = ['report', 'talk', 'deduce'];
@@ -499,6 +665,54 @@
         if (e.key === 'ArrowLeft') selectTab(tabs[(i + tabs.length - 1) % tabs.length], true);
     });
 
+    // 좁은 화면의 수첩: 아래 버튼으로 여는 패널. 위에 덮기만 하니 닫으면 보던 자리 · 고르던 것 · 치던 말이 그대로다.
+    // 뒤로 가기도 패널만 닫는다 (열 때 기록을 하나 넣어 둔다)
+    const Notebook = (() => {
+        const panel = $('mys-notebook');
+        const opener = $('mys-nb-open');
+        let pushed = false;
+
+        const isOpen = () => panel.classList.contains('is-sheet');
+
+        function open() {
+            if (isOpen()) return;
+            panel.classList.add('is-sheet');
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-modal', 'true');
+            document.body.classList.add('mys-sheet-open');
+            opener.setAttribute('aria-expanded', 'true');
+            history.pushState({ mysNotebook: true }, '');
+            pushed = true;
+            $('mys-nb-close').focus();
+        }
+
+        /** fromHistory: 뒤로 가기로 닫힘 (기록은 이미 빠졌다) */
+        function close(fromHistory = false) {
+            if (!isOpen()) return;
+            panel.classList.remove('is-sheet');
+            panel.removeAttribute('role');
+            panel.removeAttribute('aria-modal');
+            document.body.classList.remove('mys-sheet-open');
+            opener.setAttribute('aria-expanded', 'false');
+            if (pushed && !fromHistory) history.back();
+            pushed = false;
+            opener.focus({ preventScroll: true });
+        }
+
+        opener.addEventListener('click', open);
+        $('mys-nb-close').addEventListener('click', () => close());
+        panel.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isOpen()) {
+                e.preventDefault();
+                close();
+            }
+        });
+        window.addEventListener('popstate', () => { if (isOpen()) close(true); });
+        // 넓어지면 (가로로 돌리기 등) 패널을 풀어 오른쪽 수첩으로
+        window.matchMedia('(min-width: 861px)').addEventListener('change', (m) => { if (m.matches) close(); });
+        return { close };
+    })();
+
     // 사건 개요 펼치기
     function showIntro(open) {
         $('mys-intro').hidden = !open;
@@ -514,6 +728,31 @@
     $('mys-restart').addEventListener('click', restart);
     $('mys-again').addEventListener('click', restart);
 
+    // 증거 부족 뒤 재도전: 같은 판을 다시 진행 중으로 (끝난 판이라 act() 대신 따로 부른다. 연타해도 한 번)
+    let retrying = false;
+    $('mys-retry').addEventListener('click', async () => {
+        if (retrying || !s || !s.ending || !s.ending.canRetry) return;
+        retrying = true;
+        $('mys-retry').disabled = true;
+        message('');
+        try {
+            const res = await Api.post(sessionUrl('/retry'));
+            s = res.session;
+            render();
+            selectTab('report');
+            $('mys-notice-text').textContent = '재도전이에요. 단서를 더 모으거나 수첩을 다시 보고, 준비되면 추리 탭에서 마지막으로 지목하세요.';
+            $('mys-notice-go').hidden = true;
+            $('mys-notice').hidden = false;
+            $('mys-actions').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {
+            if (e.code === 'MYSTERY_008' || e.code === 'MYSTERY_004') await load(false); // 다른 탭에서 이미 함
+            message(e.message, true);
+        } finally {
+            retrying = false;
+            $('mys-retry').disabled = false;
+        }
+    });
+
     // ---------------------------------------------------------------- 시작
 
     async function load(restartGame) {
@@ -521,6 +760,7 @@
             s = await Api.post(`${API}/cases/${caseId}/sessions${restartGame ? '?restart=true' : ''}`);
             npcId = null;
             $('deduce-form').dataset.stage = ''; // 지난 판에서 고르던 것을 남기지 않게
+            $('mys-notice').hidden = true;       // 단계 알림은 맞힌 그때만 (다시 열면 반복하지 않는다)
             $('mys-error').hidden = true;
             $('mys').hidden = false;
             render();

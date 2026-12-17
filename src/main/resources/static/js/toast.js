@@ -17,15 +17,29 @@ const Toast = (() => {
         return box;
     }
 
+    /** 떠 있는 알림 → 사라지게 할 타이머. 같은 글이 이미 떠 있으면 새로 쌓지 않고 그 알림을 조금 더 둔다 */
+    const timers = new Map();
+
+    function hideLater(item) {
+        clearTimeout(timers.get(item));
+        timers.set(item, setTimeout(() => {
+            timers.delete(item);
+            item.classList.add('toast-out');
+            setTimeout(() => item.remove(), 300);
+        }, SHOW_MS));
+    }
+
     function show(text) {
+        const same = [...timers.keys()].find((t) => t.textContent === text);
+        if (same) {
+            hideLater(same);
+            return;
+        }
         const item = document.createElement('p');
         item.className = 'toast';
         item.textContent = text; // textContent 로만 넣는다 (XSS 방지)
         container().append(item);
-        setTimeout(() => {
-            item.classList.add('toast-out');
-            setTimeout(() => item.remove(), 300);
-        }, SHOW_MS);
+        hideLater(item);
     }
 
     return { show };
