@@ -105,7 +105,8 @@
     function render() {
         $('mys-title').textContent = s.title;
         document.title = `${s.title} · 머더 미스터리`;
-        $('mys-intro').replaceChildren(...s.intro.map((p) => el('p', '', p)));
+        renderIntro();
+        $('mys-rule-report').textContent = `📍 ${s.reporterName}의 현장 보고는 언제나 사실이에요.`;
         renderStages();
         renderLog();
         renderNotebook();
@@ -118,6 +119,27 @@
             renderDeduce();
         }
         Timer.sync();
+    }
+
+    /**
+     * 사건 개요: '인물이름: 말' 줄은 무전 교신 말풍선으로, 나머지는 설명 문단으로 (사건 글 형식은 그대로).
+     * 맨 끝에 놀이 규칙 (현장 보고 = 사실, 인물의 말 = 진술)
+     */
+    function renderIntro() {
+        const names = new Set([...s.npcs.map((n) => n.name), s.reporterName]);
+        const parts = s.intro.map((line) => {
+            const m = /^([^:：]{1,12})\s*[:：]\s*(.+)$/.exec(line.trim());
+            if (m && names.has(m[1].trim())) {
+                const box = el('div', 'mys-radio');
+                box.append(el('span', 'mys-radio-mark', '📻 교신'), say(m[1].trim(), m[2]));
+                return box;
+            }
+            return el('p', 'mys-intro-text', line);
+        });
+        const rules = el('ul', 'mys-rules');
+        rules.append(el('li', '', `📍 ${s.reporterName}의 현장 보고는 언제나 사실이에요.`),
+            el('li', '', '💬 인물의 말(진술)은 거짓일 수 있어요. 수첩에 적어 두고 다른 증거와 맞춰 보세요.'));
+        $('mys-intro').replaceChildren(...parts, rules);
     }
 
     function renderStages() {
@@ -156,7 +178,7 @@
         li.dataset.id = e.id;
         if (e.kind === 'REPORT') {
             li.append(el('p', 'mys-entry-act', `📍 ${e.prompt} 살펴보기`));
-            li.append(say(e.speaker, e.line));
+            li.append(say(e.speaker, e.line, 'report'));
         } else if (isTalk(e)) {
             li.dataset.speaker = e.speaker || '';
             const before = s.log.slice(0, index).filter((x) => isTalk(x) && x.speaker === e.speaker);
@@ -168,12 +190,14 @@
                 li.classList.add('is-plain');
                 if (before.some((x) => x.line === e.line)) {
                     li.classList.add('is-repeat');
-                    li.append(el('p', 'mys-say mys-repeat', `${e.speaker} · 앞서와 같은 대답 (따로 할 말이 없는 것 같아요)`));
+                    const p = say(e.speaker, '앞서와 같은 대답 (따로 할 말이 없는 것 같아요)', 'talk');
+                    p.classList.add('mys-repeat');
+                    li.append(p);
                 } else {
-                    li.append(say(e.speaker, e.line));
+                    li.append(say(e.speaker, e.line, 'talk'));
                 }
             } else {
-                li.append(say(e.speaker, e.line));
+                li.append(say(e.speaker, e.line, 'talk'));
             }
             if (e.noted) {
                 li.append(el('p', 'mys-noted', '✎ 수첩에 적음'));
@@ -192,10 +216,29 @@
         return li;
     }
 
-    function say(speaker, line) {
-        const p = el('p', 'mys-say');
-        if (speaker) p.append(el('b', '', speaker), document.createTextNode(' '));
-        p.append(document.createTextNode(line || '…'));
+    /**
+     * 인물 표식: 이름 첫 글자 동그라미. 인물 순서마다 다른 테두리 색(is-c0~5)이지만 색은 보조이고
+     * 늘 이름 글자와 함께 나온다 (색을 못 봐도 화자가 구분된다). 모르는 이름이면 중립 표식
+     */
+    function avatar(name) {
+        const i = s ? s.npcs.findIndex((n) => n.name === name) : -1;
+        const a = el('span', `mys-ava${i >= 0 ? ` is-c${i % 6}` : ''}`, (name || '?').trim().charAt(0));
+        a.setAttribute('aria-hidden', 'true');
+        return a;
+    }
+
+    /** 기록 종류 글자 표식 (색이 아니라 글로): 현장 보고는 사실, 인물의 말은 진술 */
+    const SAY_TAG = { report: '현장 보고 · 사실', talk: '진술' };
+
+    function say(speaker, line, kind) {
+        const p = el('p', `mys-say${kind ? ` is-${kind}` : ''}`);
+        if (speaker) {
+            const who = el('span', 'mys-who');
+            who.append(avatar(speaker), el('b', '', speaker));
+            if (kind && SAY_TAG[kind]) who.append(el('span', 'mys-kind', SAY_TAG[kind]));
+            p.append(who);
+        }
+        p.append(el('span', 'mys-line', line || '…'));
         return p;
     }
 
@@ -210,13 +253,16 @@
         $('nb-clues-empty').hidden = s.clues.length > 0;
         $('nb-notes').replaceChildren(...s.notes.map((n) => {
             const li = el('li', 'mys-note');
-            li.append(el('b', '', n.speaker || ''), el('p', '', `“${n.line || ''}”`));
+            const who = el('span', 'mys-who');
+            who.append(avatar(n.speaker), el('b', '', n.speaker || ''), el('span', 'mys-kind', SAY_TAG.talk));
+            li.append(who, el('p', '', `“${n.line || ''}”`));
             return li;
         }));
         $('nb-notes-empty').hidden = s.notes.length > 0;
         $('nb-npcs').replaceChildren(...s.npcs.map((n) => {
-            const li = el('li');
-            li.append(el('b', '', n.name));
+            const li = el('li', 'mys-person');
+            li.append(avatar(n.name), el('b', '', n.name));
+            if (n.name === s.reporterName) li.append(el('span', 'mys-kind', '현장 보고'));
             if (n.role) li.append(el('span', 'muted', ` · ${n.role}`));
             return li;
         }));
@@ -299,7 +345,8 @@
     function renderTalk() {
         if (npcId != null && !s.npcs.some((n) => n.id === npcId)) npcId = null;
         $('talk-npcs').replaceChildren(...s.npcs.map((n) => {
-            const b = el('button', `btn btn-secondary mys-chip${n.id === npcId ? ' is-selected' : ''}`, n.name);
+            const b = el('button', `btn btn-secondary mys-chip mys-npc-chip${n.id === npcId ? ' is-selected' : ''}`);
+            b.append(avatar(n.name), el('span', '', n.name));
             b.type = 'button';
             b.dataset.npc = n.id;
             b.setAttribute('aria-pressed', String(n.id === npcId));

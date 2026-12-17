@@ -3969,3 +3969,125 @@ textarea:focus {
 .mys-talk-history[hidden] {
     display: none;
 }
+
+/* 인물 표식과 무선 교신 (리뷰 P2-03). 색은 보조: 이름 글자 · '사실' / '진술' 글자 표식 · 따옴표로도 구분된다 */
+.mys-ava {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 2px solid var(--color-muted);
+    border-radius: 50%;
+}
+
+.mys-ava.is-c0 { border-color: hsl(205 70% 48%); background: hsl(205 70% 48% / 0.14); }
+.mys-ava.is-c1 { border-color: hsl(340 65% 52%); background: hsl(340 65% 52% / 0.14); }
+.mys-ava.is-c2 { border-color: hsl(35 85% 45%); background: hsl(35 85% 45% / 0.16); }
+.mys-ava.is-c3 { border-color: hsl(150 55% 38%); background: hsl(150 55% 38% / 0.14); }
+.mys-ava.is-c4 { border-color: hsl(270 50% 55%); background: hsl(270 50% 55% / 0.14); }
+.mys-ava.is-c5 { border-color: hsl(185 60% 38%); background: hsl(185 60% 38% / 0.14); }
+
+.mys-who {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+.mys-kind {
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-muted);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+}
+
+.mys-say.is-report .mys-kind {
+    color: var(--color-text);
+    border-style: solid;
+    border-width: 1px 1px 1px 3px;
+}
+
+.mys-say.is-talk .mys-kind {
+    border-style: dashed;
+}
+
+/* 인물의 말은 따옴표로 (보고와 글자로도 구분) */
+.mys-say.is-talk .mys-line::before {
+    content: "“";
+}
+
+.mys-say.is-talk .mys-line::after {
+    content: "”";
+}
+
+.mys-npc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mys-npc-chip.is-selected .mys-ava {
+    color: var(--color-text);
+    background: var(--color-surface);
+}
+
+.mys-person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+}
+
+.mys-note .mys-who {
+    margin-right: 0;
+}
+
+/* 사건 개요: 설명 문단 + 무전 교신 말풍선 + 규칙 */
+.mys-radio {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-primary);
+    border-radius: 8px;
+}
+
+.mys-radio-mark {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: var(--color-muted);
+}
+
+.mys-rules {
+    display: grid;
+    gap: 4px;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    list-style: none;
+    border: 1px dashed var(--color-border);
+    border-radius: 8px;
+}
+
+/* 교신 기록 위에 늘 보이는 규칙 */
+.mys-rule {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 2px 0 12px;
+    font-size: 13px;
+    color: var(--color-muted);
+}
