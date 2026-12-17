@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('사건 후기 방')}"></head>
+<body th:attr="data-case-id=${caseId}">
+<div th:replace="~{fragments/layout :: header('room')}"></div>
+
+<!--
+    머더 미스터리 사건 후기 방 (리뷰 P3-01, PLAN.md 6-5).
+    - 그 사건을 한 번이라도 끝낸 사람만 들어온다 (방탈출 튜토리얼과 상관없이. 아니면 API 가 BOARD_ACCESS_DENIED)
+    - 글 · 댓글은 늘 스포: 진실 엔딩을 본 사람과 쓴 사람에게만 바로 보이고, 나머지는 파랗게 가려져 눌러서 본다
+    피드는 1부 채팅방과 같은 feed.js (게시판 키 mystery/{caseId}). 화면은 mystery-review.js
+-->
+<main class="page">
+    <div class="feed-wrap">
+        <section class="board-header">
+            <span class="board-emoji" aria-hidden="true">🕯️</span>
+            <div>
+                <h1 class="board-title"><span id="review-case-title">사건</span> 후기 방</h1>
+                <p class="board-desc">사건을 끝낸 사람들의 방이에요.</p>
+            </div>
+        </section>
+
+        <p class="muted" id="review-loading">후기 방을 불러오는 중…</p>
+        <div class="form-error" id="review-error" role="alert" hidden>
+            <p id="review-error-text"></p>
+            <p><a class="btn btn-secondary" id="review-error-link" th:href="@{/mystery/{id}(id=${caseId})}">사건 수사하러 가기</a></p>
+        </div>
+
+        <div id="review-body" hidden>
+            <p class="board-desc mys-review-rule" id="review-rule"></p>
+            <p class="mys-review-links">
+                <a class="btn-text" th:href="@{/mystery/{id}(id=${caseId})}">사건으로 돌아가기</a>
+                <a class="btn-text" th:href="@{/escape}">방탈출 목록</a>
+            </p>
+            <div th:replace="~{fragments/feed :: feed('범인 · 증거 이야기도 괜찮아요. 글은 진실을 본 사람에게만 바로 보여요')}"></div>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/toast.js}"></script>
+<script th:src="@{/js/achievements.js}"></script>
+<script th:src="@{/js/comment-thread.js}"></script>
+<script th:src="@{/js/feed.js}"></script>
+<script th:src="@{/js/mystery-review.js}"></script>
+</body>
+</html>

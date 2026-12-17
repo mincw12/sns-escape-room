@@ -10,6 +10,12 @@ public interface PlaySessionRepository extends JpaRepository<PlaySession, Long> 
     Optional<PlaySession> findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(Long memberId, Long caseId,
                                                                             SessionStatus status);
 
+    /** 머더 미스터리 후기 방: 이 사건을 끝냈는지 · 진실 엔딩을 봤는지 */
+    boolean existsByMemberIdAndCaseIdAndStatus(Long memberId, Long caseId, SessionStatus status);
+
+    boolean existsByMemberIdAndCaseIdAndStatusAndEndingKind(Long memberId, Long caseId, SessionStatus status,
+                                                            EndingKind endingKind);
+
     /** 이 회원이 이 사건들에서 끝낸 판 (엔딩 모음) */
     List<PlaySession> findByMemberIdAndCaseIdInAndStatus(Long memberId, java.util.Collection<Long> caseIds,
                                                          SessionStatus status);

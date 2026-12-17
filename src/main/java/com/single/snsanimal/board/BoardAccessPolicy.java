@@ -2,6 +2,9 @@ package com.single.snsanimal.board;
 
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.mystery.EndingKind;
+import com.single.snsanimal.mystery.PlaySessionRepository;
+import com.single.snsanimal.mystery.SessionStatus;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageProgressStatus;
 import lombok.RequiredArgsConstructor;
@@ -20,17 +23,32 @@ import org.springframework.stereotype.Component;
 public class BoardAccessPolicy {
 
     private final StageProgressRepository stageProgressRepository;
+    private final PlaySessionRepository playSessionRepository;
 
     public void assertCanAccess(Long memberId, BoardRef board) {
-        assertSnsUnlocked(memberId);
+        if (!board.isMystery()) {
+            assertSnsUnlocked(memberId); // 머더 미스터리 후기 방은 방탈출 튜토리얼과 상관없이 사건을 끝낸 사람이면
+        }
         boolean allowed = switch (board.type()) {
             case ALL -> true;
             case STAGE -> stageProgressRepository.hasEnteredStageRoom(memberId, board.stageId());
             case REVIEW -> stageProgressRepository.hasClearedPart(memberId, board.partNo());
+            case MYSTERY -> hasFinishedCase(memberId, board.caseId());
         };
         if (!allowed) {
             throw new BusinessException(ErrorCode.BOARD_ACCESS_DENIED);
         }
+    }
+
+    /** 그 사건을 한 번이라도 끝냈는지 (어떤 엔딩이든) — 머더 미스터리 후기 방 입장 조건 */
+    public boolean hasFinishedCase(Long memberId, Long caseId) {
+        return caseId != null && playSessionRepository.existsByMemberIdAndCaseIdAndStatus(memberId, caseId, SessionStatus.FINISHED);
+    }
+
+    /** 그 사건의 진실 엔딩을 봤는지 — 후기 방 글이 바로 보이는 조건 (아니면 가림) */
+    public boolean hasSeenTruth(Long memberId, Long caseId) {
+        return caseId != null && playSessionRepository.existsByMemberIdAndCaseIdAndStatusAndEndingKind(
+                memberId, caseId, SessionStatus.FINISHED, EndingKind.TRUE);
     }
 
     /** 1단계(튜토리얼)를 깨기 전에는 어떤 게시판에도 들어갈 수 없다 */

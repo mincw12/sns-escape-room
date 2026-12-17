@@ -69,6 +69,7 @@ class BoardServiceTest {
     @Mock MemberRepository memberRepository;
     @Mock StageRepository stageRepository;
     @Mock StageProgressRepository stageProgressRepository;
+    @Mock com.single.snsanimal.mystery.PlaySessionRepository playSessionRepository;
     @Mock BoardViewAssembler assembler;
     @Mock StageAnswerRepository stageAnswerRepository;
     @Mock MemberSanctionRepository memberSanctionRepository;
@@ -79,7 +80,7 @@ class BoardServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository, stageRepository,
-                stageProgressRepository, new BoardAccessPolicy(stageProgressRepository),
+                stageProgressRepository, new BoardAccessPolicy(stageProgressRepository, playSessionRepository),
                 new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
                 assembler, clock, events);
         // 기본: 나와 OTHER 모두 1단계를 깼고, ROOM 단계를 진행 중이다. 그 밖의 (회원, 단계) 는 들어간 적 없다
@@ -294,6 +295,31 @@ class BoardServiceTest {
 
         assertThat(savedPost().getReviewPartNo()).isEqualTo(1);
         verify(stageAnswerRepository, never()).findAllAnswers();
+    }
+
+    // ---------- 머더 미스터리 사건 후기 방 ----------
+
+    @Test
+    void 사건을_끝낸_사람은_튜토리얼과_상관없이_후기_방에_들어가고_글은_늘_스포다() {
+        given(playSessionRepository.existsByMemberIdAndCaseIdAndStatus(ME, 9L,
+                com.single.snsanimal.mystery.SessionStatus.FINISHED)).willReturn(true);
+
+        boardService.feed(ME, BoardRef.mystery(9L), null, null, false);
+        boardService.write(ME, BoardRef.mystery(9L), null, "범인 이야기");
+
+        Post saved = savedPost();
+        assertThat(saved.getReviewCaseId()).isEqualTo(9L);
+        assertThat(saved.isSpoiler()).isTrue();
+        assertThat(saved.isAllBoard()).isFalse();
+        assertThat(saved.boardRef()).isEqualTo(BoardRef.mystery(9L));
+        verify(stageAnswerRepository, never()).findAllAnswers(); // 스포 필터 없음
+        verify(stageProgressRepository, never()).hasClearedTutorial(ME); // 방탈출 튜토리얼은 보지 않는다
+    }
+
+    @Test
+    void 사건을_끝내지_않았으면_후기_방에_못_들어간다() {
+        assertError(() -> boardService.feed(ME, BoardRef.mystery(9L), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.write(ME, BoardRef.mystery(9L), null, "글"), ErrorCode.BOARD_ACCESS_DENIED);
     }
 
     // ---------- 전체 게시판 ----------

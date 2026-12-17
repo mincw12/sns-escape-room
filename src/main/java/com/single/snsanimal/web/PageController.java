@@ -49,6 +49,16 @@ public class PageController {
         return "mystery";
     }
 
+    /**
+     * 머더 미스터리 사건 후기 방 (리뷰 P3-01): 그 사건을 끝낸 사람만 (API 가 막는다). 글은 진실 엔딩을 본 사람에게만 바로 보인다.
+     * 피드는 1부 채팅방과 같은 feed.js (게시판 키 mystery/{caseId})
+     */
+    @GetMapping("/mystery/{caseId}/review")
+    public String mysteryReview(@PathVariable Long caseId, Model model) {
+        model.addAttribute("caseId", caseId);
+        return "mystery-review";
+    }
+
     /** 1부 채팅방: 단계별 채팅방 + 후기 채팅방 (?room=stage-{id} / review-{부}). 로그인·1단계 여부는 JS 가 판단 */
     @GetMapping("/chat")
     public String chat() {

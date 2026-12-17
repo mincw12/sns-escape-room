@@ -41,6 +41,7 @@ public class BoardViewAssembler {
     private final CommentRepository commentRepository;
     private final PostViewRepository postViewRepository;
     private final TitleLookup titleLookup;
+    private final BoardAccessPolicy accessPolicy;
 
     public List<PostResponse> posts(List<Post> posts, Long viewerId) {
         return posts(posts, viewerId, false);
@@ -56,6 +57,7 @@ public class BoardViewAssembler {
         Map<Long, Long> likeCounts = toMap(postLikeRepository.countByPostIds(postIds));
         Map<Long, Long> commentCounts = toMap(commentRepository.countByPostIds(postIds, viewerId, hideSpoilers));
         Set<Long> liked = new HashSet<>(postLikeRepository.findLikedPostIds(viewerId, postIds));
+        Set<Long> truth = truthSeen(posts.stream().map(Post::getReviewCaseId).toList(), viewerId);
 
         return posts.stream().map(post -> {
             Long authorId = post.getMember().getId();
@@ -74,7 +76,8 @@ public class BoardViewAssembler {
                     liked.contains(post.getId()),
                     mine,
                     post.isSpoiler(),
-                    progresses.masked(post.isSpoiler(), stageId, viewerId),
+                    progresses.masked(post.isSpoiler(), stageId, viewerId)
+                            || mysteryMasked(post.isSpoiler(), post.getReviewCaseId(), mine, truth),
                     mine && progresses.hidden(post.isSpoiler(), stageId, authorId));
         }).toList();
     }
@@ -111,6 +114,7 @@ public class BoardViewAssembler {
             return List.of();
         }
         Progresses progresses = progresses(comments.stream().map(c -> c.getMember().getId()).toList(), viewerId);
+        Set<Long> truth = truthSeen(comments.stream().map(c -> c.getPost().getReviewCaseId()).toList(), viewerId);
         return comments.stream().map(comment -> {
             Long authorId = comment.getMember().getId();
             Long stageId = comment.getPost().getBoardStageId();
@@ -122,7 +126,8 @@ public class BoardViewAssembler {
                     comment.getCreatedAt(),
                     mine,
                     comment.isSpoiler(),
-                    progresses.masked(comment.isSpoiler(), stageId, viewerId),
+                    progresses.masked(comment.isSpoiler(), stageId, viewerId)
+                            || mysteryMasked(comment.isSpoiler(), comment.getPost().getReviewCaseId(), mine, truth),
                     mine && progresses.hidden(comment.isSpoiler(), stageId, authorId),
                     comment.getParentId());
         }).toList();
@@ -133,6 +138,20 @@ public class BoardViewAssembler {
     }
 
     // ---------------------------------------------------------------------
+
+    /** 머더 미스터리 후기 방 글 중 보는 사람이 진실 엔딩을 본 사건들 (후기 방 글이 없으면 쿼리 없음, 사건마다 한 번) */
+    private Set<Long> truthSeen(List<Long> caseIds, Long viewerId) {
+        Set<Long> truth = new HashSet<>();
+        caseIds.stream().filter(java.util.Objects::nonNull).distinct()
+                .filter(caseId -> accessPolicy.hasSeenTruth(viewerId, caseId))
+                .forEach(truth::add);
+        return truth;
+    }
+
+    /** 머더 미스터리 후기 방의 스포 글: 내 글이 아니고 그 사건의 진실 엔딩을 아직 못 봤으면 가린다 */
+    private static boolean mysteryMasked(boolean spoiler, Long caseId, boolean mine, Set<Long> truth) {
+        return spoiler && caseId != null && !mine && !truth.contains(caseId);
+    }
 
     /** 탈퇴한 작성자는 이름·id·칭호를 숨기고 "탈퇴한 회원" 으로 표시 (PLAN.md 4장) */
     private static AuthorResponse author(Member member, Progresses progresses) {

@@ -368,7 +368,7 @@
     // ---------- 게시글 ----------
 
     let postFilter = { board: '', q: '' };
-    const BOARD = { ALL: '전체 게시판', STAGE: '단계별', REVIEW: '후기' };
+    const BOARD = { ALL: '전체 게시판', STAGE: '단계별', REVIEW: '후기', MYSTERY: '머더 미스터리 후기' };
 
     async function loadPosts(page = 0) {
         const params = new URLSearchParams({ page, size: PAGE_SIZE });
@@ -383,7 +383,7 @@
 
     function postItem(p) {
         const li = el('li', null, 'admin-post');
-        const where = p.board === 'STAGE' ? `${p.stageNo}단계 채팅방` : p.board === 'REVIEW' ? `${p.reviewPartNo}부 후기` : BOARD.ALL;
+        const where = p.board === 'STAGE' ? `${p.stageNo}단계 채팅방` : p.board === 'REVIEW' ? `${p.reviewPartNo}부 후기` : BOARD[p.board] || BOARD.ALL;
         const meta = el('p', `${where} · ${p.authorLoginId} (${p.authorNickname}) · ${fmt(p.createdAt)}${p.spoiler ? ' · 스포글' : ''}${p.editedAt ? ' · 수정됨' : ''}`, 'muted');
         const body = el('p', p.title ? `[${p.title}] ${p.content}` : p.content, 'admin-post-content');
         const comments = el('ul', null, 'admin-comments');

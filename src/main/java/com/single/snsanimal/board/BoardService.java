@@ -94,6 +94,7 @@ public class BoardService {
             case ALL -> postRepository.findAllBoardFeed(cursor, limit);
             case STAGE -> postRepository.findStageFeed(board.stageId(), memberId, hideSpoilers, cursor, limit);
             case REVIEW -> postRepository.findReviewFeed(board.partNo(), cursor, limit);
+            case MYSTERY -> postRepository.findMysteryReviewFeed(board.caseId(), cursor, limit);
         };
 
         boolean hasNext = found.size() > pageSize;
@@ -157,6 +158,7 @@ public class BoardService {
                 yield Post.writeToStage(stageRepository.getReferenceById(board.stageId()), author, text, spoiler);
             }
             case REVIEW -> Post.writeToReview(board.partNo(), author, text);
+            case MYSTERY -> Post.writeToMysteryReview(board.caseId(), author, text); // 늘 스포, 필터 없음
         };
         Post saved = postRepository.save(post);
         events.publishEvent(new PostWrittenEvent(memberId, now()));
@@ -246,7 +248,7 @@ public class BoardService {
                     spoilerFilter.assertNoSpoiler(post.getBoardStageId(), text);
                 }
             }
-            case REVIEW -> {
+            case REVIEW, MYSTERY -> {
             }
         }
     }

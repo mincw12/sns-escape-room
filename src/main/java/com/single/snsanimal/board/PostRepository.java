@@ -45,13 +45,22 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             """)
     List<Post> findReviewFeed(@Param("partNo") Integer partNo, @Param("cursor") Long cursor, Limit limit);
 
+    /** 머더 미스터리 사건 후기 방 피드 (가림은 BoardViewAssembler 가 진실 엔딩을 본 사람인지로 정한다) */
+    @Query("""
+            select p from Post p join fetch p.member
+            where p.reviewCaseId = :caseId and p.deletedAt is null
+              and (:cursor is null or p.id < :cursor)
+            order by p.id desc
+            """)
+    List<Post> findMysteryReviewFeed(@Param("caseId") Long caseId, @Param("cursor") Long cursor, Limit limit);
+
     /**
      * 전체 게시판 피드. 위 쿼리에 null 을 넘기면 "= NULL" 이 되어 항상 거짓이므로 따로 둔다.
      * 같은 인덱스 (stage_id, id) 를 탄다.
      */
     @Query("""
             select p from Post p join fetch p.member
-            where p.stage is null and p.reviewPartNo is null and p.deletedAt is null
+            where p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null and p.deletedAt is null
               and (:cursor is null or p.id < :cursor)
             order by p.id desc
             """)
@@ -64,11 +73,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
      */
     @Query(value = """
             select p from Post p join fetch p.member
-            where p.stage is null and p.reviewPartNo is null and p.deletedAt is null
+            where p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null and p.deletedAt is null
             order by p.id desc
             """, countQuery = """
             select count(p) from Post p
-            where p.stage is null and p.reviewPartNo is null and p.deletedAt is null
+            where p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null and p.deletedAt is null
             """)
     org.springframework.data.domain.Page<Post> findAllBoardPage(org.springframework.data.domain.Pageable pageable);
 
@@ -81,9 +90,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             select p from Post p join fetch p.member m left join fetch p.stage
             where p.deletedAt is null
               and (:kind is null
-                   or (:kind = 'ALL' and p.stage is null and p.reviewPartNo is null)
+                   or (:kind = 'ALL' and p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null)
                    or (:kind = 'STAGE' and p.stage is not null)
-                   or (:kind = 'REVIEW' and p.reviewPartNo is not null))
+                   or (:kind = 'REVIEW' and p.reviewPartNo is not null)
+                   or (:kind = 'MYSTERY' and p.reviewCaseId is not null))
               and (:memberId is null or m.id = :memberId)
               and (:pattern is null or p.content like :pattern escape '\\' or p.title like :pattern escape '\\')
             order by p.id desc
@@ -91,9 +101,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             select count(p) from Post p
             where p.deletedAt is null
               and (:kind is null
-                   or (:kind = 'ALL' and p.stage is null and p.reviewPartNo is null)
+                   or (:kind = 'ALL' and p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null)
                    or (:kind = 'STAGE' and p.stage is not null)
-                   or (:kind = 'REVIEW' and p.reviewPartNo is not null))
+                   or (:kind = 'REVIEW' and p.reviewPartNo is not null)
+                   or (:kind = 'MYSTERY' and p.reviewCaseId is not null))
               and (:memberId is null or p.member.id = :memberId)
               and (:pattern is null or p.content like :pattern escape '\\' or p.title like :pattern escape '\\')
             """)

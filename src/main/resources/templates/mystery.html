@@ -75,6 +75,9 @@
                     <!-- 결과 공유: 범인 · 증거 · 엔딩 제목 없이 결과 종류 · 걸린 시간 · 엔딩 수만 (공유하기는 지원하는 브라우저에서만) -->
                     <button type="button" class="btn btn-secondary" id="mys-copy">결과 복사</button>
                     <button type="button" class="btn btn-secondary" id="mys-share" hidden>공유하기</button>
+                    <!-- 사건 후기 방 (끝낸 사람만. 관리자 체험은 그림자 계정이라 내 후기 방 자격과 달라 감춘다) -->
+                    <a class="btn btn-secondary" id="mys-review-link" th:unless="${preview}"
+                       th:href="@{/mystery/{id}/review(id=${caseId})}">후기 방</a>
                     <a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a>
                 </div>
             </section>

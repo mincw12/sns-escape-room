@@ -45,6 +45,10 @@ public class Post extends BaseTimeEntity {
     @Column(updatable = false)
     private Integer reviewPartNo;
 
+    /** 머더 미스터리 후기 방의 사건 id (V20) */
+    @Column(updatable = false)
+    private Long reviewCaseId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false, updatable = false)
     private Member member;
@@ -91,15 +95,25 @@ public class Post extends BaseTimeEntity {
         return new Post(null, null, member, title, content, false);
     }
 
+    /** 머더 미스터리 후기 방에 쓰기. 늘 스포 — 그 사건의 진실 엔딩을 본 사람에게만 바로 보인다 */
+    public static Post writeToMysteryReview(Long caseId, Member member, String content) {
+        Post post = new Post(null, null, member, null, content, true);
+        post.reviewCaseId = caseId;
+        return post;
+    }
+
     public BoardRef boardRef() {
         if (stage != null) {
             return BoardRef.stage(stage.getId());
+        }
+        if (reviewCaseId != null) {
+            return BoardRef.mystery(reviewCaseId);
         }
         return reviewPartNo != null ? BoardRef.review(reviewPartNo) : BoardRef.all();
     }
 
     public boolean isAllBoard() {
-        return stage == null && reviewPartNo == null;
+        return stage == null && reviewPartNo == null && reviewCaseId == null;
     }
 
     /** 단계별 채팅방의 단계 id. 다른 게시판이면 null */

@@ -137,7 +137,14 @@
         }
         const a = el('a', 'btn btn-primary esc-enter', '수사 시작 · 이어 하기');
         a.href = `/mystery/${theme.mysteryCaseId}`;
-        box.append(a, el('small', 'muted', '시간 제한 없이, 걸린 시간만 재요'));
+        box.append(a);
+        // 한 번이라도 끝냈으면 (엔딩을 하나라도 봤으면) 사건 후기 방
+        if (theme.mysteryEndingsCollected > 0) {
+            const review = el('a', 'btn btn-secondary esc-enter', '후기 방');
+            review.href = `/mystery/${theme.mysteryCaseId}/review`;
+            box.append(review);
+        }
+        box.append(el('small', 'muted', '시간 제한 없이, 걸린 시간만 재요'));
         return box;
     }
 

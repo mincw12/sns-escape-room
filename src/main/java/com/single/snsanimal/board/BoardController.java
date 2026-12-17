@@ -94,6 +94,26 @@ public class BoardController {
         return boardService.write(me.memberId(), BoardRef.review(partNo), null, request.getContent());
     }
 
+    // ---------- 머더 미스터리 사건 후기 방 ----------
+
+    @Operation(summary = "머더 미스터리 후기 방 피드", description = """
+            그 사건을 한 번이라도 끝낸 사람만 (방탈출 튜토리얼과 상관없이, 아니면 BOARD_ACCESS_DENIED).
+            글 · 댓글은 늘 스포 — 진실 엔딩을 본 사람과 쓴 사람에게만 바로 보이고 나머지는 masked""")
+    @GetMapping("/boards/mystery/{caseId}/posts")
+    public FeedResponse mysteryReviewFeed(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId,
+                                          @RequestParam(required = false) Long cursor,
+                                          @RequestParam(required = false) Integer size) {
+        return boardService.feed(me.memberId(), BoardRef.mystery(caseId), cursor, size, false);
+    }
+
+    @Operation(summary = "머더 미스터리 후기 방 글 쓰기", description = "본문만, 500자까지. 늘 스포 글 (스포 필터 없음)")
+    @PostMapping("/boards/mystery/{caseId}/posts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PostResponse writeToMysteryReview(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId,
+                                             @Valid @RequestBody PostRequest request) {
+        return boardService.write(me.memberId(), BoardRef.mystery(caseId), null, request.getContent());
+    }
+
     // ---------- 1부 채팅방: 단계별 채팅방 ----------
 
     @Operation(summary = "단계별 채팅방 피드", description = """

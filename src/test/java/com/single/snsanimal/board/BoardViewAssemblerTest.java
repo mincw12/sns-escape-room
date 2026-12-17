@@ -34,10 +34,11 @@ class BoardViewAssemblerTest {
     @Mock CommentRepository commentRepository;
     @Mock PostViewRepository postViewRepository;
     @Mock TitleLookup titleLookup;
+    @Mock BoardAccessPolicy accessPolicy;
 
     private BoardViewAssembler assembler() {
         return new BoardViewAssembler(stageProgressRepository, postLikeRepository, commentRepository, postViewRepository,
-                titleLookup);
+                titleLookup, accessPolicy);
     }
 
     private static Stage stage(long id, int stageNo) {
@@ -188,6 +189,21 @@ class BoardViewAssemblerTest {
         assertThat(toPlaying.getSpoiler()).isTrue();
         assertThat(toPlaying.getMasked()).isTrue();
         assertThat(toCleared.getMasked()).isFalse();
+    }
+
+    @Test
+    void 머더_미스터리_후기_방_글은_진실_엔딩을_본_사람과_쓴_사람에게만_보이고_나머지는_가린다() {
+        Member author = member(1);
+        Post post = Post.writeToMysteryReview(9L, author, "범인은…");
+        ReflectionTestUtils.setField(post, "id", 20L);
+        ReflectionTestUtils.setField(post, "createdAt", NOW);
+        given(accessPolicy.hasSeenTruth(2L, 9L)).willReturn(false); // 증거 부족만 본 사람
+        given(accessPolicy.hasSeenTruth(3L, 9L)).willReturn(true);  // 진실을 본 사람
+
+        assertThat(assembler().post(post, 2L).getMasked()).isTrue();
+        assertThat(assembler().post(post, 3L).getMasked()).isFalse();
+        assertThat(assembler().post(post, 1L).getMasked()).isFalse(); // 쓴 사람 (진실을 못 봤어도)
+        assertThat(assembler().post(post, 1L).getSpoiler()).isTrue();
     }
 
     @Test

@@ -32,7 +32,7 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class AdminPostService {
 
-    static final Set<String> KINDS = Set.of("ALL", "STAGE", "REVIEW");
+    static final Set<String> KINDS = Set.of("ALL", "STAGE", "REVIEW", "MYSTERY");
     private static final int LOG_CONTENT_PREVIEW = 100;
 
     private final PostRepository postRepository;
@@ -95,7 +95,8 @@ public class AdminPostService {
     }
 
     private static AdminPostResponse toResponse(Post p) {
-        String board = p.getStage() != null ? "STAGE" : p.getReviewPartNo() != null ? "REVIEW" : "ALL";
+        String board = p.getStage() != null ? "STAGE" : p.getReviewPartNo() != null ? "REVIEW"
+                : p.getReviewCaseId() != null ? "MYSTERY" : "ALL";
         Member author = p.getMember();
         return new AdminPostResponse(p.getId(), board, p.getStage() == null ? null : p.getStage().getStageNo(),
                 p.getReviewPartNo(), author.getId(), author.getLoginId(), author.getNickname(), p.getTitle(), p.getContent(),
