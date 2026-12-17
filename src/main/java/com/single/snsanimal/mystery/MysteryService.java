@@ -14,7 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -65,6 +68,41 @@ public class MysteryService {
         }
         PlaySession session = sessionRepository.save(PlaySession.start(caseId, memberId));
         return new MysteryPlay(content, session, List.of()).view();
+    }
+
+    /**
+     * 진실 엔딩을 본 회원의 '마지막 단계부터 다시' (엔딩 수집용). 진실을 본 마지막 판의 수사 기록을 새 판으로 옮기고
+     * (마지막 지목만 빼고) 마지막 단계에서 시작한다. 진행 중인 판이 있으면 버린다. 걸린 시간은 0부터.
+     * 진실을 아직 못 봤으면 MYSTERY_009 (누명 뒤 바로 다른 사람을 찍어 보는 지름길이 되지 않게)
+     */
+    public MysterySessionResponse startAtFinal(Long memberId, Long caseId) {
+        MysteryCase mysteryCase = caseRepository.findById(caseId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
+        assertCanPlay(memberId, mysteryCase);
+        CaseContent content = contentLoader.load(mysteryCase);
+        if (!content.isReady()) {
+            throw new BusinessException(ErrorCode.MYSTERY_NOT_READY);
+        }
+        PlaySession truth = sessionRepository.findFirstByMemberIdAndCaseIdAndStatusAndEndingKindOrderByIdDesc(
+                        memberId, caseId, SessionStatus.FINISHED, EndingKind.TRUE)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_FINAL_START_LOCKED));
+        sessionRepository.findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(memberId, caseId, SessionStatus.PLAYING)
+                .ifPresent(PlaySession::abandon);
+
+        int last = content.lastStageNo();
+        PlaySession session = sessionRepository.save(PlaySession.startAt(caseId, memberId, last));
+        Map<Long, Long> newIds = new HashMap<>();
+        List<SessionEvent> copied = new ArrayList<>();
+        for (SessionEvent e : eventRepository.findBySessionIdOrderByIdAsc(truth.getId())) {
+            if (e.getKind() == EventKind.DEDUCTION && e.getStageNo() >= last) {
+                continue; // 마지막 지목은 옮기지 않는다
+            }
+            Long ref = e.getRefEventId() == null ? null : newIds.get(e.getRefEventId());
+            SessionEvent saved = eventRepository.save(e.copyTo(session.getId(), ref));
+            newIds.put(e.getId(), saved.getId());
+            copied.add(saved);
+        }
+        return new MysteryPlay(content, session, copied).view();
     }
 
     @Transactional(readOnly = true)

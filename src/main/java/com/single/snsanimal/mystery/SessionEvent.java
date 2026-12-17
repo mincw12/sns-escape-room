@@ -107,6 +107,24 @@ public class SessionEvent extends BaseCreatedEntity {
         return e;
     }
 
+    /**
+     * 다른 판으로 옮긴 같은 행동 ('마지막 단계부터 다시'). refEventId 는 옮긴 판의 행동 id 로 바꿔 넣는다.
+     * 단계 · 대사 · 얻은 단서 · 추리 결과는 그대로
+     */
+    SessionEvent copyTo(Long newSessionId, Long newRefEventId) {
+        SessionEvent e = of(newSessionId, kind, stageNo);
+        e.npcId = npcId;
+        e.questionId = questionId;
+        e.location = location;
+        e.clueId = clueId;
+        e.refEventId = newRefEventId;
+        e.dialogueId = dialogueId;
+        e.gainedClueId = gainedClueId;
+        e.answer = answer;
+        e.correct = correct;
+        return e;
+    }
+
     /** 인물과 나눈 대화인지 (수첩에 적을 수 있는 행동) */
     boolean isTalk() {
         return kind == EventKind.QUESTION || kind == EventKind.EVIDENCE;

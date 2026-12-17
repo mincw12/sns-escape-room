@@ -296,7 +296,8 @@ public final class MysteryPlay {
                 .map(n -> new MysteryNpcResponse(n.getId(), n.getName(), n.getRole())).toList();
         return new MysterySessionResponse(session.getId(), c.getId(), c.getTitle(), c.introLines(), c.getReporterName(),
                 session.getStatus(), stage(), session.getElapsedMs(), stages(), npcs, questions, openLocations(),
-                places(visible), clues, notes, log, ending(), session.isRetried(), content.themeSlug());
+                places(visible), clues, notes, log, ending(), session.isRetried(), content.themeSlug(),
+                session.getStartStage());
     }
 
     /**

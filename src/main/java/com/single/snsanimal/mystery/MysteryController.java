@@ -102,6 +102,14 @@ public class MysteryController {
                 request.getNoteIds(), request.getNotePairs());
     }
 
+    @Operation(summary = "마지막 단계부터 다시", description = """
+            진실 엔딩을 본 회원만 (아니면 MYSTERY_009). 진실을 본 마지막 판의 수사 기록(보고 · 질문 · 증거 · 수첩 · 앞 단계 추리)을
+            새 판으로 옮기고 마지막 지목만 빼서 마지막 단계에서 시작한다. 진행 중인 판은 버린다. startStage = 마지막 단계""")
+    @PostMapping("/cases/{caseId}/sessions/final")
+    public MysterySessionResponse startAtFinal(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId) {
+        return mysteryService.startAtFinal(me.memberId(), caseId);
+    }
+
     @Operation(summary = "엔딩 모음", description = """
             이 사건에서 본 엔딩 (collected / total). 끝낸 판의 엔딩 + 재도전한 판의 첫 결과.
             못 본 엔딩은 종류만 (title = null). 재도전으로만 얻은 엔딩은 retryOnly. MYSTERY_001 없는 사건 · 공개 전""")

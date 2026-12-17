@@ -16,6 +16,11 @@ public interface PlaySessionRepository extends JpaRepository<PlaySession, Long> 
     boolean existsByMemberIdAndCaseIdAndStatusAndEndingKind(Long memberId, Long caseId, SessionStatus status,
                                                             EndingKind endingKind);
 
+    /** 이 회원이 진실 엔딩을 본 마지막 판 ('마지막 단계부터 다시' 의 수사 기록) */
+    Optional<PlaySession> findFirstByMemberIdAndCaseIdAndStatusAndEndingKindOrderByIdDesc(Long memberId, Long caseId,
+                                                                                          SessionStatus status,
+                                                                                          EndingKind endingKind);
+
     /** 이 회원이 이 사건들에서 끝낸 판 (엔딩 모음) */
     List<PlaySession> findByMemberIdAndCaseIdInAndStatus(Long memberId, java.util.Collection<Long> caseIds,
                                                          SessionStatus status);

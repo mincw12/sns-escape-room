@@ -47,6 +47,8 @@ data class MysterySessionResponse(
     val retried: Boolean,
     /** 테마 주소용 이름 — 화면이 표지 · 엔딩 장면 이미지(/img/{slug}.webp)를 찾는다. 없으면 null (그러데이션만) */
     val themeSlug: String? = null,
+    /** 몇 단계부터 시작한 판인지 (보통 1, '마지막 단계부터 다시' 면 마지막 단계) */
+    val startStage: Int = 1,
 )
 
 /**

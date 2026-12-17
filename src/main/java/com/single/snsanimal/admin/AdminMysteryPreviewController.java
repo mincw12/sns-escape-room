@@ -93,6 +93,12 @@ public class AdminMysteryPreviewController {
                 request.getNoteIds(), request.getNotePairs());
     }
 
+    @Operation(summary = "체험: 마지막 단계부터 다시 (그림자 계정이 진실을 봤을 때)")
+    @PostMapping("/cases/{caseId}/sessions/final")
+    public MysterySessionResponse startAtFinal(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId) {
+        return mysteryService.startAtFinal(sandbox(me), caseId);
+    }
+
     @Operation(summary = "체험: 엔딩 모음 (그림자 계정 기준)")
     @GetMapping("/cases/{caseId}/endings")
     public MysteryEndingsResponse endings(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId) {

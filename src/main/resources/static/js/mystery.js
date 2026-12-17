@@ -324,7 +324,9 @@
         const animating = box.classList.contains('is-animating');
         box.className = `mys-ending is-${s.ending.kind.toLowerCase()}${animating ? ' is-animating' : ''}`;
         cover($('mys-ending-scene'), s.themeSlug);
-        $('mys-ending-kind').textContent = s.ending.retried ? `재도전 · ${kind.label}` : kind.label;
+        // 마지막 단계부터 시작한 판 · 재도전한 판은 앞에 붙인다 (예: '3단계부터 · 재도전 · 진실')
+        $('mys-ending-kind').textContent = [s.startStage > 1 ? `${s.startStage}단계부터` : null,
+            s.ending.retried ? '재도전' : null, kind.label].filter(Boolean).join(' · ');
         $('mys-retry').hidden = !s.ending.canRetry;
         $('mys-retry-hint').hidden = !s.ending.canRetry;
         // 재도전할 수 있으면 그게 먼저 (처음부터 다시는 버금 버튼으로)
@@ -363,7 +365,8 @@
      */
     function shareText() {
         const kind = (KIND_TEXT[s.ending.kind] || {}).label || '';
-        const parts = [`결과: ${kind}${s.ending.retried ? ' (재도전)' : ''}`, `걸린 시간 ${format(s.elapsedMs)}`];
+        const tags = [s.startStage > 1 ? `${s.startStage}단계부터` : null, s.ending.retried ? '재도전' : null].filter(Boolean);
+        const parts = [`결과: ${kind}${tags.length ? ` (${tags.join(' · ')})` : ''}`, `걸린 시간 ${format(s.elapsedMs)}`];
         if (lastCollection && lastCollection.total) parts.push(`엔딩 ${lastCollection.collected} / ${lastCollection.total}`);
         return `${s.title} · 머더 미스터리\n${parts.join(' · ')}\n${location.origin}/escape`;
     }
@@ -402,8 +405,14 @@
         }
     });
 
+    const lastStageNo = () => Math.max(...s.stages.map((x) => x.stageNo));
+
     function renderCollection(c) {
         lastCollection = c;
+        // 진실을 본 적이 있으면 '마지막 단계부터 다시' (재도전할 수 있는 판이면 그게 먼저라 감춘다)
+        const sawTruth = !!(c && c.endings && c.endings.some((e) => e.kind === 'TRUE' && e.got));
+        $('mys-final-start').hidden = !sawTruth || !!(s.ending && s.ending.canRetry);
+        $('mys-final-start').textContent = `${lastStageNo()}단계부터 다시`;
         const box = $('mys-collection');
         if (!c || !c.total) {
             box.hidden = true;
@@ -1052,6 +1061,34 @@
     }
     $('mys-restart').addEventListener('click', restart);
     $('mys-again').addEventListener('click', restart);
+
+    // 진실을 본 뒤 '마지막 단계부터 다시': 진실을 본 판의 수사 기록을 이어받은 새 판 (서버가 옮긴다)
+    let finalStarting = false;
+    $('mys-final-start').addEventListener('click', async () => {
+        if (finalStarting || !s) return;
+        const last = lastStageNo();
+        if (!confirm(`진실을 본 판의 단서 · 수첩 · 앞 단계 결론을 그대로 가져와 ${last}단계(범인 지목)부터 새로 시작해요. 다른 결말을 찾아볼까요?`)) return;
+        finalStarting = true;
+        message('');
+        try {
+            s = await Api.post(`${API}/cases/${caseId}/sessions/final`);
+            npcId = null;
+            pairs = [];
+            $('deduce-form').dataset.stage = '';
+            skipEnding();
+            render();
+            Timer.reset(s.elapsedMs);
+            selectTab('deduce');
+            $('mys-notice-text').textContent = `${s.startStage}단계부터 다시 시작했어요. 지난 판의 단서와 수첩을 그대로 가져왔어요. 다른 사람을 지목해 보거나 다른 증거로 다른 결말을 찾아보세요.`;
+            $('mys-notice-go').hidden = true;
+            $('mys-notice').hidden = false;
+            $('mys-actions').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {
+            message(e.message, true);
+        } finally {
+            finalStarting = false;
+        }
+    });
 
     // 증거 부족 뒤 재도전: 같은 판을 다시 진행 중으로 (끝난 판이라 act() 대신 따로 부른다. 연타해도 한 번)
     let retrying = false;

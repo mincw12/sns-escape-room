@@ -58,6 +58,7 @@ public enum ErrorCode {
     MYSTERY_INVALID_DEDUCTION(HttpStatus.BAD_REQUEST, "MYSTERY_006", "추리 형식이 올바르지 않아요. 고를 것과 증거 수를 확인해 주세요."),
     MYSTERY_ALREADY_NOTED(HttpStatus.CONFLICT, "MYSTERY_007", "이미 수첩에 적은 말이에요."),
     MYSTERY_RETRY_NOT_AVAILABLE(HttpStatus.CONFLICT, "MYSTERY_008", "마지막 추리는 증거 부족일 때 한 번만 다시 할 수 있어요."),
+    MYSTERY_FINAL_START_LOCKED(HttpStatus.CONFLICT, "MYSTERY_009", "진실 엔딩을 본 뒤에 마지막 단계부터 다시 할 수 있어요."),
 
     // 관리자
     RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),

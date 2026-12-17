@@ -46,6 +46,10 @@ public class PlaySession extends BaseTimeEntity {
     @Column(nullable = false)
     private int currentStage;
 
+    /** 몇 단계부터 시작한 판인지 (V21). 보통 1, 진실을 본 뒤 '마지막 단계부터 다시' 면 마지막 단계 */
+    @Column(nullable = false)
+    private int startStage = 1;
+
     @Column(nullable = false)
     private long elapsedMs;
 
@@ -70,6 +74,14 @@ public class PlaySession extends BaseTimeEntity {
         s.memberId = memberId;
         s.status = SessionStatus.PLAYING;
         s.currentStage = 1;
+        return s;
+    }
+
+    /** 진실을 본 회원의 '마지막 단계부터 다시': 그 단계에서 시작하는 새 판 (수사 기록은 MysteryService 가 옮긴다) */
+    public static PlaySession startAt(Long caseId, Long memberId, int stageNo) {
+        PlaySession s = start(caseId, memberId);
+        s.currentStage = stageNo;
+        s.startStage = stageNo;
         return s;
     }
 

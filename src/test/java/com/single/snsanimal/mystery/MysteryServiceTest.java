@@ -62,6 +62,15 @@ class MysteryServiceTest {
         return c;
     }
 
+    /** 3단계 사건 (마지막 단계부터 다시) */
+    private CaseContent threeStages(MysteryCase c) {
+        List<MysteryStage> stages = List.of(id(MysteryStage.of(1L, 1, "언제", "?", false, 0, null), 10L),
+                id(MysteryStage.of(1L, 2, "누구", "?", false, 0, null), 20L),
+                id(MysteryStage.of(1L, 3, "범인", "?", false, 2, null), 30L));
+        return new CaseContent(c, stages, List.of(id(MysteryOption.of(30L, 1, "정원사", true), 301L)), List.of(),
+                List.of(id(MysteryNpc.of(1L, 1, "정원사", null, "모르겠소."), 40L)), List.of(), List.of(), List.of(), List.of());
+    }
+
     private CaseContent content(MysteryCase c) {
         MysteryStage s1 = id(MysteryStage.of(1L, 1, "범인", "범인은?", false, 0, null), 10L);
         return new CaseContent(c, List.of(s1), List.of(id(MysteryOption.of(10L, 1, "정원사", true), 101L)), List.of(),
@@ -143,6 +152,55 @@ class MysteryServiceTest {
         ReflectionTestUtils.setField(insufficient, "endingKind", EndingKind.TRUE);
         given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 401L));
         assertThat(service.start(7L, 1L, false).getSessionId()).isEqualTo(401L);
+    }
+
+    @Test
+    void 진실을_못_봤으면_마지막_단계부터_다시는_막힌다() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(content(c));
+
+        assertThatThrownBy(() -> service.startAtFinal(7L, 1L)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MYSTERY_FINAL_START_LOCKED);
+    }
+
+    @Test
+    void 진실을_본_판의_수사_기록을_옮겨_마지막_단계에서_새로_시작하고_마지막_지목은_빼다() {
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(threeStages(c));
+        PlaySession truth = id(PlaySession.start(1L, 7L), 400L);
+        ReflectionTestUtils.setField(truth, "status", SessionStatus.FINISHED);
+        ReflectionTestUtils.setField(truth, "endingKind", EndingKind.TRUE);
+        PlaySession playing = id(PlaySession.start(1L, 7L), 401L);
+        given(sessionRepository.findFirstByMemberIdAndCaseIdAndStatusAndEndingKindOrderByIdDesc(7L, 1L,
+                SessionStatus.FINISHED, EndingKind.TRUE)).willReturn(Optional.of(truth));
+        given(sessionRepository.findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(7L, 1L, SessionStatus.PLAYING))
+                .willReturn(Optional.of(playing));
+        given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 402L));
+        // 진실을 본 판: 질문 → 수첩에 적기 → 1단계 추리 → 마지막 지목
+        SessionEvent ask = id(SessionEvent.question(400L, 1, 40L, 50L, 60L), 900L);
+        SessionEvent note = id(SessionEvent.note(400L, 1, 900L, 5L), 901L);
+        SessionEvent stage1 = id(SessionEvent.deduction(400L, 1, "o:101|c:|n:", true), 902L);
+        SessionEvent last = id(SessionEvent.deduction(400L, 3, "o:301|c:3|n:901", true), 903L);
+        given(eventRepository.findBySessionIdOrderByIdAsc(400L)).willReturn(List.of(ask, note, stage1, last));
+        long[] next = {1000};
+        given(eventRepository.save(any(SessionEvent.class))).willAnswer(inv -> id(inv.getArgument(0), next[0]++));
+
+        MysterySessionResponse view = service.startAtFinal(7L, 1L);
+
+        assertThat(playing.getStatus()).isEqualTo(SessionStatus.ABANDONED); // 진행 중이던 판은 버림
+        assertThat(view.getSessionId()).isEqualTo(402L);
+        assertThat(view.getCurrentStage()).isEqualTo(3);
+        assertThat(view.getStartStage()).isEqualTo(3);
+        assertThat(view.getStatus()).isEqualTo(SessionStatus.PLAYING);
+        assertThat(view.getElapsedMs()).isZero();
+        var saved = org.mockito.ArgumentCaptor.forClass(SessionEvent.class);
+        verify(eventRepository, org.mockito.Mockito.times(3)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(SessionEvent::getKind)
+                .containsExactly(EventKind.QUESTION, EventKind.NOTE, EventKind.DEDUCTION); // 마지막 지목은 빠짐
+        assertThat(saved.getAllValues()).allSatisfy(e -> assertThat(e.getSessionId()).isEqualTo(402L));
+        assertThat(saved.getAllValues().get(1).getRefEventId()).isEqualTo(1000L); // 수첩이 옮긴 질문을 가리킴
+        assertThat(saved.getAllValues().get(1).getGainedClueId()).isEqualTo(5L);
+        assertThat(view.getNotes()).hasSize(1);
     }
 
     @Test
