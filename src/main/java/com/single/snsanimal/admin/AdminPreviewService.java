@@ -66,6 +66,15 @@ public class AdminPreviewService {
         return id;
     }
 
+    /**
+     * 머더 미스터리 체험용 그림자 계정 (없으면 만든다). 방탈출 체험과 같은 계정을 쓰지만 방 진행은 필요 없다 —
+     * 사건의 판은 계정 · 사건마다 따로 있다. 그림자 계정은 테스트 계정이라 공개 전 사건도 된다
+     */
+    @Transactional
+    public Long mysterySandbox(Long adminId) {
+        return sandboxOrCreate(adminId);
+    }
+
     private Long sandboxOrCreate(Long adminId) {
         return memberRepository.findByLoginId(loginId(adminId))
                 .orElseGet(() -> memberRepository.saveAndFlush(Member.signup(

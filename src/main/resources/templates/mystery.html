@@ -9,11 +9,18 @@
     - 마지막 단계(범인 지목)는 한 번만 → 엔딩. 걸린 시간만 표시 (다른 탭을 보는 동안 멈춤)
     내용은 mystery.js 가 /api/mystery/** 로 받아 그린다. 서버 글은 모두 textContent 로만 넣는다
 -->
-<body class="escape-zone">
-<div th:replace="~{fragments/layout :: header('room')}"></div>
+<!-- 관리자 체험(/admin/themes/mystery-preview/{caseId})이면 같은 화면이 체험 API(그림자 계정)로 부른다 -->
+<body class="escape-zone"
+      th:attr="data-case-id=${caseId},
+               data-mystery-api=${preview} ? '/api/admin/preview/mystery' : null">
+<div th:replace="~{fragments/layout :: header(${preview} ? 'admin' : 'room')}"></div>
 
 <main class="page">
     <div class="mys-wrap">
+        <div class="banner banner-info preview-bar" th:if="${preview}">
+            <p class="preview-bar-text">🧪 <b>체험 모드</b> · 내 판에는 기록되지 않아요. 공개 전 사건도 풀 수 있어요.</p>
+            <p class="preview-bar-actions"><a class="btn-text" th:href="@{/admin/themes}">테마 관리로</a></p>
+        </div>
         <p class="muted" id="mys-loading">사건 기록을 불러오는 중…</p>
         <p class="form-error" id="mys-error" role="alert" hidden></p>
 

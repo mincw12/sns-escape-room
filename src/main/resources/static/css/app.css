@@ -3568,3 +3568,44 @@ textarea:focus {
     align-items: center;
     gap: 10px;
 }
+
+/* 테마 관리: 머더 미스터리 사건 · 새 테마 (admin-themes.html) */
+.theme-mystery-status {
+    margin: 0 0 10px;
+    font-size: 14px;
+}
+
+.theme-mystery-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.theme-mystery-actions[hidden],
+.theme-mystery-actions [hidden] {
+    display: none;
+}
+
+.theme-mystery-sub {
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+
+.theme-json {
+    width: 100%;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 13px;
+}
+
+.theme-new summary {
+    cursor: pointer;
+}
+
+.theme-new form {
+    margin-top: 12px;
+}
+
+.theme-grid .field[hidden] {
+    display: none;
+}

@@ -78,6 +78,8 @@ public enum ErrorCode {
     THEME_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_017", "테마를 찾을 수 없습니다."),
     PREVIEW_NOT_STARTED(HttpStatus.CONFLICT, "ADMIN_018", "체험을 아직 시작하지 않았어요. 테마 관리에서 체험할 단계를 고르세요."),
     INVALID_THEME(HttpStatus.BAD_REQUEST, "ADMIN_019", "테마 형식이 올바르지 않습니다."),
+    INVALID_MYSTERY(HttpStatus.BAD_REQUEST, "ADMIN_020", "사건 내용 형식이 올바르지 않습니다."),
+    MYSTERY_RELEASED(HttpStatus.CONFLICT, "ADMIN_021", "공개 중인 사건은 내용을 바꿀 수 없습니다. 먼저 비공개로 돌리세요."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

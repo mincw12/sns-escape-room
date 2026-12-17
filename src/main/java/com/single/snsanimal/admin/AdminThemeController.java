@@ -1,5 +1,6 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.admin.dto.AdminThemeCreateRequest;
 import com.single.snsanimal.admin.dto.AdminThemePartRequest;
 import com.single.snsanimal.admin.dto.AdminThemeRequest;
 import com.single.snsanimal.admin.dto.AdminThemeResponse;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,6 +34,17 @@ public class AdminThemeController {
     @GetMapping
     public List<AdminThemeResponse> themes() {
         return themeService.themes();
+    }
+
+    @Operation(summary = "새 테마", description = """
+            목록 맨 뒤에 만든다 (대표 아님, 몇 부작 1). 머더 미스터리(MYSTERY)는 그다음 사건 내용 넣기로 채운다.
+            방탈출(ESCAPE) 테마의 방은 지금은 1부 7단계 하나뿐이라 새 방탈출 테마에는 방이 없다. ADMIN_019 주소 이름이 겹침""")
+    @PostMapping
+    public AdminThemeResponse create(@AuthenticationPrincipal AuthMember me, @Valid @RequestBody AdminThemeCreateRequest request) {
+        AdminThemeResponse result = themeService.create(request);
+        audit.record(me.memberId(), AdminActionLog.Action.CREATE_THEME, AdminActionLog.TargetType.THEME, result.getId(),
+                request.getKind() + " " + request.getSlug());
+        return result;
     }
 
     @Operation(summary = "테마 정보 바꾸기", description = """

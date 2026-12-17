@@ -62,6 +62,21 @@ public class EscapeTheme extends BaseTimeEntity {
     @Column(nullable = false)
     private int displayOrder;
 
+    /** 새 테마 (관리자). 대표는 아니고, 머더 미스터리는 부 대신 사건 하나라 몇 부작 = 1 */
+    public static EscapeTheme create(String slug, ThemeKind kind, String title, String genre, int difficulty,
+                                     String description, int plannedParts, int displayOrder) {
+        EscapeTheme t = new EscapeTheme();
+        t.slug = slug;
+        t.kind = kind;
+        t.title = title;
+        t.genre = genre;
+        t.difficulty = difficulty;
+        t.description = description;
+        t.plannedParts = plannedParts;
+        t.displayOrder = displayOrder;
+        return t;
+    }
+
     /** 관리자 테마 관리 (/admin/themes). 값 검사는 요청 DTO 와 AdminThemeService 가 한다 */
     public void update(String title, String genre, int difficulty, String description, int plannedParts,
                        boolean featured, int displayOrder) {

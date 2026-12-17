@@ -1,5 +1,6 @@
 package com.single.snsanimal.admin.dto
 
+import com.single.snsanimal.escape.ThemeKind
 import com.single.snsanimal.stage.StageReward
 import com.single.snsanimal.stage.StageType
 import io.swagger.v3.oas.annotations.media.Schema
@@ -13,6 +14,8 @@ import jakarta.validation.constraints.Size
 data class AdminThemeResponse(
     val id: Long,
     val slug: String,
+    /** ESCAPE 방탈출 (parts) / MYSTERY 머더 미스터리 (parts 는 비고 mystery 에 사건 준비 정도) */
+    val kind: ThemeKind,
     val title: String,
     val genre: String,
     val difficulty: Int,
@@ -21,6 +24,8 @@ data class AdminThemeResponse(
     val featured: Boolean,
     val displayOrder: Int,
     val parts: List<AdminThemePartResponse>,
+    /** 머더 미스터리 테마의 사건 (아직 내용을 넣지 않았거나 방탈출이면 null) */
+    val mystery: AdminMysteryCaseResponse?,
 )
 
 /** 부 하나. 아직 theme_part 행이 없는 부는 subtitle · description = null, released = false */

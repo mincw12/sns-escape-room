@@ -41,10 +41,11 @@ public class PageController {
 
     /**
      * 머더 미스터리 한 판 (PLAN.md 6-5): 교신 기록 · 현장 보고 · 심문 · 수첩 · 추리 · 엔딩 · 타이머.
-     * 사건 id 는 mystery.js 가 주소에서 읽어 /api/mystery 로 시작 · 이어 하기를 한다 (로그인 여부도 JS 가 본다)
+     * 사건 id 는 body 의 data-case-id 로 넘기고 mystery.js 가 /api/mystery 로 시작 · 이어 하기를 한다 (로그인 여부도 JS 가 본다)
      */
     @GetMapping("/mystery/{caseId}")
-    public String mystery(@PathVariable Long caseId) {
+    public String mystery(@PathVariable Long caseId, Model model) {
+        model.addAttribute("caseId", caseId);
         return "mystery";
     }
 
@@ -120,6 +121,14 @@ public class PageController {
     public String adminPreview(Model model) {
         model.addAttribute("preview", true);
         return "room";
+    }
+
+    /** 관리자 머더 미스터리 체험: 플레이 화면(mystery.html) 그대로, JS 가 /api/admin/preview/mystery/** 로 부른다 (내 판과 분리) */
+    @GetMapping("/admin/themes/mystery-preview/{caseId}")
+    public String adminMysteryPreview(@PathVariable Long caseId, Model model) {
+        model.addAttribute("preview", true);
+        model.addAttribute("caseId", caseId);
+        return "mystery";
     }
 
     /** 내 정보. 로그인 여부는 화면의 JS 가 판단한다 */

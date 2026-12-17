@@ -9,7 +9,9 @@
  */
 (() => {
     const $ = (id) => document.getElementById(id);
-    const caseId = Number(location.pathname.split('/').filter(Boolean)[1]);
+    const caseId = Number(document.body.dataset.caseId);
+    // 관리자 체험이면 체험 API (관리자의 그림자 계정으로, 내 판과 분리)
+    const API = document.body.dataset.mysteryApi || '/api/mystery';
     const SAVE_EVERY_MS = 30_000;
     const KIND_TEXT = {
         TRUE: { label: '진실', title: '사건의 진실에 닿았어요' },
@@ -29,7 +31,7 @@
     }
 
     const playing = () => s && s.status === 'PLAYING';
-    const sessionUrl = (path = '') => `/api/mystery/sessions/${s.sessionId}${path}`;
+    const sessionUrl = (path = '') => `${API}/sessions/${s.sessionId}${path}`;
 
     function message(text, error = false) {
         const m = $('mys-message');
@@ -516,7 +518,7 @@
 
     async function load(restartGame) {
         try {
-            s = await Api.post(`/api/mystery/cases/${caseId}/sessions${restartGame ? '?restart=true' : ''}`);
+            s = await Api.post(`${API}/cases/${caseId}/sessions${restartGame ? '?restart=true' : ''}`);
             npcId = null;
             $('deduce-form').dataset.stage = ''; // 지난 판에서 고르던 것을 남기지 않게
             $('mys-error').hidden = true;

@@ -1,0 +1,170 @@
+package com.single.snsanimal.admin;
+
+import com.single.snsanimal.admin.dto.AdminMysteryContentRequest;
+import com.single.snsanimal.escape.EscapeTheme;
+import com.single.snsanimal.escape.EscapeThemeRepository;
+import com.single.snsanimal.escape.ThemeKind;
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.mystery.MysteryCase;
+import com.single.snsanimal.mystery.MysteryCaseRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.module.kotlin.KotlinModule;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+/**
+ * 머더 미스터리 사건 내용 넣기의 형식 검사 (DB 없이). 내용은 docs/mystery-content-example.json (가짜 예시) 을
+ * 읽어 한 군데씩 망가뜨려 본다
+ */
+@ExtendWith(MockitoExtension.class)
+class AdminMysteryServiceTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().addModule(new KotlinModule.Builder().build()).build();
+
+    @Mock EscapeThemeRepository themeRepository;
+    @Mock MysteryCaseRepository caseRepository;
+    @InjectMocks AdminMysteryService service;
+
+    private static ObjectNode example() throws IOException {
+        return (ObjectNode) JSON.readTree(Files.readString(Path.of("docs/mystery-content-example.json")));
+    }
+
+    private static AdminMysteryContentRequest request(ObjectNode node) {
+        return JSON.treeToValue(node, AdminMysteryContentRequest.class);
+    }
+
+    /** 예시를 한 군데 고쳐서 검사하면 ADMIN_020 + 메시지에 그 이유 */
+    private void assertInvalid(Consumer<ObjectNode> breakIt, String reason) throws IOException {
+        ObjectNode node = example();
+        breakIt.accept(node);
+        assertThatThrownBy(() -> service.validate(request(node)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> {
+                    BusinessException be = (BusinessException) e;
+                    org.assertj.core.api.Assertions.assertThat(be.getErrorCode()).isEqualTo(ErrorCode.INVALID_MYSTERY);
+                    org.assertj.core.api.Assertions.assertThat(be.getMessage()).contains(reason);
+                });
+    }
+
+    private static ObjectNode at(ObjectNode root, String array, int index) {
+        return (ObjectNode) root.get(array).get(index);
+    }
+
+    @Test
+    void 예시_사건은_검사를_통과한다() throws IOException {
+        AdminMysteryContentRequest r = request(example());
+        assertThatCode(() -> service.validate(r)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 같은_종류의_key_가_겹치면_안_된다() throws IOException {
+        assertInvalid(n -> at(n, "npcs", 1).put("key", "gardener"), "인물 key 'gardener' 가 겹칩니다");
+        assertInvalid(n -> at(n, "clues", 1).put("key", "case"), "단서 key 'case' 가 겹칩니다");
+        // 고를 것은 단계를 넘어서도 겹치면 안 된다 (엔딩이 가리킨다)
+        assertInvalid(n -> ((ObjectNode) n.get("stages").get(1).get("options").get(0)).put("key", "door-front"),
+                "고를 것 key 'door-front' 가 겹칩니다");
+    }
+
+    @Test
+    void 현장에서_찾는_단서만_장소가_있다() throws IOException {
+        assertInvalid(n -> at(n, "clues", 1).remove("location"), "FOUND");
+        assertInvalid(n -> at(n, "clues", 0).put("location", "거실"), "FOUND");
+    }
+
+    @Test
+    void 하나만_고르는_단계는_정답이_정확히_하나() throws IOException {
+        assertInvalid(n -> ((ObjectNode) n.get("stages").get(0).get("options").get(0)).put("correct", true), "정확히 하나");
+        assertInvalid(n -> ((ObjectNode) n.get("stages").get(0).get("options").get(1)).put("correct", false), "정확히 하나");
+    }
+
+    @Test
+    void 여럿_고르는_단계는_정답이_여럿이어도_된다() throws IOException {
+        ObjectNode node = example();
+        ObjectNode stage = at(node, "stages", 0);
+        stage.put("multiple", true);
+        ((ObjectNode) stage.get("options").get(0)).put("correct", true);
+        assertThatCode(() -> service.validate(request(node))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 증거로_인정하는_단서는_있어야_하고_함께_낼_수보다_적으면_안_된다() throws IOException {
+        assertInvalid(n -> ((ArrayNode) at(n, "stages", 0).get("evidence")).add("nothing"), "증거 단서 'nothing' 가 없습니다");
+        assertInvalid(n -> at(n, "stages", 1).put("evidenceCount", 3), "함께 낼 증거 수(3)보다 적습니다");
+    }
+
+    @Test
+    void 대화는_질문과_증거_중_하나에만_하고_가리키는_것이_있어야_한다() throws IOException {
+        assertInvalid(n -> at(n, "dialogues", 1).put("clue", "case"), "question 과 clue 중 하나만");
+        assertInvalid(n -> at(n, "dialogues", 1).remove("question"), "question 과 clue 중 하나만");
+        assertInvalid(n -> at(n, "dialogues", 1).put("npc", "nobody"), "인물 'nobody' 가 없습니다");
+        assertInvalid(n -> at(n, "dialogues", 1).put("question", "nothing"), "질문 'nothing' 가 없습니다");
+    }
+
+    @Test
+    void 수첩에_적어_생기는_단서는_질문에_하는_말에만_STATEMENT_단서로() throws IOException {
+        assertInvalid(n -> at(n, "dialogues", 0).put("noteClue", "mud"), "STATEMENT 단서여야");
+        assertInvalid(n -> at(n, "dialogues", 3).put("noteClue", "alibi"), "질문에 하는 말에만");
+    }
+
+    @Test
+    void 열리는_단계는_단계_수를_넘지_않는다() throws IOException {
+        assertInvalid(n -> at(n, "questions", 2).put("opensAtStage", 3), "1 ~ 2");
+        assertInvalid(n -> at(n, "clues", 2).put("opensAtStage", 3), "1 ~ 2");
+    }
+
+    @Test
+    void 열쇠_낱말은_하나에_20자까지() throws IOException {
+        assertInvalid(n -> ((ArrayNode) at(n, "questions", 0).get("keywords")).add("가".repeat(21)), "20자");
+    }
+
+    @Test
+    void 엔딩이_가리키는_사람은_마지막_단계의_고를_것() throws IOException {
+        assertInvalid(n -> at(n, "endings", 2).put("option", "door-shed"), "마지막 단계의 고를 것");
+    }
+
+    @Test
+    void 방탈출_테마에는_사건을_넣을_수_없다() throws IOException {
+        EscapeTheme escape = mock(EscapeTheme.class);
+        given(escape.getKind()).willReturn(ThemeKind.ESCAPE);
+        given(themeRepository.findById(1L)).willReturn(Optional.of(escape));
+
+        AdminMysteryContentRequest r = request(example());
+        assertThatThrownBy(() -> service.replace(1L, r))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_THEME);
+        verifyNoInteractions(caseRepository);
+    }
+
+    @Test
+    void 공개_중인_사건은_바꿀_수_없다() throws IOException {
+        EscapeTheme mystery = mock(EscapeTheme.class);
+        given(mystery.getKind()).willReturn(ThemeKind.MYSTERY);
+        given(themeRepository.findById(2L)).willReturn(Optional.of(mystery));
+        given(caseRepository.findByThemeIdIn(List.of(2L)))
+                .willReturn(List.of(MysteryCase.of(2L, "예시", "글", "조수", "없음", true)));
+
+        AdminMysteryContentRequest r = request(example());
+        assertThatThrownBy(() -> service.replace(2L, r))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_RELEASED);
+    }
+}

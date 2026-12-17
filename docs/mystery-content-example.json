@@ -1,0 +1,57 @@
+{
+  "title": "예시 사건 — 사라진 회중시계",
+  "intro": "가짜 예시입니다. 실제 사건 내용은 저장소 밖(story/)에 둡니다.\n어젯밤 별장에서 회중시계가 사라졌다.",
+  "reporterName": "조수",
+  "nothingLine": "여기는 더 볼 게 없어요.",
+  "npcs": [
+    { "key": "gardener", "name": "정원사", "role": "별장 관리인", "defaultLine": "그건 잘 모르겠는데요." },
+    { "key": "guest", "name": "손님", "role": "어젯밤 묵은 사람", "defaultLine": "글쎄요." }
+  ],
+  "clues": [
+    { "key": "case", "kind": "INITIAL", "name": "빈 시계 상자", "body": "거실 선반의 상자가 비어 있다." },
+    { "key": "mud", "kind": "FOUND", "name": "진흙 발자국", "body": "창고 앞에 진흙 발자국.", "location": "창고", "reportLine": "창고 앞에 발자국이 있어요.", "opensAtStage": 1 },
+    { "key": "ticket", "kind": "FOUND", "name": "기차표", "body": "새벽 첫차 표.", "location": "손님 방", "reportLine": "기차표가 떨어져 있어요.", "opensAtStage": 2 },
+    { "key": "alibi", "kind": "STATEMENT", "name": "정원사의 말", "body": "밤새 온실에 있었다는 말." }
+  ],
+  "questions": [
+    { "key": "where", "text": "어젯밤 어디 있었나요?", "keywords": ["어젯밤", "어디"] },
+    { "key": "watch", "text": "회중시계를 본 적 있나요?", "keywords": ["시계"], "opensAtStage": 1 },
+    { "key": "train", "text": "기차는 언제 타시나요?", "keywords": ["기차"], "opensAtStage": 2 }
+  ],
+  "dialogues": [
+    { "npc": "gardener", "question": "where", "line": "밤새 온실에 있었어요.", "noteClue": "alibi" },
+    { "npc": "guest", "question": "where", "line": "방에서 잤어요." },
+    { "npc": "guest", "question": "train", "opensAtStage": 2, "line": "아직 정하지 않았어요." },
+    { "npc": "guest", "clue": "ticket", "opensAtStage": 2, "line": "그, 그건 제 것이 아니에요." }
+  ],
+  "stages": [
+    {
+      "title": "어디로 나갔나",
+      "question": "시계를 가져간 사람은 어디로 나갔을까요?",
+      "multiple": false,
+      "evidenceCount": 1,
+      "solvedLine": "창고 쪽으로 나간 게 맞아요.",
+      "options": [
+        { "key": "door-front", "label": "현관" },
+        { "key": "door-shed", "label": "창고 문", "correct": true }
+      ],
+      "evidence": ["mud"]
+    },
+    {
+      "title": "범인 지목",
+      "question": "누가 시계를 가져갔을까요?",
+      "evidenceCount": 2,
+      "options": [
+        { "key": "pick-gardener", "label": "정원사" },
+        { "key": "pick-guest", "label": "손님", "correct": true }
+      ],
+      "evidence": ["ticket", "alibi"]
+    }
+  ],
+  "endings": [
+    { "kind": "TRUE", "title": "진실", "body": "가짜 예시 엔딩입니다." },
+    { "kind": "INSUFFICIENT", "title": "증거 부족", "body": "범인은 맞혔지만 증거가 모자랐다." },
+    { "kind": "WRONGFUL", "option": "pick-gardener", "title": "엇갈린 지목", "body": "정원사를 지목한 경우의 엔딩." },
+    { "kind": "WRONGFUL", "title": "누명", "body": "엉뚱한 사람을 지목했다." }
+  ]
+}

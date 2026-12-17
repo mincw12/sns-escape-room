@@ -1,6 +1,8 @@
 package com.single.snsanimal.admin;
 
+import com.single.snsanimal.admin.dto.AdminMysteryCaseResponse;
 import com.single.snsanimal.admin.dto.AdminStageReadinessResponse;
+import com.single.snsanimal.admin.dto.AdminThemeCreateRequest;
 import com.single.snsanimal.admin.dto.AdminThemePartRequest;
 import com.single.snsanimal.admin.dto.AdminThemePartResponse;
 import com.single.snsanimal.admin.dto.AdminThemeRequest;
@@ -8,6 +10,7 @@ import com.single.snsanimal.admin.dto.AdminThemeResponse;
 import com.single.snsanimal.escape.EscapeTheme;
 import com.single.snsanimal.escape.EscapeThemeRepository;
 import com.single.snsanimal.escape.ThemePart;
+import com.single.snsanimal.escape.ThemeKind;
 import com.single.snsanimal.escape.ThemePartRepository;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
@@ -36,6 +39,7 @@ public class AdminThemeService {
     private final EscapeThemeRepository themeRepository;
     private final ThemePartRepository partRepository;
     private final JdbcTemplate jdbc;
+    private final AdminMysteryService mysteryService;
 
     @Transactional(readOnly = true)
     public List<AdminThemeResponse> themes() {
@@ -44,13 +48,32 @@ public class AdminThemeService {
                 .stream().collect(Collectors.toMap(ThemePart::getId, Function.identity()));
         Map<Integer, List<AdminStageReadinessResponse>> stagesByPart = readiness().stream()
                 .collect(Collectors.groupingBy(Row::partNo, Collectors.mapping(Row::stage, Collectors.toList())));
-        return themes.stream().map(t -> response(t, parts, stagesByPart)).toList();
+        Map<Long, AdminMysteryCaseResponse> cases = mysteryService.readiness(themes.stream()
+                .filter(t -> t.getKind() == ThemeKind.MYSTERY).map(EscapeTheme::getId).toList());
+        return themes.stream().map(t -> t.getKind() == ThemeKind.MYSTERY
+                ? mysteryResponse(t, cases.get(t.getId()))
+                : response(t, parts, stagesByPart)).toList();
+    }
+
+    /** 새 테마. 목록 맨 뒤에, 대표는 아니게. 머더 미스터리는 부 대신 사건 하나라 몇 부작 = 1 (내용은 사건 넣기로) */
+    @Transactional
+    public AdminThemeResponse create(AdminThemeCreateRequest request) {
+        String slug = request.getSlug().strip();
+        if (themeRepository.findAll().stream().anyMatch(t -> t.getSlug().equals(slug))) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, "이미 있는 주소 이름(slug)입니다.");
+        }
+        int order = themeRepository.findAll().stream().mapToInt(EscapeTheme::getDisplayOrder).max().orElse(0) + 1;
+        EscapeTheme saved = themeRepository.saveAndFlush(EscapeTheme.create(slug, request.getKind(), request.getTitle().strip(),
+                request.getGenre().strip(), request.getDifficulty(), request.getDescription().strip(), 1, order));
+        return themes().stream().filter(t -> t.getId() == saved.getId().longValue()).findFirst().orElseThrow();
     }
 
     @Transactional
     public AdminThemeResponse update(Long themeId, AdminThemeRequest request) {
         EscapeTheme theme = theme(themeId);
-        int lastPartWithRooms = jdbc.queryForObject("SELECT COALESCE(MAX(part_no), 0) FROM stage", Integer.class);
+        // 방(stage)은 방탈출 테마의 것이라 머더 미스터리 테마에는 이 제한이 없다
+        int lastPartWithRooms = theme.getKind() == ThemeKind.MYSTERY ? 0
+                : jdbc.queryForObject("SELECT COALESCE(MAX(part_no), 0) FROM stage", Integer.class);
         if (request.getPlannedParts() < lastPartWithRooms) {
             throw new BusinessException(ErrorCode.INVALID_THEME,
                     "몇 부작은 방이 있는 마지막 부(" + lastPartWithRooms + "부)보다 작게 할 수 없습니다.");
@@ -68,6 +91,9 @@ public class AdminThemeService {
     @Transactional
     public AdminThemeResponse updatePart(Long themeId, int partNo, AdminThemePartRequest request) {
         EscapeTheme theme = theme(themeId);
+        if (theme.getKind() == ThemeKind.MYSTERY) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, "머더 미스터리 테마에는 부가 없습니다.");
+        }
         if (partNo < 1 || partNo > theme.getPlannedParts()) {
             throw new BusinessException(ErrorCode.INVALID_THEME, "부 번호는 1 ~ " + theme.getPlannedParts() + " 입니다.");
         }
@@ -101,8 +127,14 @@ public class AdminThemeService {
                             stagesByPart.getOrDefault(no, List.of()));
                 })
                 .toList();
-        return new AdminThemeResponse(t.getId(), t.getSlug(), t.getTitle(), t.getGenre(), t.getDifficulty(),
-                t.getDescription(), t.getPlannedParts(), t.isFeatured(), t.getDisplayOrder(), partList);
+        return new AdminThemeResponse(t.getId(), t.getSlug(), t.getKind(), t.getTitle(), t.getGenre(), t.getDifficulty(),
+                t.getDescription(), t.getPlannedParts(), t.isFeatured(), t.getDisplayOrder(), partList, null);
+    }
+
+    /** 머더 미스터리: 부 · 방 없이 사건 준비 정도만 (stage 표의 방은 방탈출 테마의 것) */
+    private static AdminThemeResponse mysteryResponse(EscapeTheme t, AdminMysteryCaseResponse mystery) {
+        return new AdminThemeResponse(t.getId(), t.getSlug(), t.getKind(), t.getTitle(), t.getGenre(), t.getDifficulty(),
+                t.getDescription(), t.getPlannedParts(), t.isFeatured(), t.getDisplayOrder(), List.of(), mystery);
     }
 
     private record Row(int partNo, AdminStageReadinessResponse stage) {

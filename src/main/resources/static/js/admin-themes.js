@@ -3,6 +3,8 @@
  * - 테마 정보 · 부 정보 저장: 비밀번호 재확인(ADMIN_014)이 필요하면 물어본 뒤 다시 보낸다 (admin-reauth.js)
  * - 단계 표: 콘텐츠가 있는지 · 몇 개인지만 (정답 · 진상 값은 오지 않는다)
  * - 체험하기: 관리자의 그림자 계정을 그 방으로 보내고 (POST /api/admin/preview/start) 체험 화면으로 간다
+ * - 머더 미스터리 테마: 부 대신 사건 하나 — 준비 정도(개수) · JSON 으로 내용 넣기 · 공개 · 체험하기 (/admin/themes/mystery-preview/{caseId})
+ * - 새 테마 만들기 (목록 맨 뒤)
  * 값은 textContent · value 로만 넣는다
  */
 (async () => {
@@ -148,9 +150,111 @@
             description: form.elements.description.value,
             featured: form.elements.featured.checked,
         }), '테마 정보를 저장했어요.');
+        if (theme.kind === 'MYSTERY') {
+            // 머더 미스터리는 부 대신 사건 하나 (몇 부작은 늘 1 — 칸은 숨기고 값은 그대로 보낸다)
+            form.elements.plannedParts.closest('.field').hidden = true;
+            node.querySelector('.theme-admin-title').textContent += ' · 머더 미스터리';
+            node.querySelector('.theme-parts').replaceChildren(mysterySection(theme));
+            return node;
+        }
         node.querySelector('.theme-parts').replaceChildren(...theme.parts.map((part) => partSection(theme, part)));
         return node;
     }
+
+    // ---------- 머더 미스터리 사건 ----------
+
+    /** 사건 준비 정도: 개수만 (정답 · 대사 값은 오지 않는다) */
+    function mysteryStatus(m) {
+        if (!m) return '아직 사건 내용이 없어요. 아래에서 JSON 으로 넣으세요.';
+        return `「${m.title}」 · ${m.released ? '✅ 공개' : '🛠 비공개'} · 단계 ${m.stages} · 인물 ${m.npcs} · 단서 ${m.clues}`
+            + ` · 질문 ${m.questions} · 대화 ${m.dialogues} · 엔딩 ${m.endings} · 시작한 판 ${m.plays}`;
+    }
+
+    function mysterySection(theme) {
+        const m = theme.mystery;
+        const node = $('mystery-template').content.firstElementChild.cloneNode(true);
+        linkLabels(node);
+        node.querySelector('.theme-mystery-status').textContent = mysteryStatus(m);
+
+        const play = node.querySelector('.theme-mystery-play');
+        const release = node.querySelector('.theme-mystery-release');
+        play.hidden = !m || m.stages === 0;
+        release.hidden = !m;
+        node.querySelector('.theme-mystery-actions').hidden = !m;
+        if (m) {
+            play.href = `/admin/themes/mystery-preview/${m.caseId}`;
+            release.textContent = m.released ? '비공개로 돌리기' : '공개하기';
+            release.addEventListener('click', async () => {
+                const text = m.released
+                    ? '비공개로 돌리면 일반 회원은 이 사건을 시작할 수 없어요. 돌릴까요?'
+                    : '공개하면 일반 회원이 이 사건을 시작할 수 있고, 공개 중에는 내용을 바꿀 수 없어요. 공개할까요?';
+                if (!confirm(text)) return;
+                release.disabled = true;
+                try {
+                    await AdminReauth.write(() => Api.request('PUT', `/api/admin/mystery/cases/${m.caseId}/release`, { released: !m.released }));
+                    message(m.released ? '사건을 비공개로 돌렸어요.' : '사건을 공개했어요.');
+                    await load();
+                } catch (e) {
+                    message(e.message, 'error');
+                    release.disabled = false;
+                }
+            });
+        }
+
+        const form = node.querySelector('.theme-mystery-form');
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const file = form.elements.file.files[0];
+            const text = file ? await file.text() : form.elements.json.value;
+            let content;
+            try {
+                content = JSON.parse(text);
+            } catch (e) {
+                message(`JSON 을 읽지 못했어요: ${e.message}`, 'error');
+                return;
+            }
+            if (m && m.plays > 0 && !confirm(`이 사건의 플레이 기록 ${m.plays}판(체험 포함)이 지워져요. 넣을까요?`)) return;
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            try {
+                const result = await AdminReauth.write(() => Api.request('PUT', `/api/admin/mystery/themes/${theme.id}/content`, content));
+                message(`사건 내용을 넣었어요.${result.deletedPlays ? ` (플레이 기록 ${result.deletedPlays}판을 지웠어요)` : ''}`);
+                await load();
+            } catch (e) {
+                message(e.message, 'error');
+                button.disabled = false;
+            }
+        });
+        return node;
+    }
+
+    // ---------- 새 테마 ----------
+
+    $('theme-new-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        if (!form.reportValidity()) return;
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            await AdminReauth.write(() => Api.post('/api/admin/themes', {
+                kind: form.elements.kind.value,
+                slug: form.elements.slug.value.trim(),
+                title: form.elements.title.value,
+                genre: form.elements.genre.value,
+                difficulty: Number(form.elements.difficulty.value),
+                description: form.elements.description.value,
+            }));
+            message('새 테마를 만들었어요.');
+            form.reset();
+            form.closest('details').open = false;
+            await load();
+        } catch (e) {
+            message(e.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
 
     /** 저장한 테마 하나만 다시 그린다. 대표를 바꾸면 다른 테마도 바뀌므로 전부 다시 받는다 */
     async function render(theme) {

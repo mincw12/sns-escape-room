@@ -265,7 +265,7 @@
   - 걸린 시간: 화면이 잰다 (다른 탭 · 설계도를 보는 동안 멈춤). 서버는 줄어들지 않게, 시작부터 지금까지를 넘지 않게만.
 - **서버는 정답을 먼저 보내지 않는다**: 행동마다 그 결과 한 줄 + 지금까지 얻은 것만 담은 판 전체를 돌려준다. 다음 단계의 질문 · 고를 것, 못 찾은 단서, 안 들은 대사, 고를 것의 정답 여부는 응답에 없다. 공개 전 사건(`released = false`)은 관리자 · 테스트 계정만 (일반 회원에게는 없는 사건처럼 MYSTERY_001).
 - **API** (`/api/mystery`, ACTIVE 회원): `POST /cases/{id}/sessions`(시작 · 이어 하기, `?restart=true` 처음부터) · `GET /sessions/{id}` · `POST /sessions/{id}/reports` · `/questions` · `/evidence` · `/notes` · `/deductions` · `PUT /sessions/{id}/elapsed`. 오류 MYSTERY_001~007.
-- **진행 순서**: ① 표 · 엔진 · API · 단위 테스트 (2026-12-17 구현) → ② 플레이 화면 (교신 기록 · 수첩 · 심문 · 추리 · 엔딩 · 타이머) + 목록 카드 (2026-12-17 구현: `/mystery/{caseId}` · `mystery.js`, 목록의 MYSTERY 테마는 부 버튼 대신 '수사 시작 · 이어 하기'. 가짜 데이터 · 가짜 API 로 화면 동작 확인, 실제 앱 확인은 ④. 시간을 멈추는 '설계도 보기'는 설계도 자료가 생기면 붙인다) → ③ 관리자 입력 · 체험하기 → ④ 내용 넣기 · 실제 앱 확인.
+- **진행 순서**: ① 표 · 엔진 · API · 단위 테스트 (2026-12-17 구현) → ② 플레이 화면 (교신 기록 · 수첩 · 심문 · 추리 · 엔딩 · 타이머) + 목록 카드 (2026-12-17 구현: `/mystery/{caseId}` · `mystery.js`, 목록의 MYSTERY 테마는 부 버튼 대신 '수사 시작 · 이어 하기'. 가짜 데이터 · 가짜 API 로 화면 동작 확인, 실제 앱 확인은 ④. 시간을 멈추는 '설계도 보기'는 설계도 자료가 생기면 붙인다) → ③ 관리자 입력 · 체험하기 (2026-12-17 구현: 테마 관리에 새 테마 만들기(`POST /api/admin/themes`, 종류 ESCAPE / MYSTERY) · MYSTERY 테마는 부 대신 사건 칸. **사건 하나 = JSON 한 덩어리** `PUT /api/admin/mystery/themes/{themeId}/content` — 서로 가리킬 때는 key, 단계 번호는 stages 순서, 형식은 가짜 예시 `docs/mystery-content-example.json`. 형식이 틀리면 ADMIN_020 + 무엇이 틀렸는지. 바꾸면 그 사건의 판 · 행동 기록을 지운다 (옛 번호를 가리키므로), 공개 중이면 ADMIN_021 — 먼저 비공개로. `PUT /api/admin/mystery/cases/{caseId}/release` 공개 · 비공개. 체험은 `/admin/themes/mystery-preview/{caseId}` (같은 플레이 화면, `/api/admin/preview/mystery/**` 가 관리자의 그림자 계정으로). 작업 기록에는 개수만) → ④ 내용 넣기 · 실제 앱 확인.
 
 ## 7. 스포일러 방지 봇 — [결정: 기능 / 제안: 방식]
 
