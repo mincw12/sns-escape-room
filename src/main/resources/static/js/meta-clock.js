@@ -25,9 +25,14 @@ const MetaClock = (() => {
         { key: 'second', label: '초침', length: 0.92, width: 1.2, tail: 0.2 },
     ];
 
+    /** 밝기 힌트: 7단계가 열려 있는 동안 이 간격마다 머리 막대의 밝기 버튼이 잠깐 빛난다 (어두운 화면일 때만) */
+    const THEME_HINT_EVERY_MS = 3 * 60 * 1000;
+    const THEME_HINT_GLOW_MS = 4000;
+
     let words = [];
     let box = null;
     let svgRoot = null;
+    let themeHintTimer = null;
     let wordLayer = null;
     let angles = { hour: 0, minute: 0, second: 0 };
     const handEls = {};
@@ -234,6 +239,34 @@ const MetaClock = (() => {
         svgRoot.insertBefore(wordLayer, svgRoot.querySelector('.meta-hand'));
     }
 
+    // ---------- 밝기 힌트 ----------
+
+    /**
+     * 둘레 단어는 밝은 화면에서만 보인다 (renderWords). 7단계에 오래 머무는 사람에게 3분마다 밝기 버튼을 잠깐 빛내
+     * '화면 밝기를 바꿔 보라' 고 넌지시 알린다. 이미 밝은 화면이거나 다른 탭을 보는 중이면 건너뛴다.
+     * 동작 줄이기면 깜빡이지 않고 테두리만 잠깐 (app.css)
+     */
+    function glowThemeButton() {
+        const button = document.getElementById('theme-toggle');
+        if (!button || document.hidden || Theme.get() === 'light') return;
+        button.classList.remove('is-hint-glow');
+        void button.offsetWidth; // 같은 클래스를 다시 붙여도 애니메이션이 처음부터 돌게
+        button.classList.add('is-hint-glow');
+        setTimeout(() => button.classList.remove('is-hint-glow'), THEME_HINT_GLOW_MS);
+    }
+
+    function startThemeHint() {
+        stopThemeHint();
+        themeHintTimer = setInterval(glowThemeButton, THEME_HINT_EVERY_MS);
+    }
+
+    function stopThemeHint() {
+        if (themeHintTimer) clearInterval(themeHintTimer);
+        themeHintTimer = null;
+        const button = document.getElementById('theme-toggle');
+        if (button) button.classList.remove('is-hint-glow');
+    }
+
     /** @param container 시계를 그릴 자리 (room.html #meta-clock) @param list 둘레 단어 (RoomResponse.words) */
     function init(container, list) {
         box = container;
@@ -249,11 +282,13 @@ const MetaClock = (() => {
         box.hidden = false;
         renderWords();
         document.addEventListener('themechange', renderWords);
+        startThemeHint();
     }
 
     /** 7단계를 깨면 시계와 단어를 치운다 */
     function clear() {
         document.removeEventListener('themechange', renderWords);
+        stopThemeHint();
         if (box) {
             box.replaceChildren();
             box.hidden = true;
