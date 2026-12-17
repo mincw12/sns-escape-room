@@ -139,20 +139,42 @@
 
     function renderLog() {
         const list = $('mys-log');
-        list.replaceChildren(...s.log.map(logItem));
+        list.replaceChildren(...s.log.map((e, i) => logItem(e, i)));
         $('mys-log-empty').hidden = s.log.length > 0;
         list.scrollTop = list.scrollHeight;
     }
 
-    function logItem(e) {
+    const isTalk = (e) => e.kind === 'QUESTION' || e.kind === 'EVIDENCE';
+
+    /**
+     * 기록 한 줄. 대화는 앞의 기록과 비교해 표시만 한다 (거짓말인지는 알리지 않는다):
+     * - 같은 질문에 앞서와 다른 대답 → '대답이 달라졌어요'
+     * - 따로 할 말이 없는 기본 말(plain)은 흐리게, 같은 인물이 이미 한 말이면 '앞서와 같은 대답' 으로 짧게
+     */
+    function logItem(e, index = s.log.length) {
         const li = el('li', `mys-entry mys-entry-${e.kind.toLowerCase()}`);
         li.dataset.id = e.id;
         if (e.kind === 'REPORT') {
             li.append(el('p', 'mys-entry-act', `📍 ${e.prompt} 살펴보기`));
             li.append(say(e.speaker, e.line));
-        } else if (e.kind === 'QUESTION' || e.kind === 'EVIDENCE') {
-            li.append(el('p', 'mys-entry-act', e.kind === 'QUESTION' ? `❓ ${e.speaker}에게: ${e.prompt}` : `🔎 ${e.speaker}에게 보여 줌: ${e.prompt}`));
-            li.append(say(e.speaker, e.line));
+        } else if (isTalk(e)) {
+            li.dataset.speaker = e.speaker || '';
+            const before = s.log.slice(0, index).filter((x) => isTalk(x) && x.speaker === e.speaker);
+            const act = el('p', 'mys-entry-act', e.kind === 'QUESTION' ? `❓ ${e.speaker}에게: ${e.prompt}` : `🔎 ${e.speaker}에게 보여 줌: ${e.prompt}`);
+            const asked = e.kind === 'QUESTION' ? before.filter((x) => x.kind === 'QUESTION' && x.prompt === e.prompt).pop() : null;
+            if (asked && asked.line !== e.line) act.append(' ', el('span', 'mys-tag is-changed', '대답이 달라졌어요'));
+            li.append(act);
+            if (e.plain) {
+                li.classList.add('is-plain');
+                if (before.some((x) => x.line === e.line)) {
+                    li.classList.add('is-repeat');
+                    li.append(el('p', 'mys-say mys-repeat', `${e.speaker} · 앞서와 같은 대답 (따로 할 말이 없는 것 같아요)`));
+                } else {
+                    li.append(say(e.speaker, e.line));
+                }
+            } else {
+                li.append(say(e.speaker, e.line));
+            }
             if (e.noted) {
                 li.append(el('p', 'mys-noted', '✎ 수첩에 적음'));
             } else if (playing()) {
@@ -292,13 +314,42 @@
         const keep = select.value;
         const opts = [el('option', '', '보여 줄 것을 고르세요')];
         opts[0].value = '';
-        s.clues.forEach((c) => opts.push(option(`c:${c.id}`, `단서 · ${c.name}`)));
-        s.notes.forEach((n) => opts.push(option(`n:${n.id}`, `적은 말 · ${n.speaker || ''} “${short(n.line)}”`)));
+        // 이 인물에게 이미 보여 준 것은 '보여 줌' (마지막 반응이 기본 말이었으면 '반응 없음'도)
+        const shownMark = (label) => {
+            const last = talkedTo(npc, 'EVIDENCE', label);
+            return last ? (last.plain ? ' · 보여 줌, 반응 없음' : ' · 보여 줌') : '';
+        };
+        s.clues.forEach((c) => opts.push(option(`c:${c.id}`, `단서 · ${c.name}${shownMark(c.name)}`)));
+        s.notes.forEach((n) => opts.push(option(`n:${n.id}`, `적은 말 · ${n.speaker || ''} “${short(n.line)}”${shownMark(n.line)}`)));
         select.replaceChildren(...opts);
         if ([...select.options].some((o) => o.value === keep)) select.value = keep;
         $('show-submit').disabled = opts.length === 1;
         showPreview();
+
+        const talks = s.log.filter((x) => isTalk(x) && x.speaker === npc.name);
+        const qn = new Set(talks.filter((x) => x.kind === 'QUESTION').map((x) => x.prompt)).size;
+        const en = new Set(talks.filter((x) => x.kind === 'EVIDENCE').map((x) => x.prompt)).size;
+        $('talk-history').hidden = talks.length === 0;
+        $('talk-history-text').textContent = `${npc.name}에게 물어본 질문 ${qn}개 · 보여 준 것 ${en}개`;
     }
+
+    /** 이 인물과의 그 대화 중 마지막 기록 (kind QUESTION: prompt = 질문, EVIDENCE: prompt = 보여 준 것). 없으면 undefined */
+    function talkedTo(npc, kind, prompt) {
+        return s.log.filter((x) => x.kind === kind && x.speaker === npc.name && x.prompt === prompt).pop();
+    }
+
+    // 이 인물과 나눈 말을 교신 기록에서 강조해 보여 준다 (다음에 다시 그릴 때 풀린다)
+    $('talk-history-go').addEventListener('click', () => {
+        const npc = s.npcs.find((n) => n.id === npcId);
+        if (!npc) return;
+        const list = $('mys-log');
+        const mine = [...list.children].filter((li) => li.dataset.speaker === npc.name);
+        [...list.children].forEach((li) => li.classList.toggle('is-focus', mine.includes(li)));
+        if (!mine.length) return;
+        const target = mine[mine.length - 1];
+        list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+        list.closest('.mys-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     /** 수첩 항목('c:단서id' / 'n:메모id')의 전체 내용 { title, body } */
     function evidenceInfo(value) {
@@ -349,8 +400,11 @@
         // 한 글자 낱말('비')은 낱말 그대로이거나 조사만 붙었을 때만 (비밀 · 예비 에 날씨 질문이 뜨지 않게)
         suggestions = Keywords.match(typed, s.questions, { strictShort: true });
         active = suggestions.length ? 0 : -1;
+        const npc = s.npcs.find((n) => n.id === npcId);
         const items = suggestions.map((q, i) => {
             const li = el('li', 'chat-suggest-item', q.text);
+            // 이미 물어본 질문 (단계가 바뀌면 대답이 달라질 수 있어 다시 물을 수는 있다)
+            if (npc && talkedTo(npc, 'QUESTION', q.text)) li.append(' ', el('span', 'mys-tag', '물어봄'));
             li.id = `ask-opt-${i}`;
             li.setAttribute('role', 'option');
             li.setAttribute('aria-selected', String(i === active));

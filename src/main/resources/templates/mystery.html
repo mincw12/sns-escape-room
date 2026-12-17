@@ -105,6 +105,11 @@
                                            aria-autocomplete="list" aria-controls="ask-suggest" aria-expanded="false">
                                     <ul class="chat-suggest mys-suggest" id="ask-suggest" role="listbox" hidden></ul>
                                 </form>
+                                <!-- 이 인물과 나눈 말 (이미 물어본 질문은 자동완성에 '물어봄', 보여 준 것은 목록에 '보여 줌') -->
+                                <p class="mys-talk-history" id="talk-history" hidden>
+                                    <span id="talk-history-text"></span>
+                                    <button type="button" class="btn-text" id="talk-history-go">기록에서 보기</button>
+                                </p>
                                 <form class="mys-show" id="show-form" novalidate>
                                     <label class="mys-label" for="show-select">증거 보여 주기</label>
                                     <div class="row">

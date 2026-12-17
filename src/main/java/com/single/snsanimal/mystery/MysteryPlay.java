@@ -360,9 +360,9 @@ public final class MysteryPlay {
                     null, false);
             case QUESTION -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(),
                     content.question(e.getQuestionId()).map(MysteryQuestion::getText).orElse(null),
-                    speaker(e), talkLine(e), null, noted.contains(e.getId()));
+                    speaker(e), talkLine(e), null, noted.contains(e.getId()), e.getDialogueId() == null);
             case EVIDENCE -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(), shownLabel(e),
-                    speaker(e), talkLine(e), null, noted.contains(e.getId()));
+                    speaker(e), talkLine(e), null, noted.contains(e.getId()), e.getDialogueId() == null);
             case DEDUCTION -> {
                 Optional<MysteryStage> s = content.stage(e.getStageNo());
                 boolean last = e.getStageNo() >= content.lastStageNo();

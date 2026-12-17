@@ -79,8 +79,10 @@ data class MysteryNoteResponse(val id: Long, val speaker: String, val line: Stri
  * - REPORT: prompt = 살펴본 곳, speaker = 보고하는 사람, line = 보고
  * - QUESTION · EVIDENCE: prompt = 질문 / 보여 준 것, speaker = 인물, line = 대답. noted = 수첩에 적었는지
  * - DEDUCTION: prompt = 단계 제목, correct = 맞혔는지 (범인 지목 단계는 엔딩으로 대신해 null), line = 맞혔을 때의 보고
+ * plain = 인물이 그 질문 · 증거에 따로 할 말이 없어 기본 말을 했다 (QUESTION · EVIDENCE 만. 화면이 흐리게 · 짧게 보여 준다).
+ * 거짓말인지 같은 판정은 담지 않는다
  */
-data class MysteryLogEntry(
+data class MysteryLogEntry @JvmOverloads constructor(
     val id: Long?,
     val kind: EventKind,
     val stageNo: Int,
@@ -89,6 +91,7 @@ data class MysteryLogEntry(
     val line: String?,
     val correct: Boolean?,
     val noted: Boolean,
+    val plain: Boolean = false,
 )
 
 /**

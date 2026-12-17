@@ -144,6 +144,10 @@ class MysteryPlayTest {
         assertThat(stage1.getPrompt()).isEqualTo("어디 있었나요?");
         assertThat(other.getLine()).isEqualTo("글쎄요.");
         assertThat(stage2.getLine()).isEqualTo("말했잖소, 정원이라고.");
+        // 따로 할 말이 없어 기본 말을 한 줄만 plain (화면이 흐리게 보여 준다)
+        assertThat(stage1.getPlain()).isFalse();
+        assertThat(other.getPlain()).isTrue();
+        assertThat(stage2.getPlain()).isFalse();
     }
 
     @Test
@@ -161,6 +165,7 @@ class MysteryPlayTest {
 
         assertThat(entry.getPrompt()).isEqualTo("일정표");
         assertThat(entry.getLine()).isEqualTo("글쎄요.");
+        assertThat(entry.getPlain()).isTrue();
     }
 
     @Test

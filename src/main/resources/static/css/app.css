@@ -3918,3 +3918,54 @@ textarea:focus {
     display: inline-flex;
     align-items: center;
 }
+
+/* 심문 반복 줄이기 (리뷰 P2-02): 이미 한 것 표시 · 대답 변화 · 기본 말 흐리게 */
+.mys-tag {
+    display: inline-block;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-muted);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    vertical-align: 1px;
+}
+
+.mys-tag.is-changed {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.mys-entry.is-plain .mys-say {
+    color: var(--color-muted);
+}
+
+.mys-entry.is-repeat {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.mys-repeat {
+    margin: 0;
+    font-size: 13px;
+    font-style: italic;
+}
+
+.mys-entry.is-focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
+
+.mys-talk-history {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.mys-talk-history[hidden] {
+    display: none;
+}
