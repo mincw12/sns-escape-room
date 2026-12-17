@@ -341,7 +341,7 @@
     let collectionKey = '';
 
     async function loadCollection() {
-        const key = `${s.sessionId}:${s.ending.kind}:${s.ending.title}`;
+        const key = `${s.sessionId}:${s.ending.kind}:${s.ending.title}:${s.ending.retried}`;
         if (key === collectionKey) return;
         collectionKey = key;
         try {
@@ -353,7 +353,57 @@
         }
     }
 
+    // ---------------------------------------------------------------- 결과 공유
+
+    let lastCollection = null; // 공유 문구의 '엔딩 n / 전체' (못 받았으면 빼고 만든다)
+
+    /**
+     * 공유 문구: 사건 제목 · 결과 종류(재도전 표시) · 걸린 시간 · 엔딩 수 · 방탈출 목록 주소.
+     * 범인 · 증거 · 엔딩 제목은 넣지 않는다 (다른 사람에게 답의 실마리가 되므로). 주소는 사건이 아니라 목록 (공개 전 사건 주소가 퍼지지 않게)
+     */
+    function shareText() {
+        const kind = (KIND_TEXT[s.ending.kind] || {}).label || '';
+        const parts = [`결과: ${kind}${s.ending.retried ? ' (재도전)' : ''}`, `걸린 시간 ${format(s.elapsedMs)}`];
+        if (lastCollection && lastCollection.total) parts.push(`엔딩 ${lastCollection.collected} / ${lastCollection.total}`);
+        return `${s.title} · 머더 미스터리\n${parts.join(' · ')}\n${location.origin}/escape`;
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (e) {
+            // 클립보드 권한이 없을 때: 숨긴 입력칸으로 복사
+            const ta = el('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+            document.body.append(ta);
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+            ta.remove();
+            return ok;
+        }
+    }
+
+    $('mys-copy').addEventListener('click', async () => {
+        if (!s || !s.ending) return;
+        Toast.show(await copyText(shareText()) ? '결과를 복사했어요 (범인 · 증거는 빼고)' : '복사하지 못했어요. 다시 눌러 주세요.');
+    });
+
+    $('mys-share').hidden = typeof navigator.share !== 'function';
+    $('mys-share').addEventListener('click', async () => {
+        if (!s || !s.ending) return;
+        try {
+            await navigator.share({ title: s.title, text: shareText() });
+        } catch (e) {
+            // 공유 창을 닫은 것 — 알릴 것 없음
+        }
+    });
+
     function renderCollection(c) {
+        lastCollection = c;
         const box = $('mys-collection');
         if (!c || !c.total) {
             box.hidden = true;

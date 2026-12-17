@@ -72,6 +72,9 @@
                 <div class="mys-ending-actions">
                     <button type="button" class="btn btn-primary" id="mys-retry" hidden>마지막 추리 한 번 더 하기</button>
                     <button type="button" class="btn btn-primary" id="mys-again">처음부터 다시</button>
+                    <!-- 결과 공유: 범인 · 증거 · 엔딩 제목 없이 결과 종류 · 걸린 시간 · 엔딩 수만 (공유하기는 지원하는 브라우저에서만) -->
+                    <button type="button" class="btn btn-secondary" id="mys-copy">결과 복사</button>
+                    <button type="button" class="btn btn-secondary" id="mys-share" hidden>공유하기</button>
                     <a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a>
                 </div>
             </section>
