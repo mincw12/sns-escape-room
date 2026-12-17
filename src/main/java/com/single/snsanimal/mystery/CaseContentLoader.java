@@ -20,6 +20,7 @@ public class CaseContentLoader {
     private final MysteryQuestionRepository questionRepository;
     private final MysteryDialogueRepository dialogueRepository;
     private final MysteryEndingRepository endingRepository;
+    private final MysteryCaseRepository caseRepository;
 
     public CaseContent load(MysteryCase mysteryCase) {
         Long caseId = mysteryCase.getId();
@@ -34,6 +35,7 @@ public class CaseContentLoader {
                 clueRepository.findByCaseId(caseId),
                 questionRepository.findByCaseId(caseId),
                 npcIds.isEmpty() ? List.of() : dialogueRepository.findByNpcIdIn(npcIds),
-                endingRepository.findByCaseId(caseId));
+                endingRepository.findByCaseId(caseId),
+                mysteryCase.getThemeId() == null ? null : caseRepository.findThemeSlug(mysteryCase.getThemeId()).orElse(null));
     }
 }

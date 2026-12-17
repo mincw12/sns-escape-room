@@ -109,6 +109,18 @@ class MysteryPlayTest {
     }
 
     @Test
+    void 화면에_테마_주소용_이름을_준다_표지_이미지용() {
+        assertThat(play.view().getThemeSlug()).isNull(); // 모르면 없음 (그러데이션만)
+
+        CaseContent withSlug = new CaseContent(content.mysteryCase(), content.stages(),
+                content.stages().stream().flatMap(st -> content.options(st).stream()).toList(),
+                List.of(MysteryStageEvidence.of(30L, 3L), MysteryStageEvidence.of(30L, 5L)),
+                content.npcs(), content.clues(), content.questions(), content.dialogues(), content.endings(), "sample-case");
+
+        assertThat(new MysteryPlay(withSlug, session, List.of()).view().getThemeSlug()).isEqualTo("sample-case");
+    }
+
+    @Test
     void 현장_보고는_그곳에서_지금_열린_단서를_하나씩_찾고_다_찾으면_볼_게_없다고_한다() {
         SessionEvent first = saved(play.report("정원"));
         SessionEvent second = saved(play.report("정원")); // 장갑은 2단계부터

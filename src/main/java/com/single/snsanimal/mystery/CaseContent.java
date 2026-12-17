@@ -23,10 +23,20 @@ public final class CaseContent {
     private final List<MysteryDialogue> dialogues;
     private final Map<Long, MysteryDialogue> dialogueById;
     private final List<MysteryEnding> endings;
+    /** 테마 주소용 이름 (표지 이미지). 모르면 null */
+    private final String themeSlug;
 
     public CaseContent(MysteryCase mysteryCase, List<MysteryStage> stages, List<MysteryOption> options,
                        List<MysteryStageEvidence> evidence, List<MysteryNpc> npcs, List<MysteryClue> clues,
                        List<MysteryQuestion> questions, List<MysteryDialogue> dialogues, List<MysteryEnding> endings) {
+        this(mysteryCase, stages, options, evidence, npcs, clues, questions, dialogues, endings, null);
+    }
+
+    public CaseContent(MysteryCase mysteryCase, List<MysteryStage> stages, List<MysteryOption> options,
+                       List<MysteryStageEvidence> evidence, List<MysteryNpc> npcs, List<MysteryClue> clues,
+                       List<MysteryQuestion> questions, List<MysteryDialogue> dialogues, List<MysteryEnding> endings,
+                       String themeSlug) {
+        this.themeSlug = themeSlug;
         this.mysteryCase = mysteryCase;
         this.stages = stages.stream().sorted(Comparator.comparingInt(MysteryStage::getStageNo)).toList();
         this.optionsByStage = options.stream()
@@ -52,6 +62,10 @@ public final class CaseContent {
 
     public MysteryCase mysteryCase() {
         return mysteryCase;
+    }
+
+    public String themeSlug() {
+        return themeSlug;
     }
 
     public List<MysteryStage> stages() {

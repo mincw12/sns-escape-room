@@ -25,8 +25,10 @@
         <p class="form-error" id="mys-error" role="alert" hidden></p>
 
         <section class="mys" id="mys" hidden>
-            <!-- 머리: 사건 제목 · 걸린 시간 · 처음부터 -->
-            <div class="mys-bar">
+            <!-- 머리: 사건 제목 · 걸린 시간 · 처음부터. 테마 표지(/img/{slug}.webp)를 남색 그늘 아래 깐다 (없으면 그러데이션만).
+                 밝은 · 어두운 화면 모두 어두운 띠라 흰 글씨 대비가 유지된다 -->
+            <div class="mys-bar mys-hero">
+                <div class="mys-hero-art" id="mys-hero-art" aria-hidden="true"></div>
                 <div>
                     <p class="room-stage">머더 미스터리</p>
                     <h1 class="board-title" id="mys-title"></h1>
@@ -45,6 +47,10 @@
 
             <!-- 엔딩 (끝난 판만) -->
             <section class="mys-ending" id="mys-ending" tabindex="-1" hidden aria-labelledby="mys-ending-title">
+                <!-- 엔딩 장면: 같은 표지를 엔딩 종류마다 다르게 (진실 = 다시 켜진 빛, 증거 부족 = 안개, 누명 = 어둠).
+                     막 지목했을 때만 짧게 연출하고 '건너뛰기' · 동작 줄이기면 바로 다 보인다 -->
+                <div class="mys-ending-scene" id="mys-ending-scene" aria-hidden="true"></div>
+                <button type="button" class="btn-text mys-ending-skip" id="mys-ending-skip" hidden>건너뛰기</button>
                 <p class="mys-ending-kind" id="mys-ending-kind"></p>
                 <h2 class="board-title" id="mys-ending-title"></h2>
                 <div class="mys-ending-body" id="mys-ending-body"></div>

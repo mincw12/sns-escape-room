@@ -106,6 +106,7 @@
         $('mys-title').textContent = s.title;
         document.title = `${s.title} · 머더 미스터리`;
         renderIntro();
+        cover($('mys-hero-art'), s.themeSlug);
         $('mys-rule-report').textContent = `📍 ${s.reporterName}의 현장 보고는 언제나 사실이에요.`;
         renderStages();
         renderLog();
@@ -120,6 +121,51 @@
         }
         Timer.sync();
     }
+
+    // ---------------------------------------------------------------- 테마 표지 · 엔딩 장면
+
+    /** 테마 표지 이미지 (/img/{slug}.webp, 좁은 화면은 -mobile). 없거나 못 불러오면 그러데이션만 남긴다 */
+    function cover(container, slug) {
+        if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+            container.replaceChildren();
+            container.dataset.slug = '';
+            return;
+        }
+        if (container.dataset.slug === slug) return; // 다시 그릴 때마다 새로 받지 않게
+        container.dataset.slug = slug;
+        const img = new Image();
+        img.alt = '';
+        img.srcset = `/img/${slug}-mobile.webp 960w, /img/${slug}.webp 1942w`;
+        img.sizes = '(max-width: 960px) 100vw, 1100px';
+        img.src = `/img/${slug}.webp`;
+        img.addEventListener('error', () => img.remove(), { once: true });
+        container.replaceChildren(img);
+    }
+
+    const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /** 막 지목했을 때만: 엔딩 장면과 글을 짧게 차례로 보여 준다. 건너뛰기 · 동작 줄이기면 바로 다 */
+    function playEnding() {
+        const box = $('mys-ending');
+        if (calm()) return;
+        box.querySelectorAll('.mys-ending-body p').forEach((p, i) => p.style.setProperty('--d', `${0.9 + i * 0.7}s`));
+        box.classList.add('is-animating');
+        $('mys-ending-skip').hidden = false;
+        const last = box.querySelector('.mys-ending-body p:last-child');
+        const done = () => skipEnding();
+        if (last) last.addEventListener('animationend', done, { once: true });
+        else setTimeout(done, 2000);
+    }
+
+    function skipEnding() {
+        $('mys-ending').classList.remove('is-animating');
+        $('mys-ending-skip').hidden = true;
+    }
+
+    $('mys-ending-skip').addEventListener('click', () => {
+        skipEnding();
+        $('mys-ending').focus({ preventScroll: true });
+    });
 
     /**
      * 사건 개요: '인물이름: 말' 줄은 무전 교신 말풍선으로, 나머지는 설명 문단으로 (사건 글 형식은 그대로).
@@ -275,7 +321,9 @@
             return;
         }
         const kind = KIND_TEXT[s.ending.kind] || { label: '', title: '' };
-        box.className = `mys-ending is-${s.ending.kind.toLowerCase()}`;
+        const animating = box.classList.contains('is-animating');
+        box.className = `mys-ending is-${s.ending.kind.toLowerCase()}${animating ? ' is-animating' : ''}`;
+        cover($('mys-ending-scene'), s.themeSlug);
         $('mys-ending-kind').textContent = s.ending.retried ? `재도전 · ${kind.label}` : kind.label;
         $('mys-retry').hidden = !s.ending.canRetry;
         $('mys-retry-hint').hidden = !s.ending.canRetry;
@@ -685,7 +733,10 @@
         };
         const res = await act(() => Api.post(sessionUrl('/deductions'), body));
         if (!res || final) {
-            if (res) scrollToEnding();
+            if (res) {
+                scrollToEnding();
+                playEnding();
+            }
             return;
         }
         if (res.entry && res.entry.correct) {
@@ -862,6 +913,7 @@
             npcId = null;
             $('deduce-form').dataset.stage = ''; // 지난 판에서 고르던 것을 남기지 않게
             $('mys-notice').hidden = true;       // 단계 알림은 맞힌 그때만 (다시 열면 반복하지 않는다)
+            skipEnding();                        // 엔딩 연출도 막 지목한 그때만
             $('mys-error').hidden = true;
             $('mys').hidden = false;
             render();

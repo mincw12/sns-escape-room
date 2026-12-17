@@ -45,6 +45,8 @@ data class MysterySessionResponse(
     val ending: MysteryEndingResponse?,
     /** 증거 부족 뒤 마지막 추리를 다시 하는 중이거나 다시 했던 판 (이번 지목이 진짜 마지막) */
     val retried: Boolean,
+    /** 테마 주소용 이름 — 화면이 표지 · 엔딩 장면 이미지(/img/{slug}.webp)를 찾는다. 없으면 null (그러데이션만) */
+    val themeSlug: String? = null,
 )
 
 /**
