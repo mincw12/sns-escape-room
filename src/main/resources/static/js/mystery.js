@@ -918,6 +918,8 @@
             if (res) {
                 scrollToEnding();
                 playEnding();
+                // 새 업적(모든 결말 등)을 토스트로 (관리자 체험은 그림자 계정이 얻으므로 부르지 않는다)
+                if (typeof Achievements !== 'undefined' && !document.body.dataset.mysteryApi) Achievements.check();
             }
             return;
         }

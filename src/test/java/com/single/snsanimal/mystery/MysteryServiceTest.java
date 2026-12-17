@@ -39,6 +39,7 @@ class MysteryServiceTest {
     @Mock SessionEventRepository eventRepository;
     @Mock MemberRepository memberRepository;
     @Mock MysteryEndingRepository endingRepository;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     MysteryService service;
 
     Member user;
@@ -47,7 +48,7 @@ class MysteryServiceTest {
     void setUp() {
         service = new MysteryService(caseRepository, contentLoader, sessionRepository, eventRepository, memberRepository,
                 new EndingCollection(sessionRepository, endingRepository),
-                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), events);
         user = Member.signup("user1", "user1@test.com", "hash", "탐정");
     }
 
@@ -67,7 +68,8 @@ class MysteryServiceTest {
         List<MysteryStage> stages = List.of(id(MysteryStage.of(1L, 1, "언제", "?", false, 0, null), 10L),
                 id(MysteryStage.of(1L, 2, "누구", "?", false, 0, null), 20L),
                 id(MysteryStage.of(1L, 3, "범인", "?", false, 2, null), 30L));
-        return new CaseContent(c, stages, List.of(id(MysteryOption.of(30L, 1, "정원사", true), 301L)), List.of(),
+        return new CaseContent(c, stages, List.of(id(MysteryOption.of(10L, 1, "아침", true), 101L),
+                id(MysteryOption.of(30L, 1, "정원사", true), 301L)), List.of(),
                 List.of(id(MysteryNpc.of(1L, 1, "정원사", null, "모르겠소."), 40L)), List.of(), List.of(), List.of(), List.of());
     }
 
@@ -152,6 +154,31 @@ class MysteryServiceTest {
         ReflectionTestUtils.setField(insufficient, "endingKind", EndingKind.TRUE);
         given(sessionRepository.save(any(PlaySession.class))).willAnswer(inv -> id(inv.getArgument(0), 401L));
         assertThat(service.start(7L, 1L, false).getSessionId()).isEqualTo(401L);
+    }
+
+    @Test
+    void 마지막_지목으로_판이_끝나면_업적_쪽에_알리고_중간_단계_추리는_알리지_않는다() {
+        // 한 단계짜리 사건: 첫 추리가 곧 마지막 지목
+        MysteryCase c = givenCase(true);
+        given(contentLoader.load(c)).willReturn(content(c));
+        PlaySession session = id(PlaySession.start(1L, 7L), 400L);
+        given(sessionRepository.findByIdAndMemberId(400L, 7L)).willReturn(Optional.of(session));
+        given(eventRepository.findBySessionIdOrderByIdAsc(400L)).willReturn(List.of());
+        given(eventRepository.save(any(SessionEvent.class))).willAnswer(inv -> id(inv.getArgument(0), 900L));
+
+        service.deduce(7L, 400L, List.of(101L), null, null);
+
+        verify(events).publishEvent(new MysteryFinishedEvent(7L, 1L, NOW));
+
+        // 세 단계짜리 사건의 1단계 추리는 판을 끝내지 않는다
+        org.mockito.Mockito.reset(events);
+        MysteryCase c3 = givenCase(true);
+        given(contentLoader.load(c3)).willReturn(threeStages(c3));
+        PlaySession s3 = id(PlaySession.start(1L, 7L), 500L);
+        given(sessionRepository.findByIdAndMemberId(500L, 7L)).willReturn(Optional.of(s3));
+        given(eventRepository.findBySessionIdOrderByIdAsc(500L)).willReturn(List.of());
+        service.deduce(7L, 500L, List.of(101L), null, null);
+        verify(events, never()).publishEvent(any(Object.class));
     }
 
     @Test

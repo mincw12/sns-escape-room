@@ -26,7 +26,9 @@ public enum Achievement {
 
     // ---------- 숨은 업적 ----------
     MIDNIGHT_ESCAPE(Category.HIDDEN, "한밤의 탈출", "자정부터 새벽 4시 사이에 방을 탈출했어요", true),
-    QUESTIONS_100(Category.HIDDEN, "질문왕", "바다거북 스프에서 질문을 100번 했어요", true);
+    QUESTIONS_100(Category.HIDDEN, "질문왕", "바다거북 스프에서 질문을 100번 했어요", true),
+    /** 머더 미스터리 사건 하나의 엔딩을 모두 모음 (엔딩 모음 = EndingCollection, 재도전 · 마지막 단계부터 다시도 셈) */
+    ALL_ENDINGS(Category.HIDDEN, "모든 결말", "머더 미스터리 사건 하나의 엔딩을 모두 모았어요", true);
 
     public enum Category {
         PROGRESS("진행"), SOCIAL("소통"), HIDDEN("숨은 업적");

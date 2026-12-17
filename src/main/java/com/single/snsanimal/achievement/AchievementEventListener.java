@@ -8,6 +8,9 @@ import com.single.snsanimal.board.PostWrittenEvent;
 import com.single.snsanimal.stage.QuestionAskedEvent;
 import com.single.snsanimal.stage.StageEscapedEvent;
 import com.single.snsanimal.stage.TurtleSoupQuestionRepository;
+import com.single.snsanimal.mystery.EndingCollection;
+import com.single.snsanimal.mystery.MysteryFinishedEvent;
+import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -25,6 +28,7 @@ public class AchievementEventListener {
     private final CommentRepository commentRepository;
     private final PostLikeRepository postLikeRepository;
     private final TurtleSoupQuestionRepository turtleSoupQuestionRepository;
+    private final EndingCollection endingCollection;
 
     @EventListener
     public void onEscaped(StageEscapedEvent e) {
@@ -59,6 +63,15 @@ public class AchievementEventListener {
         }
         if (postLikeRepository.countReceivedByAuthor(e.authorId()) >= Achievement.LIKES_GOAL) {
             achievementService.grant(e.authorId(), Achievement.LIKES_RECEIVED_10, e.likedAt());
+        }
+    }
+
+    /** 머더 미스터리 한 판을 끝냄 → 그 사건의 엔딩을 모두 모았으면 '모든 결말' (방금 끝낸 판도 센다: 같은 트랜잭션) */
+    @EventListener
+    public void onMysteryFinished(MysteryFinishedEvent e) {
+        MysteryEndingsResponse endings = endingCollection.of(e.memberId(), e.caseId());
+        if (endings.getTotal() > 0 && endings.getCollected() >= endings.getTotal()) {
+            achievementService.grant(e.memberId(), Achievement.ALL_ENDINGS, e.finishedAt());
         }
     }
 

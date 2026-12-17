@@ -33,6 +33,7 @@ class AchievementEventListenerTest {
     @Mock CommentRepository commentRepository;
     @Mock PostLikeRepository postLikeRepository;
     @Mock TurtleSoupQuestionRepository turtleSoupQuestionRepository;
+    @Mock com.single.snsanimal.mystery.EndingCollection endingCollection;
     @InjectMocks AchievementEventListener listener;
 
     // ---------- 진행 ----------
@@ -117,5 +118,28 @@ class AchievementEventListenerTest {
 
         listener.onQuestionAsked(new QuestionAskedEvent(1L, NOON));
         verify(achievementService).grant(1L, Achievement.QUESTIONS_100, NOON);
+    }
+
+    @Test
+    void 머더_미스터리_사건의_엔딩을_모두_모으면_모든_결말() {
+        given(endingCollection.of(1L, 9L)).willReturn(
+                new com.single.snsanimal.mystery.dto.MysteryEndingsResponse(9L, 3, 4, java.util.List.of()),
+                new com.single.snsanimal.mystery.dto.MysteryEndingsResponse(9L, 4, 4, java.util.List.of()));
+
+        listener.onMysteryFinished(new com.single.snsanimal.mystery.MysteryFinishedEvent(1L, 9L, NOON));
+        verify(achievementService, never()).grant(any(), any(), any());
+
+        listener.onMysteryFinished(new com.single.snsanimal.mystery.MysteryFinishedEvent(1L, 9L, NOON));
+        verify(achievementService).grant(1L, Achievement.ALL_ENDINGS, NOON);
+    }
+
+    @Test
+    void 엔딩이_없는_사건은_모든_결말이_아니다() {
+        given(endingCollection.of(1L, 9L))
+                .willReturn(new com.single.snsanimal.mystery.dto.MysteryEndingsResponse(9L, 0, 0, java.util.List.of()));
+
+        listener.onMysteryFinished(new com.single.snsanimal.mystery.MysteryFinishedEvent(1L, 9L, NOON));
+
+        verify(achievementService, never()).grant(any(), any(), any());
     }
 }

@@ -9,6 +9,7 @@ import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
 import com.single.snsanimal.mystery.dto.MysterySessionResponse;
 import com.single.snsanimal.stage.RoomGate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,7 @@ public class MysteryService {
     private final MemberRepository memberRepository;
     private final EndingCollection endingCollection;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /**
      * 이어 하기: 진행 중인 판이 있으면 그 판. 없어도 마지막 판이 증거 부족이라 재도전할 수 있으면 그 판 (엔딩 화면 그대로 —
@@ -135,7 +137,12 @@ public class MysteryService {
     public MysteryActionResponse deduce(Long memberId, Long sessionId, List<Long> optionIds, List<Long> clueIds,
                                         List<Long> noteIds, List<List<Long>> notePairs) {
         LocalDateTime now = LocalDateTime.now(clock);
-        return act(memberId, sessionId, play -> play.deduce(optionIds, clueIds, noteIds, notePairs, now));
+        MysteryActionResponse res = act(memberId, sessionId, play -> play.deduce(optionIds, clueIds, noteIds, notePairs, now));
+        if (res.getSession().getStatus() == SessionStatus.FINISHED) {
+            // 업적(모든 결말)은 업적 쪽이 판단한다. 같은 트랜잭션이라 지목이 취소되면 업적도 취소된다
+            events.publishEvent(new MysteryFinishedEvent(memberId, res.getSession().getCaseId(), now));
+        }
+        return res;
     }
 
     /** 증거 부족 엔딩 뒤 마지막 추리 재도전 (한 판에 한 번, 첫 결과는 판에 남는다). 안 되면 MYSTERY_008 */
