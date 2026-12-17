@@ -1719,12 +1719,37 @@ textarea:focus {
 .image-editor { border: 1px dashed var(--color-border); padding: 16px; min-width: 0; }
 .image-editor input[type=file] { max-width: 100%; }
 
-/* 7단계 시계 (명세 8, meta-clock.js): 시침·분침·초침을 끌어서 돌린다. 상자 = 정사각형, 시계판은 가운데 지름 48% */
+/* 7단계 시계: 둘레 단어가 보일 때만 바깥 고리까지 펼친다. */
 .meta-clock {
     position: relative;
-    width: min(100%, 380px);
+    width: min(100%, 300px);
     aspect-ratio: 1;
     margin: 8px auto 4px;
+    --dial-metal: #dcb781;
+    --dial-face: #20232b;
+}
+
+.meta-clock.has-words {
+    width: min(100%, 400px);
+}
+
+:root[data-theme="light"] .meta-clock {
+    --dial-metal: #896333;
+    --dial-face: #fffaf1;
+}
+
+.meta-clock-rim {
+    fill: var(--dial-face);
+    stroke: var(--dial-metal);
+    stroke-width: 1;
+    filter: drop-shadow(0 1.5px 2px #0004);
+}
+
+.meta-clock-inset {
+    fill: none;
+    stroke: var(--dial-metal);
+    stroke-opacity: .32;
+    stroke-width: .4;
 }
 
 .meta-clock-svg {
@@ -1735,9 +1760,9 @@ textarea:focus {
 }
 
 .meta-clock-face {
-    fill: var(--color-surface);
-    stroke: var(--color-text);
-    stroke-width: 1.6;
+    fill: none;
+    stroke: var(--dial-metal);
+    stroke-width: .45;
 }
 
 .meta-clock-tick {
@@ -1746,12 +1771,19 @@ textarea:focus {
 }
 
 .meta-clock-tick.is-major {
-    stroke: var(--color-text);
+    stroke: var(--dial-metal);
     stroke-width: 1.6;
 }
 
 .meta-clock-pin {
-    fill: var(--color-text);
+    fill: var(--dial-metal);
+    stroke: var(--dial-face);
+    stroke-width: .8;
+    pointer-events: none;
+}
+
+.meta-hand-hour .meta-hand-line {
+    stroke: var(--dial-metal);
 }
 
 .meta-hand {
@@ -2986,6 +3018,8 @@ textarea:focus {
 }
 
 .meta-clock-guide {
+    text-wrap: balance;
+    word-break: keep-all;
     margin: 0;
     font-size: 13px;
     color: var(--color-muted);

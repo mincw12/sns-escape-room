@@ -70,7 +70,9 @@ const MetaClock = (() => {
 
     function face() {
         const root = el('svg', { viewBox: '-100 -100 200 200', class: 'meta-clock-svg' });
+        root.append(el('circle', { r: R + 2.5, class: 'meta-clock-rim' }));
         root.append(el('circle', { r: R, class: 'meta-clock-face' }));
+        root.append(el('circle', { r: R - 10, class: 'meta-clock-inset' }));
         for (let i = 0; i < 60; i++) {
             const major = i % 5 === 0;
             root.append(el('line', {
@@ -209,7 +211,11 @@ const MetaClock = (() => {
     function renderWords() {
         if (wordLayer) wordLayer.remove();
         wordLayer = null;
-        if (!svgRoot || words.length === 0 || Theme.get() !== 'light') return;
+        if (!svgRoot) return;
+        const showWords = words.length > 0 && Theme.get() === 'light';
+        svgRoot.setAttribute('viewBox', showWords ? '-100 -100 200 200' : '-62 -62 124 124');
+        box.classList.toggle('has-words', showWords);
+        if (!showWords) return;
         wordLayer = el('g', { class: 'meta-words' });
         words.forEach((w) => {
             const right = w.angle <= 180;
