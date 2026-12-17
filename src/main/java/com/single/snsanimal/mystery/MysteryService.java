@@ -88,8 +88,14 @@ public class MysteryService {
 
     public MysteryActionResponse deduce(Long memberId, Long sessionId, List<Long> optionIds, List<Long> clueIds,
                                         List<Long> noteIds) {
+        return deduce(memberId, sessionId, optionIds, clueIds, noteIds, null);
+    }
+
+    /** notePairs: 같은 인물의 적은 말 두 개를 묶은 '모순' (증거 한 칸) */
+    public MysteryActionResponse deduce(Long memberId, Long sessionId, List<Long> optionIds, List<Long> clueIds,
+                                        List<Long> noteIds, List<List<Long>> notePairs) {
         LocalDateTime now = LocalDateTime.now(clock);
-        return act(memberId, sessionId, play -> play.deduce(optionIds, clueIds, noteIds, now));
+        return act(memberId, sessionId, play -> play.deduce(optionIds, clueIds, noteIds, notePairs, now));
     }
 
     /** 증거 부족 엔딩 뒤 마지막 추리 재도전 (한 판에 한 번, 첫 결과는 판에 남는다). 안 되면 MYSTERY_008 */

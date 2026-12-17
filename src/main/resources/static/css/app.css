@@ -4261,3 +4261,41 @@ textarea:focus {
         animation: none !important;
     }
 }
+
+/* 모순 묶기 (리뷰 P1-01 확장): 같은 인물의 적은 말 두 개 = 증거 한 칸 */
+.mys-pair {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 8px;
+}
+
+.mys-pair[hidden] {
+    display: none;
+}
+
+.mys-pair .hint {
+    margin: 0 0 8px;
+}
+
+.mys-pair-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+}
+
+.mys-pair-row select {
+    flex: 1 1 180px;
+    width: auto;
+}
+
+.mys-ev.is-pair .mys-choice {
+    border-style: dashed;
+}
+
+.mys-pair-undo {
+    justify-self: start;
+    margin-left: 12px;
+    font-size: 13px;
+}

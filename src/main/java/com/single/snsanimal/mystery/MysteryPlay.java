@@ -125,11 +125,21 @@ public final class MysteryPlay {
      * 형식이 틀리면 (이 단계에 없는 것을 고름 · 하나만 고르는 단계에 여럿 · 증거 수가 다름 · 갖지 않은 단서) MYSTERY_006
      */
     public SessionEvent deduce(List<Long> optionIds, List<Long> clueIds, List<Long> noteIds, LocalDateTime now) {
+        return deduce(optionIds, clueIds, noteIds, null, now);
+    }
+
+    /**
+     * notePairs: 같은 인물의 적은 말 두 개를 '모순' 으로 묶은 것 (증거 한 칸). 둘 중 하나라도 인정되는 말이면 그 칸이 인정된다.
+     * 묶음은 정확히 두 개 · 같은 인물 · 낱개 메모와 겹치지 않아야 한다 (아니면 MYSTERY_006)
+     */
+    public SessionEvent deduce(List<Long> optionIds, List<Long> clueIds, List<Long> noteIds, List<List<Long>> notePairs,
+                               LocalDateTime now) {
         session.assertPlaying();
         MysteryStage stage = content.stage(stage())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_NOT_READY));
         List<Long> clues = clueIds == null ? List.of() : clueIds;
         List<Long> notes = noteIds == null ? List.of() : noteIds;
+        List<List<Long>> pairs = notePairs == null ? List.of() : notePairs;
 
         Map<Long, MysteryOption> stageOptions = content.options(stage).stream()
                 .collect(Collectors.toMap(MysteryOption::getId, Function.identity()));
@@ -138,9 +148,10 @@ public final class MysteryPlay {
                 && (stage.isMultiple() || chosen.size() == 1)
                 && chosen.size() == (optionIds == null ? 0 : optionIds.size());
         Set<Long> visible = visibleClueIds();
-        boolean validEvidence = clues.size() + notes.size() == stage.getEvidenceCount()
+        boolean validEvidence = clues.size() + notes.size() + pairs.size() == stage.getEvidenceCount()
                 && visible.containsAll(clues)
-                && notes.stream().allMatch(n -> event(n).filter(e -> e.getKind() == EventKind.NOTE).isPresent());
+                && notes.stream().allMatch(n -> event(n).filter(e -> e.getKind() == EventKind.NOTE).isPresent())
+                && validPairs(pairs, notes);
         if (!validChoice || !validEvidence) {
             throw new BusinessException(ErrorCode.MYSTERY_INVALID_DEDUCTION);
         }
@@ -148,13 +159,16 @@ public final class MysteryPlay {
         Set<Long> correctOptions = stageOptions.values().stream().filter(MysteryOption::isCorrect)
                 .map(MysteryOption::getId).collect(Collectors.toSet());
         boolean choiceCorrect = chosen.equals(correctOptions);
+        List<Long> accepted = content.acceptedEvidence(stage);
         List<Long> evidence = new ArrayList<>(clues);
         notes.forEach(n -> evidence.add(noteEvent(n).getGainedClueId()));
+        pairs.forEach(p -> evidence.add(pairClue(p, accepted)));
         boolean evidenceCorrect = evidence.stream().allMatch(Objects::nonNull)
                 && new HashSet<>(evidence).size() == evidence.size()
-                && content.acceptedEvidence(stage).containsAll(evidence);
+                && accepted.containsAll(evidence);
 
-        String answer = "o:" + join(chosen) + "|c:" + join(clues) + "|n:" + join(notes);
+        String answer = "o:" + join(chosen) + "|c:" + join(clues) + "|n:" + join(notes)
+                + (pairs.isEmpty() ? "" : "|p:" + pairs.stream().map(p -> p.get(0) + "+" + p.get(1)).collect(Collectors.joining(",")));
         if (stage.getStageNo() < content.lastStageNo()) {
             boolean correct = choiceCorrect && evidenceCorrect;
             if (correct) {
@@ -177,6 +191,34 @@ public final class MysteryPlay {
      */
     public void retry() {
         session.retry();
+    }
+
+    /** 묶음마다 두 개 · 서로 다른 메모 · 같은 인물이 한 말 · 다른 묶음이나 낱개 메모와 겹치지 않음 */
+    private boolean validPairs(List<List<Long>> pairs, List<Long> singles) {
+        Set<Long> used = new HashSet<>(singles);
+        for (List<Long> p : pairs) {
+            if (p == null || p.size() != 2 || p.get(0) == null || p.get(1) == null || p.get(0).equals(p.get(1))) {
+                return false;
+            }
+            Optional<Long> a = noteSpeaker(p.get(0));
+            Optional<Long> b = noteSpeaker(p.get(1));
+            if (a.isEmpty() || b.isEmpty() || !a.get().equals(b.get()) || !used.add(p.get(0)) || !used.add(p.get(1))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 메모가 적은 대화의 인물 */
+    private Optional<Long> noteSpeaker(Long noteId) {
+        return event(noteId).filter(e -> e.getKind() == EventKind.NOTE)
+                .flatMap(n -> event(n.getRefEventId())).map(SessionEvent::getNpcId);
+    }
+
+    /** 묶음이 증거로 내는 단서: 두 말 중 이 단계가 인정하는 숨은 단서 (없으면 아무 숨은 단서, 그것도 없으면 null) */
+    private Long pairClue(List<Long> pair, List<Long> accepted) {
+        List<Long> gained = pair.stream().map(id -> noteEvent(id).getGainedClueId()).filter(Objects::nonNull).toList();
+        return gained.stream().filter(accepted::contains).findFirst().orElse(gained.isEmpty() ? null : gained.get(0));
     }
 
     private static String join(java.util.Collection<Long> ids) {
@@ -334,6 +376,21 @@ public final class MysteryPlay {
                 continue;
             }
             for (String raw : part.substring(2).split(",")) {
+                if (part.charAt(0) == 'p') { // 모순 묶음 'a+b'
+                    String[] ab = raw.split("\\+");
+                    if (ab.length != 2) {
+                        continue;
+                    }
+                    List<Long> pair = List.of(Long.valueOf(ab[0]), Long.valueOf(ab[1]));
+                    List<String> lines = pair.stream().map(this::event).flatMap(Optional::stream)
+                            .map(n -> event(n.getRefEventId())).flatMap(Optional::stream)
+                            .map(talk -> "“" + talkLine(talk) + "”").toList();
+                    String who = event(pair.get(0)).flatMap(n -> event(n.getRefEventId())).map(this::speaker).orElse("");
+                    Long clue = pairClue(pair, accepted);
+                    list.add(new MysteryEvidenceVerdict("모순 · " + who + " " + String.join(" ↔ ", lines),
+                            clue != null && accepted.contains(clue) && counted.add(clue)));
+                    continue;
+                }
                 Long id = Long.valueOf(raw);
                 if (part.charAt(0) == 'c') {
                     content.clue(id).ifPresent(cl -> list.add(new MysteryEvidenceVerdict("단서 · " + cl.getName(),

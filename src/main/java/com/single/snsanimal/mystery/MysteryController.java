@@ -92,12 +92,13 @@ public class MysteryController {
             틀려도 벌점 없이 다시 낼 수 있다. 맞히면 다음 단계가 열린다 (entry.correct).
             마지막 단계(범인 지목)는 한 번 내면 판이 끝나고 session.ending 이 생긴다 (TRUE 진실 · INSUFFICIENT 증거 부족 · WRONGFUL 누명).
             증거 부족이면 같은 판에서 한 번 재도전할 수 있다 (POST .../retry).
+            notePairs: 같은 인물의 적은 말 두 개를 '모순' 으로 묶어 증거 한 칸으로 낸다 (둘 중 하나가 인정되는 말이면 인정).
             MYSTERY_006 형식이 틀림 (이 단계에 없는 것 · 하나만 고르는 단계에 여럿 · 증거 수가 다름 · 갖지 않은 단서)""")
     @PostMapping("/sessions/{sessionId}/deductions")
     public MysteryActionResponse deduce(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
                                         @Valid @RequestBody MysteryDeductionRequest request) {
         return mysteryService.deduce(me.memberId(), sessionId, request.getOptionIds(), request.getClueIds(),
-                request.getNoteIds());
+                request.getNoteIds(), request.getNotePairs());
     }
 
     @Operation(summary = "마지막 추리 재도전", description = """

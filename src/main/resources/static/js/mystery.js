@@ -458,6 +458,10 @@
             const n = s.notes.find((x) => x.id === id);
             return n && { title: `적은 말 · ${n.speaker || ''}`, body: `“${n.line || ''}”` };
         }
+        if (type === 'p') { // 모순 묶음 'p:a+b'
+            const [a, b] = String(raw).split('+').map(Number).map((nid) => s.notes.find((x) => x.id === nid));
+            return a && b && { title: `모순 · ${a.speaker || ''}`, body: `“${a.line || ''}”\n↔ “${b.line || ''}”` };
+        }
         return null;
     }
 
@@ -545,6 +549,7 @@
         form.hidden = false;
         // 다른 행동(질문 · 보고)으로 다시 그려도 고르던 것은 남긴다. 단계가 바뀌면 비운다
         const same = form.dataset.stage === String(st.stageNo);
+        if (!same) pairs = []; // 묶음은 그 단계에서만
         const keep = same
             ? new Set([...form.querySelectorAll('input:checked')].map((i) => `${i.name}=${i.value}`)) : new Set();
         const opened = same
@@ -563,6 +568,7 @@
         const ev = [
             ...s.clues.map((c) => evidenceChoice(`c:${c.id}`, `단서 · ${c.name}`)),
             ...s.notes.map((n) => evidenceChoice(`n:${n.id}`, `적은 말 · ${n.speaker || ''} “${short(n.line, 40)}”`)),
+            ...pairs.map(([a, b]) => pairChoice(a, b)),
         ];
         $('deduce-evidence').replaceChildren(...(ev.length ? ev : [el('p', 'hint', '수첩이 비어 있어요.')]));
         $('deduce-final').hidden = !isFinal(st);
@@ -577,6 +583,7 @@
         form.querySelectorAll('.mys-ev').forEach((b) => {
             if (opened.has(b.querySelector('input').value)) b.querySelector('details').open = true;
         });
+        renderPairBox();
         limitEvidence();
     }
 
@@ -602,6 +609,76 @@
         box.append(choice('checkbox', 'deduce-evidence', value, text), more);
         return box;
     }
+
+    // ---------------------------------------------------------------- 모순 묶기 (같은 인물의 적은 말 두 개 = 증거 한 칸)
+
+    let pairs = []; // [[메모 id, 메모 id]] — 이 화면에서만 (서버는 낼 때 묶음을 받는다)
+
+    /** 묶음 한 칸: 고르는 줄 + 내용 보기 + 풀기 (새로 묶으면 바로 골라 둔다) */
+    function pairChoice(a, b) {
+        const na = s.notes.find((x) => x.id === a);
+        const nb = s.notes.find((x) => x.id === b);
+        const box = evidenceChoice(`p:${a}+${b}`, `모순 · ${na ? na.speaker : ''} “${short(na && na.line, 18)}” ↔ “${short(nb && nb.line, 18)}”`);
+        box.classList.add('is-pair');
+        const undo = el('button', 'btn-text mys-pair-undo', '풀기');
+        undo.type = 'button';
+        undo.dataset.unpair = `${a}+${b}`;
+        box.append(undo);
+        return box;
+    }
+
+    /** 같은 인물의 말이 둘 이상일 때만 묶기 칸. 두 번째 칸은 첫 번째 말과 같은 인물의 다른 말만 */
+    function renderPairBox() {
+        const bySpeaker = {};
+        s.notes.forEach((n) => { (bySpeaker[n.speaker] = bySpeaker[n.speaker] || []).push(n); });
+        const candidates = s.notes.filter((n) => bySpeaker[n.speaker].length >= 2);
+        $('pair-box').hidden = candidates.length === 0;
+        if (!candidates.length) return;
+        const selA = $('pair-a');
+        const keepA = selA.value;
+        selA.replaceChildren(...candidates.map((n) => option(String(n.id), `${n.speaker} “${short(n.line, 20)}”`)));
+        if ([...selA.options].some((o) => o.value === keepA)) selA.value = keepA;
+        fillPairB();
+    }
+
+    function fillPairB() {
+        const a = s.notes.find((n) => n.id === Number($('pair-a').value));
+        const selB = $('pair-b');
+        const keepB = selB.value;
+        const others = a ? s.notes.filter((n) => n.speaker === a.speaker && n.id !== a.id) : [];
+        selB.replaceChildren(...others.map((n) => option(String(n.id), `${n.speaker} “${short(n.line, 20)}”`)));
+        if ([...selB.options].some((o) => o.value === keepB)) selB.value = keepB;
+        $('pair-add').disabled = others.length === 0;
+    }
+
+    $('pair-a').addEventListener('change', fillPairB);
+
+    $('pair-add').addEventListener('click', () => {
+        const a = Number($('pair-a').value);
+        const b = Number($('pair-b').value);
+        if (!a || !b || a === b) return;
+        const key = [a, b].sort((x, y) => x - y);
+        if (pairs.some((p) => p[0] === key[0] && p[1] === key[1])) {
+            message('이미 묶은 말이에요.', true);
+            return;
+        }
+        pairs.push(key);
+        const kept = new Set([...document.querySelectorAll('input[name="deduce-evidence"]:checked')].map((i) => i.value));
+        renderDeduce();
+        // 새 묶음은 자리가 있으면 바로 골라 둔다
+        const st = currentStage();
+        const input = document.querySelector(`input[name="deduce-evidence"][value="p:${key[0]}+${key[1]}"]`);
+        if (input && st && kept.size < st.evidenceCount) input.checked = true;
+        limitEvidence();
+        message('');
+    });
+
+    $('deduce-evidence').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-unpair]');
+        if (!b) return;
+        pairs = pairs.filter((p) => `${p[0]}+${p[1]}` !== b.dataset.unpair);
+        renderDeduce();
+    });
 
     /** 증거는 단계 수만큼만 고를 수 있게 */
     function limitEvidence() {
@@ -723,6 +800,12 @@
             message(`증거를 ${st.evidenceCount}개 골라 주세요.`, true);
             return;
         }
+        // 같은 말을 묶음과 낱개로 겹쳐 낼 수 없다 (서버도 막는다)
+        const usedNotes = evidence.flatMap((v) => (v.startsWith('n:') ? [v.slice(2)] : v.startsWith('p:') ? v.slice(2).split('+') : []));
+        if (new Set(usedNotes).size !== usedNotes.length) {
+            message('같은 말을 묶음과 따로 함께 낼 수는 없어요.', true);
+            return;
+        }
         const final = isFinal(st);
         if (final && !(await confirmAccusation(st, optionIds, evidence))) return; // 취소하면 아무것도 보내지 않는다
         if (final) await Timer.save(); // 엔딩에 걸린 시간이 맞게 나오도록 먼저 저장
@@ -730,6 +813,7 @@
             optionIds,
             clueIds: evidence.filter((v) => v.startsWith('c:')).map((v) => Number(v.slice(2))),
             noteIds: evidence.filter((v) => v.startsWith('n:')).map((v) => Number(v.slice(2))),
+            notePairs: evidence.filter((v) => v.startsWith('p:')).map((v) => v.slice(2).split('+').map(Number)),
         };
         const res = await act(() => Api.post(sessionUrl('/deductions'), body));
         if (!res || final) {

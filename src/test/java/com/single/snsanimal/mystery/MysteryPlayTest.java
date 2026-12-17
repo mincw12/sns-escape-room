@@ -295,6 +295,61 @@ class MysteryPlayTest {
                 .containsExactly(tuple("단서 · 일정표", false), tuple("적은 말 · 요리사 “글쎄요.”", false));
     }
 
+    // ---------------------------------------------------------------- 모순 묶음 (같은 인물의 말 두 개 = 증거 한 칸)
+
+    @Test
+    void 같은_인물의_말_두_개를_모순으로_묶으면_한_칸으로_인정된다() {
+        SessionEvent denial = saved(play.note(saved(play.ask(40L, 50L)).getId()));   // 숨은 단서(증언)가 붙은 말
+        solveStage1And2();
+        SessionEvent again = saved(play.note(saved(play.ask(40L, 50L)).getId()));    // 2단계부터의 다른 대답 (단서 없음)
+        saved(play.report("정원"));
+        saved(play.report("정원")); // 장갑
+
+        saved(play.deduce(List.of(301L), List.of(3L), null, List.of(List.of(again.getId(), denial.getId())), NOW));
+
+        assertThat(session.getEndingKind()).isEqualTo(EndingKind.TRUE);
+        assertThat(play.view().getEnding().getEvidence()).extracting(MysteryEvidenceVerdict::getLabel, MysteryEvidenceVerdict::getAccepted)
+                .containsExactly(tuple("단서 · 장갑", true),
+                        tuple("모순 · 정원사 “말했잖소, 정원이라고.” ↔ “정원에 있었소. 둥근 열쇠는 본 적도 없소.”", true));
+    }
+
+    @Test
+    void 인정되는_말이_없는_묶음은_증거_부족() {
+        SessionEvent a = saved(play.note(saved(play.ask(41L, 50L)).getId())); // 요리사 기본 말
+        SessionEvent b = saved(play.note(saved(play.show(41L, 1L, null)).getId()));
+        solveStage1And2();
+        saved(play.report("정원"));
+        saved(play.report("정원"));
+
+        saved(play.deduce(List.of(301L), List.of(3L), null, List.of(List.of(a.getId(), b.getId())), NOW));
+
+        assertThat(session.getEndingKind()).isEqualTo(EndingKind.INSUFFICIENT);
+        assertThat(play.view().getEnding().getEvidence()).extracting(MysteryEvidenceVerdict::getAccepted).containsExactly(true, false);
+    }
+
+    @Test
+    void 묶음은_같은_인물의_서로_다른_말_두_개여야_하고_낱개와_겹칠_수_없다() {
+        SessionEvent gardener = saved(play.note(saved(play.ask(40L, 50L)).getId()));
+        SessionEvent cook = saved(play.note(saved(play.ask(41L, 50L)).getId()));
+        solveStage1And2();
+        SessionEvent gardener2 = saved(play.note(saved(play.ask(40L, 50L)).getId()));
+        saved(play.report("정원"));
+        saved(play.report("정원"));
+        Long g = gardener.getId();
+
+        assertError(() -> play.deduce(List.of(301L), List.of(3L), null, List.of(List.of(g, cook.getId())), NOW),
+                ErrorCode.MYSTERY_INVALID_DEDUCTION); // 다른 인물
+        assertError(() -> play.deduce(List.of(301L), List.of(3L), null, List.of(List.of(g, g)), NOW),
+                ErrorCode.MYSTERY_INVALID_DEDUCTION); // 같은 말 두 번
+        assertError(() -> play.deduce(List.of(301L), List.of(3L), null, List.of(List.of(g)), NOW),
+                ErrorCode.MYSTERY_INVALID_DEDUCTION); // 하나만
+        assertError(() -> play.deduce(List.of(301L), null, List.of(g), List.of(List.of(g, gardener2.getId())), NOW),
+                ErrorCode.MYSTERY_INVALID_DEDUCTION); // 낱개와 겹침
+        assertError(() -> play.deduce(List.of(301L), List.of(3L, 1L), null, List.of(List.of(g, gardener2.getId())), NOW),
+                ErrorCode.MYSTERY_INVALID_DEDUCTION); // 칸 수 (3칸)
+        assertThat(session.isPlaying()).isTrue();
+    }
+
     /** 범인은 맞히고 증거는 틀려 증거 부족으로 끝낸다 (장갑은 아직 못 찾은 채) */
     private SessionEvent finishInsufficient() {
         solveStage1And2();

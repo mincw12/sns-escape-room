@@ -148,7 +148,10 @@ data class MysteryNoteRequest(
     @field:NotNull val eventId: Long?,
 )
 
-/** 지금 단계의 추리. 증거는 단서(clueIds)와 수첩에 적은 말(noteIds)을 합쳐 단계의 evidenceCount 개 */
+/**
+ * 지금 단계의 추리. 증거는 단서(clueIds) · 수첩에 적은 말(noteIds) · 모순 묶음(notePairs)을 합쳐 단계의 evidenceCount 칸.
+ * notePairs 는 같은 인물의 적은 말 두 개씩 (한 묶음 = 한 칸)
+ */
 data class MysteryDeductionRequest(
     @field:NotEmpty
     @field:Size(max = 10)
@@ -157,6 +160,8 @@ data class MysteryDeductionRequest(
     val clueIds: List<Long>?,
     @field:Size(max = 10)
     val noteIds: List<Long>?,
+    @field:Size(max = 5)
+    val notePairs: List<List<Long>>? = null,
 )
 
 data class MysteryElapsedRequest(

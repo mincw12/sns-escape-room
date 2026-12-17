@@ -89,7 +89,7 @@ public class AdminMysteryPreviewController {
     public MysteryActionResponse deduce(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
                                         @Valid @RequestBody MysteryDeductionRequest request) {
         return mysteryService.deduce(sandbox(me), sessionId, request.getOptionIds(), request.getClueIds(),
-                request.getNoteIds());
+                request.getNoteIds(), request.getNotePairs());
     }
 
     @Operation(summary = "체험: 마지막 추리 재도전")
