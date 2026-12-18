@@ -274,6 +274,15 @@
 - **API** (`/api/mystery`, ACTIVE 회원): `POST /cases/{id}/sessions`(시작 · 이어 하기, `?restart=true` 처음부터) · `GET /sessions/{id}` · `POST /sessions/{id}/reports` · `/questions` · `/evidence` · `/notes` · `/deductions` · `PUT /sessions/{id}/elapsed`. 오류 MYSTERY_001~007.
 - **진행 순서**: ① 표 · 엔진 · API · 단위 테스트 (2026-12-17 구현) → ② 플레이 화면 (교신 기록 · 수첩 · 심문 · 추리 · 엔딩 · 타이머) + 목록 카드 (2026-12-17 구현: `/mystery/{caseId}` · `mystery.js`, 목록의 MYSTERY 테마는 부 버튼 대신 '수사 시작 · 이어 하기'. 가짜 데이터 · 가짜 API 로 화면 동작 확인, 실제 앱 확인은 ④. 시간을 멈추는 '설계도 보기'는 설계도 자료가 생기면 붙인다) → ③ 관리자 입력 · 체험하기 (2026-12-17 구현: 테마 관리에 새 테마 만들기(`POST /api/admin/themes`, 종류 ESCAPE / MYSTERY) · MYSTERY 테마는 부 대신 사건 칸. **사건 하나 = JSON 한 덩어리** `PUT /api/admin/mystery/themes/{themeId}/content` — 서로 가리킬 때는 key, 단계 번호는 stages 순서, 형식은 가짜 예시 `docs/mystery-content-example.json`. 형식이 틀리면 ADMIN_020 + 무엇이 틀렸는지. 바꾸면 그 사건의 판 · 행동 기록을 지운다 (옛 번호를 가리키므로), 공개 중이면 ADMIN_021 — 먼저 비공개로. `PUT /api/admin/mystery/cases/{caseId}/release` 공개 · 비공개. 체험은 `/admin/themes/mystery-preview/{caseId}` (같은 플레이 화면, `/api/admin/preview/mystery/**` 가 관리자의 그림자 계정으로). 작업 기록에는 개수만) → ④ 내용 넣기 · 실제 앱 확인.
 
+### 6-6. 세 번째 테마: 퍼즐 '이름 없는 숫자' — [결정] (2026-12-18, 설계 원본 story/이름없는숫자-설계.md)
+
+- **[결정] 형식**: 순수 방탈출. 처음 보는 문양이 사실은 숫자였다는 걸 알아내고 그 숫자로 문을 연다. 4단계 (1 문양 스도쿠 9×9 · 2 문양 합 3×3 · 3 문양 로직 10×10 · 4 수식 신호등). 숫자는 화면에 나오지 않는다 (판 · 단서 · 자판 모두 문양).
+- **[결정] 구조**: 머더 미스터리처럼 따로 된 엔진 (`theme.kind = PUZZLE`, `puzzle` 패키지, V22). 열세 시의 방 · 단계 코드는 건드리지 않는다. 묶음 내용(문양 SVG · 판 · 정답 · 수식)은 `puzzle_set.content` JSON 하나 — 서버만 읽고 화면에는 지금 단계의 판만 (0 문양은 3단계부터 보낸다).
+- **[결정] 판정** (`PuzzleRules`): 1단계 = 81칸 판 전체 제출 (설계의 ①~④ 칸은 쓰지 않음), 2단계 = 문양 9개를 작은 값부터 순서대로 누르기 (숫자 입력 없음), 3단계 = 칠한 칸만 true 로 제출. 1~3단계는 틀려도 벌점 없이 다시.
+- **[결정] 4단계 수식 신호등**: 칸마다 문양 키 또는 기호(+ − × ÷ ^ =)를 보내면 서버가 값으로 바꿔 판정 — 초록 먼저, 남은 개수만큼 왼쪽 칸부터 노랑, 나머지 회색. 한 문제 기회 10번(설정값), 다 쓰면 새 문제. **나온 문제 · 남은 기회는 회원별로 DB** (`puzzle_equation_round` · `puzzle_equation_guess`, 쿠키 안 씀) — 나온 문제는 다시 내지 않다가 다 나오면 처음부터(방금 문제는 빼고).
+- 공개 전 묶음은 관리자 · 테스트 계정만 (PUZZLE_001). API: `POST /api/puzzles/{id}/play` · `/stages/{1|2|3}` · `/equation/guesses` · `/equation/next`.
+- 진행: ① 엔진 · API · 테스트 (2026-12-18, 가짜 예시로만 검증) → ② 화면 네 개 + 방탈출 목록 카드 → ③ 관리자 내용 입력 · 검증 · 체험 + 실제 내용을 로컬 DB 에.
+
 ## 7. 스포일러 방지 봇 — [결정: 기능 / 제안: 방식]
 
 ### 7-1. 2단계 필터

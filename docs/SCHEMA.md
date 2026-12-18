@@ -29,6 +29,7 @@
 | `V19__mystery_retry.sql` | 머더 미스터리 재도전 (PLAN.md 6-5): `play_session.first_ending_kind` · `first_finished_at`. 증거 부족 엔딩이면 같은 판에서 마지막 추리를 한 번 더 할 수 있고, 첫 결과를 여기 남긴다 (NULL = 재도전 안 한 판). 지금 결과(`ending_kind` 등)는 재도전 뒤의 결과 |
 | `V20__mystery_review_room.sql` | 머더 미스터리 사건 후기 방 (PLAN.md 6-5): `post.review_case_id` (FK mystery_case, 인덱스 (review_case_id, id)). 전체 게시판 = stage_id · review_part_no · review_case_id 모두 NULL. 후기 방 글 · 댓글은 늘 spoiler = TRUE |
 | `V21__mystery_start_stage.sql` | 머더 미스터리 '마지막 단계부터 다시' (PLAN.md 6-5): `play_session.start_stage` (몇 단계부터 시작한 판, 기본 1). 진실을 본 판의 수사 기록을 새 판으로 옮겨 마지막 단계에서 시작한 판이면 마지막 단계 번호 |
+| `V22__create_puzzle.sql` | 퍼즐 테마 (PLAN.md 6-6): `theme.kind` 에 PUZZLE. `puzzle_set`(테마 하나에 하나, content = 문양 · 판 · 정답 · 수식 JSON — 서버만 읽음, 공개 여부), `puzzle_play`(회원 · 묶음마다 지금 단계 · 다 깬 때), `puzzle_equation_round`(4단계 문제 한 판: 문제 번호 · 남은 기회 · PLAYING/CLEARED/FAILED), `puzzle_equation_guess`(추측 한 줄: 칸마다 문양 키 · 기호, 신호 G/Y/X). 실제 내용은 시드에 넣지 않는다 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

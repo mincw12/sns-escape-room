@@ -60,6 +60,14 @@ public enum ErrorCode {
     MYSTERY_RETRY_NOT_AVAILABLE(HttpStatus.CONFLICT, "MYSTERY_008", "마지막 추리는 증거 부족일 때 한 번만 다시 할 수 있어요."),
     MYSTERY_FINAL_START_LOCKED(HttpStatus.CONFLICT, "MYSTERY_009", "진실 엔딩을 본 뒤에 마지막 단계부터 다시 할 수 있어요."),
 
+    // 퍼즐 테마 (PLAN.md 6-6)
+    PUZZLE_SET_NOT_FOUND(HttpStatus.NOT_FOUND, "PUZZLE_001", "퍼즐을 찾을 수 없어요."),
+    PUZZLE_STAGE_LOCKED(HttpStatus.CONFLICT, "PUZZLE_002", "지금 풀고 있는 단계가 아니에요."),
+    PUZZLE_INVALID_ANSWER(HttpStatus.BAD_REQUEST, "PUZZLE_003", "답의 형식이 올바르지 않아요."),
+    PUZZLE_ROUND_OVER(HttpStatus.CONFLICT, "PUZZLE_004", "이 문제의 기회를 다 썼어요. 새 문제로 다시 도전해 주세요."),
+    PUZZLE_ROUND_ACTIVE(HttpStatus.CONFLICT, "PUZZLE_005", "아직 풀고 있는 문제가 있어요."),
+    PUZZLE_NOT_READY(HttpStatus.CONFLICT, "PUZZLE_006", "아직 이 퍼즐이 준비되지 않았어요."),
+
     // 관리자
     RETENTION_NOT_PASSED(HttpStatus.BAD_REQUEST, "ADMIN_001", "보관 기간(30일)이 지나지 않은 항목은 삭제할 수 없습니다."),
     STAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_002", "방을 찾을 수 없습니다."),
