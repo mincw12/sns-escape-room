@@ -3,11 +3,11 @@
 <head th:replace="~{fragments/layout :: head('퍼즐')}"></head>
 <!--
     퍼즐 테마 한 판 (/puzzle/{setId}, PLAN.md 6-6). 방탈출 목록의 퍼즐 카드가 여기로 온다.
-    - 네 단계. 단계 이름 · 설명은 풀이 방식을 드러내지 않는다 (5분 뒤 힌트). 지금 단계의 판만 서버가 준다 (정답 · 문양 값은 없다)
+    - 네 단계. 단계 이름 · 설명은 풀이 방식을 드러내지 않는다 (3분 뒤 힌트). 지금 단계의 판만 서버가 준다 (정답 · 문양 값은 없다)
     - 숫자는 화면에 나오지 않는다: 판 · 단서 · 자판 모두 문양 (문양 모양은 서버가 준 SVG 를 허용한 요소만 골라 그린다)
     내용은 puzzle.js 가 /api/puzzles/** 로 받아 그린다
 -->
-<body class="escape-zone" th:attr="data-set-id=${setId}">
+<body class="escape-zone puzzle-page" th:attr="data-set-id=${setId}">
 <div th:replace="~{fragments/layout :: header('room')}"></div>
 
 <main class="page">
@@ -18,7 +18,6 @@
         <section class="pz" id="pz" hidden>
             <div class="pz-bar">
                 <div>
-                    <p class="room-stage">퍼즐</p>
                     <h1 class="board-title" id="pz-title"></h1>
                 </div>
                 <ol class="pz-stages" id="pz-stages" aria-label="단계"></ol>
@@ -26,9 +25,14 @@
 
             <!-- 지금 단계 -->
             <section class="pz-panel" id="pz-panel" aria-labelledby="pz-stage-title">
-                <h2 class="section-title" id="pz-stage-title"></h2>
+                <div class="pz-heading">
+                    <h2 class="section-title" id="pz-stage-title"></h2>
+                    <span id="pz-progress" role="status"></span>
+                    <!-- 처음부터: 지금 단계의 판을 처음 상태로 (1~3단계, 한 번 묻는다) -->
+                    <button type="button" class="btn btn-secondary btn-sm pz-reset" id="pz-reset" hidden>↺ 처음부터</button>
+                </div>
                 <p class="hint" id="pz-stage-hint"></p>
-                <!-- 풀이 방식 힌트: 그 단계를 처음 본 지 5분 뒤에 나타난다 (puzzle.js) -->
+                <!-- 풀이 방식 힌트: 그 단계를 처음 본 지 3분 뒤에 나타난다 (puzzle.js) -->
                 <div class="pz-help" id="pz-help" hidden>
                     <button type="button" class="btn btn-secondary btn-sm pz-help-btn" id="pz-help-btn"
                             aria-expanded="false" aria-controls="pz-help-text">💡 힌트 보기</button>

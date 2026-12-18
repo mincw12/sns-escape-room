@@ -22,7 +22,7 @@ data class PuzzleView(
 )
 
 /** 단계 칸: state = SOLVED 깼음 / NOW 지금 / LOCKED 아직 */
-data class PuzzleStageView(val stageNo: Int, val type: String, val title: String, val state: String)
+data class PuzzleStageView(val stageNo: Int, val type: String, val state: String)
 
 /** 1단계: 81칸 (문양 키 또는 '.') */
 data class SudokuBoard(val puzzle: String)

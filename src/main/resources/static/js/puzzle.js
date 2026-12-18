@@ -7,7 +7,7 @@
  * - 2 문양 합: 문양 9개를 작은 값부터 순서대로 눌러 줄 세우기 (숫자 입력 없음)
  * - 3 문양 로직: 누를 때마다 빈칸 → 검정 → 세모 → × → 빈칸, 끌어서 여러 칸. 제출은 검정만 true
  * - 4 수식 신호등: 문양 · 기호 자판, 초록 · 노랑 · 회색 신호. 키보드는 기호 · Backspace · Enter 만 (숫자는 문양 값을 모르므로)
- * - 단계 이름 · 설명은 풀이 방식을 드러내지 않고, 그 단계를 처음 본 지 5분이 지나면 '힌트 보기' 버튼이 빛나며 나타나 방식을 알려 준다
+ * - 단계 이름 · 설명은 풀이 방식을 드러내지 않고, 그 단계를 처음 본 지 3분이 지나면 '힌트 보기' 버튼이 빛나며 나타나 방식을 알려 준다
  * - 스도쿠 후보 · 로직 표시 · 단계를 처음 본 때는 이 브라우저에 기억한다 (localStorage, 못 쓰면 그냥 잊는다)
  * 서버 글은 모두 textContent 로만 넣는다
  */
@@ -127,12 +127,12 @@
         return box;
     }
 
-    // ---------------------------------------------------------------- 풀이 방식 힌트 (5분 뒤)
+    // ---------------------------------------------------------------- 풀이 방식 힌트 (3분 뒤)
 
-    /** 단계 이름 · 설명은 방식을 드러내지 않는다. 그 단계를 처음 본 지 5분이 지나면 힌트 버튼이 빛나며 나타난다 */
-    const HELP_AFTER_MS = 5 * 60 * 1000;
+    /** 단계 이름 · 설명은 방식을 드러내지 않는다. 그 단계를 처음 본 지 3분이 지나면 힌트 버튼이 빛나며 나타난다 */
+    const HELP_AFTER_MS = 3 * 60 * 1000;
     const HELP = {
-        1: '스도쿠예요. 가로줄 · 세로줄 · 굵은 모서리로 나눈 3×3 묶음 안에서 같은 문양은 한 번씩만 들어가요.',
+        1: '스도쿠예요. 가로줄 · 세로줄 · 굵은 선으로 나눈 3×3 묶음 안에서 같은 문양은 한 번씩만 들어가요.',
         2: '문양마다 1~9 중 하나의 값이 있어요. 판에는 문양 9개가 한 번씩 있고, 줄 끝에 적힌 문양은 그 줄(가로 · 세로)의 합이에요.',
         3: '네모 로직(노노그램)이에요. 줄 옆 · 위에 적힌 문양은 그 줄에서 이어서 칠할 칸 수예요. 여러 개면 그 순서로 덩어리가 있고, 덩어리 사이에는 빈칸이 하나 이상 있어요.',
         4: '숨은 참인 수식을 맞히는 문제예요. 초록 = 자리까지 맞음, 노랑 = 식에 있지만 다른 자리, 회색 = 더는 없음. 내는 식이 참이 아니어도 괜찮아요.',
@@ -154,7 +154,7 @@
         text.textContent = HELP[stageNo] || '';
         if (!HELP[stageNo]) return;
 
-        // 처음 본 때는 이 브라우저에 기억한다 (새로 고쳐도 5분이 다시 시작되지 않게, 못 쓰면 이번 화면부터)
+        // 처음 본 때는 이 브라우저에 기억한다 (새로 고쳐도 3분이 다시 시작되지 않게, 못 쓰면 이번 화면부터)
         let seen = Number(recall(`seen-${stageNo}`));
         if (!seen || seen > Date.now()) {
             seen = Date.now();
@@ -179,16 +179,40 @@
         button.classList.remove('is-hint-glow');
     });
 
+    // ---------------------------------------------------------------- 처음부터 (1~3단계)
+
+    /** 막혔을 때 지금 단계의 판을 처음 상태로 (넣은 후보 · 순서 · 표시를 지운다). 잘못 누르지 않게 한 번 묻는다 */
+    $('pz-reset').addEventListener('click', () => {
+        if (!(v.sudoku || v.sums || v.nonogram)) return;
+        if (!confirm('이 단계를 처음 상태로 되돌릴까요?\n지금까지 넣은 것이 모두 지워지고 되돌릴 수 없어요.')) return;
+        if (v.sudoku) {
+            sudoku = null;
+            remember('sudoku', null);
+            renderSudoku();
+        } else if (v.sums) {
+            order = [];
+            remember('order', order);
+            paintOrder();
+        } else if (v.nonogram) {
+            marks = marks.map((row) => row.map(() => ''));
+            remember('nonogram', marks);
+            paintNonogram();
+        }
+        message('처음 상태로 되돌렸어요.');
+    });
+
     // ---------------------------------------------------------------- 그리기
 
     function render() {
+        boardResize?.disconnect();
         $('pz-title').textContent = v.title;
         document.title = `${v.title} · 퍼즐`;
         buildSprite(v.glyphs);
         $('pz-stages').replaceChildren(...v.stages.map((s) => {
             const li = el('li', `pz-stage is-${s.state.toLowerCase()}`);
-            li.append(el('b', '', `${s.stageNo}단계`),
-                el('span', '', s.state === 'SOLVED' ? `✓ ${s.title}` : s.state === 'NOW' ? `지금 · ${s.title}` : `🔒 ${s.title}`));
+            const state = s.state === 'SOLVED' ? '완료' : s.state === 'NOW' ? '진행 중' : '잠김';
+            li.textContent = `${s.state === 'SOLVED' ? '✓ ' : ''}${s.stageNo}단계`;
+            li.setAttribute('aria-label', `${li.textContent} ${state}`);
             if (s.state === 'NOW') li.setAttribute('aria-current', 'step');
             return li;
         }));
@@ -196,8 +220,10 @@
         $('pz-panel').hidden = v.cleared;
         if (v.cleared) return;
         const now = v.stages.find((s) => s.stageNo === v.currentStage);
-        $('pz-stage-title').textContent = `${now.stageNo}단계 · ${now.title}`;
+        $('pz-stage-title').textContent = `${now.stageNo}단계`;
         setupHelp(now.stageNo);
+        // 처음부터: 1~3단계는 판 표시가 이 브라우저에만 있어 되돌릴 수 있다. 4단계 기록은 서버에 남으므로 없음
+        $('pz-reset').hidden = !(v.sudoku || v.sums || v.nonogram);
         if (v.sudoku) renderSudoku();
         else if (v.sums) renderSums();
         else if (v.nonogram) renderNonogram();
@@ -225,7 +251,7 @@
         if (res.correct) {
             v = res.view;
             render();
-            Toast.show(`${stageNo}단계를 풀었어요!`);
+            $('pz-progress').textContent = `✓ ${stageNo}단계 완료`;
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             message('아직 맞지 않아요. 다시 살펴보세요.', true);
@@ -247,14 +273,13 @@
                 selected: [...puzzle].findIndex((c) => c === '.'),
             };
         }
-        $('pz-stage-hint').textContent = '칸을 고르고 아래 문양을 누르면 후보로 쌓여요 (최대 4개). 같은 문양을 다시 누르면 빠지고, 하나만 남으면 그 칸의 답이에요. 빈칸을 모두 채워 내 보세요.';
+        $('pz-stage-hint').textContent = '빈칸을 골라 후보를 최대 4개까지 넣으세요. 다시 누르면 빠지고, 하나만 남으면 답이 됩니다.';
         const keys = v.glyphs.map((g) => g.key);
         const board = el('div', 'pz-sudoku');
         board.setAttribute('role', 'grid');
         board.setAttribute('aria-label', '9×9 문양 판');
         for (let b = 0; b < 9; b++) {
             const box = el('div', 'pz-box');
-            ['tl', 'tr', 'bl', 'br'].forEach((corner) => box.append(el('span', `pz-corner is-${corner}`)));
             for (let k = 0; k < 9; k++) {
                 const r = Math.floor(b / 3) * 3 + Math.floor(k / 3);
                 const c = (b % 3) * 3 + (k % 3);
@@ -278,7 +303,9 @@
         submit.id = 'pz-sudoku-submit';
         const actions = el('div', 'pz-actions');
         actions.append(clearBtn, submit);
-        $('pz-board').replaceChildren(board, pad, actions);
+        const controls = el('div', 'pz-controls');
+        controls.append(pad, actions);
+        $('pz-board').replaceChildren(board, controls);
         paintSudoku();
 
         board.addEventListener('click', (e) => {
@@ -365,7 +392,10 @@
             }
         });
         const filled = sudoku.cells.filter((l) => l.length === 1).length;
-        $('pz-sudoku-submit').textContent = `판 제출하기 (${filled} / 81)`;
+        $('pz-sudoku-submit').textContent = `판 제출 (${filled}/81)`;
+        document.querySelectorAll('.pz-pad [data-key]').forEach((key) => {
+            key.setAttribute('aria-pressed', String(sudoku.cells[sudoku.selected]?.includes(key.dataset.key) ?? false));
+        });
     }
 
     // ---------------------------------------------------------------- 2 문양 합
@@ -405,14 +435,16 @@
             btn.append(glyph(k));
             pad.append(btn);
         });
-        const reset = el('button', 'btn btn-secondary', '처음부터 다시 세우기');
-        reset.type = 'button';
         const submit = el('button', 'btn btn-primary', '순서 제출하기');
         submit.type = 'button';
         const actions = el('div', 'pz-actions');
-        actions.append(reset, submit);
+        actions.append(submit);
         const label = el('p', 'pz-order-label', '작은 값 → 큰 값');
-        $('pz-board').replaceChildren(table, label, slots, pad, actions);
+        const answer = el('div', 'pz-answer');
+        answer.append(label, slots);
+        const controls = el('div', 'pz-controls');
+        controls.append(answer, pad, actions);
+        $('pz-board').replaceChildren(table, controls);
         paintOrder();
 
         pad.addEventListener('click', (e) => {
@@ -426,11 +458,6 @@
             const slot = e.target.closest('[data-at]');
             if (!slot || slot.dataset.at >= order.length) return;
             order.splice(Number(slot.dataset.at), 1);
-            remember('order', order);
-            paintOrder();
-        });
-        reset.addEventListener('click', () => {
-            order = [];
             remember('order', order);
             paintOrder();
         });
@@ -464,6 +491,7 @@
 
     // ---------------------------------------------------------------- 3 문양 로직
 
+    let boardResize;
     const MARKS = ['', 'fill', 'tri', 'x']; // 빈칸 → 검정 → 세모 → × → 빈칸
     let marks = null;
 
@@ -496,13 +524,39 @@
                 board.append(cell);
             }
         }
-        const reset = el('button', 'btn btn-secondary', '모두 지우기');
-        reset.type = 'button';
         const submit = el('button', 'btn btn-primary', '그림 제출하기');
         submit.type = 'button';
         const actions = el('div', 'pz-actions');
-        actions.append(reset, submit);
-        $('pz-board').replaceChildren(board, actions);
+        actions.append(submit);
+        const viewport = el('div', 'pz-viewport');
+        viewport.append(board);
+        const tools = el('div', 'pz-tools');
+        const zoom = el('button', 'btn btn-secondary', '판 확대');
+        const pan = el('button', 'btn btn-secondary', '판 이동');
+        zoom.type = pan.type = 'button';
+        pan.hidden = true;
+        pan.setAttribute('aria-pressed', 'false');
+        function updatePan() {
+            pan.hidden = !viewport.classList.contains('is-large') || viewport.scrollWidth <= viewport.clientWidth;
+            viewport.classList.remove('is-pan');
+            pan.setAttribute('aria-pressed', 'false');
+            pan.textContent = '판 이동';
+        }
+        zoom.onclick = () => {
+            const large = viewport.classList.toggle('is-large');
+            zoom.textContent = large ? '원래 크기' : '판 확대';
+            updatePan();
+            viewport.scrollTo(0, 0);
+        };
+        pan.onclick = () => {
+            const moving = viewport.classList.toggle('is-pan');
+            pan.setAttribute('aria-pressed', String(moving));
+            pan.textContent = moving ? '칸 칠하기' : '판 이동';
+        };
+        tools.append(zoom, pan);
+        $('pz-board').replaceChildren(tools, viewport, actions);
+        boardResize = new ResizeObserver(updatePan);
+        boardResize.observe(viewport);
         paintNonogram();
 
         // 누르면 그 칸의 다음 표시, 끌면 지나가는 칸을 같은 표시로 (마우스 · 손가락 모두)
@@ -511,8 +565,20 @@
             const target = document.elementFromPoint(x, y);
             return target && target.closest ? target.closest('.pz-nono-cell') : null;
         };
+        let active;
+        function highlight(cell) {
+            if (!cell || cell === active) return;
+            active = cell;
+            const { r, c } = cell.dataset;
+            board.querySelectorAll('.pz-nono-cell').forEach((item) => {
+                item.classList.toggle('is-axis', item.dataset.r === r || item.dataset.c === c);
+            });
+            board.querySelectorAll('.pz-nono-rowclue').forEach((item, i) => item.classList.toggle('is-axis', i === Number(r)));
+            board.querySelectorAll('.pz-nono-colclue').forEach((item, i) => item.classList.toggle('is-axis', i === Number(c)));
+        }
         const apply = (cell) => {
             if (!cell) return;
+            highlight(cell);
             const r = Number(cell.dataset.r);
             const c = Number(cell.dataset.c);
             if (marks[r][c] === dragMark) return;
@@ -520,6 +586,7 @@
             paintCell(cell);
         };
         board.addEventListener('pointerdown', (e) => {
+            if (viewport.classList.contains('is-pan') || !e.isPrimary) return;
             const cell = e.target.closest('.pz-nono-cell');
             if (!cell) return;
             e.preventDefault();
@@ -534,7 +601,8 @@
             }
         });
         board.addEventListener('pointermove', (e) => {
-            if (dragMark == null) return;
+            if (!e.isPrimary || viewport.classList.contains('is-pan')) return;
+            if (dragMark == null) return highlight(e.target.closest('.pz-nono-cell'));
             apply(cellAt(e.clientX, e.clientY));
         });
         const end = () => {
@@ -544,12 +612,6 @@
         };
         board.addEventListener('pointerup', end);
         board.addEventListener('pointercancel', end);
-        reset.addEventListener('click', () => {
-            if (!confirm('표시한 칸을 모두 지울까요?')) return;
-            marks = marks.map((row) => row.map(() => ''));
-            remember('nonogram', marks);
-            paintNonogram();
-        });
         submit.addEventListener('click', () => {
             submitStage(3, { cells: marks.map((row) => row.map((m) => m === 'fill')) });
         });
@@ -557,7 +619,7 @@
 
     function paintCell(cell) {
         const m = marks[Number(cell.dataset.r)][Number(cell.dataset.c)];
-        cell.className = `pz-nono-cell${m ? ` is-${m}` : ''}`;
+        for (const mark of MARKS.slice(1)) cell.classList.toggle('is-' + mark, m === mark);
         cell.textContent = m === 'tri' ? '△' : m === 'x' ? '×' : '';
     }
 
@@ -575,7 +637,7 @@
         const q = v.equation;
         $('pz-stage-hint').textContent = '문양과 기호로 칸을 다 채워 내면, 칸마다 초록 · 노랑 · 회색 신호가 와요.';
         if (q.status !== 'PLAYING') typed = [];
-        const head = el('p', 'pz-eq-left', `도전 가능 횟수 (${q.attemptsLeft}회 남음)`);
+        const head = el('p', 'pz-eq-left', `남은 도전 ${q.attemptsLeft}회`);
         const rows = el('div', 'pz-eq-rows');
         q.guesses.forEach((g) => rows.append(eqRow(g.tokens, g.result)));
         if (q.status === 'PLAYING') {
@@ -650,7 +712,7 @@
         const back = el('button', 'btn btn-secondary', '⌫ 지우기');
         back.type = 'button';
         back.dataset.back = '1';
-        const submit = el('button', 'btn btn-primary', '내기');
+        const submit = el('button', 'btn btn-primary', '수식 제출');
         submit.type = 'button';
         submit.dataset.submit = '1';
         const actions = el('div', 'pz-actions');

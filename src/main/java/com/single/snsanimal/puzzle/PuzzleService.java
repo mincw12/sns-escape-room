@@ -174,7 +174,7 @@ public class PuzzleService {
         int now = play.getCurrentStage();
         boolean cleared = play.isCleared();
         List<PuzzleStageView> stages = PuzzleRules.STAGES.stream().map(s -> new PuzzleStageView(s.stageNo(), s.type(),
-                s.title(), s.stageNo() < now || cleared ? "SOLVED" : s.stageNo() == now ? "NOW" : "LOCKED")).toList();
+                s.stageNo() < now || cleared ? "SOLVED" : s.stageNo() == now ? "NOW" : "LOCKED")).toList();
         // 0 문양은 3단계부터 보인다 (처음 보는 문양이 0 이라는 걸 알아채는 게 재미)
         String zero = PuzzleRules.zeroKey(c);
         List<PuzzleGlyph> glyphs = c.getGlyphs().stream()

@@ -4416,25 +4416,54 @@ textarea:focus {
     }
 }
 
-/* ---------- 퍼즐 테마 '이름 없는 숫자' (puzzle.html · puzzle.js, PLAN.md 6-6) ---------- */
+/* 이름 없는 숫자 · 퍼즐 화면에서만 쓰는 금속과 상아색 */
+body.puzzle-page {
+    --color-bg: #f5efe3;
+    --color-surface: #fffcf5;
+    --color-border: #d9cbb2;
+    --color-muted: #695e4f;
+    --color-primary: #87501d;
+    --color-primary-hover: #683911;
+    --color-primary-soft: #f8e5bf;
+    --key-ink: #fff;
+    --grid-line: #a28c6b;
+    min-height: 100vh;
+    background: radial-gradient(ellipse at 50% 0, var(--color-surface), transparent 70%) no-repeat, var(--color-bg);
+}
+
+:root[data-theme="dark"] body.puzzle-page {
+    --color-bg: #081619;
+    --color-surface: #102529;
+    --color-text: #f6f1e6;
+    --color-muted: #b9c9c9;
+    --color-border: #355054;
+    --color-primary: #f3c581;
+    --color-primary-hover: #ffda99;
+    --color-primary-soft: #403622;
+    --key-ink: #251907;
+    --grid-line: #9c885e;
+}
+
 .pz-wrap {
-    max-width: 760px;
+    max-width: 780px;
     margin: 0 auto;
+    color: var(--color-text);
+    word-break: keep-all;
 }
 
 .pz-bar {
-    display: grid;
-    gap: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     margin-bottom: 14px;
 }
 
-.pz-bar .board-title {
-    margin: 2px 0 0;
-}
+.pz-bar .board-title { margin: 0; }
 
 .pz-stages {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     margin: 0;
     padding: 0;
@@ -4442,334 +4471,300 @@ textarea:focus {
 }
 
 .pz-stage {
-    display: grid;
-    gap: 2px;
-    padding: 8px 10px;
+    text-align: center;
+    padding: 5px 10px;
     font-size: 13px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
+    color: var(--color-muted);
+    border-bottom: 2px solid var(--color-border);
 }
 
 .pz-stage.is-now {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 2px var(--color-primary-soft);
+    color: var(--color-primary);
+    font-weight: 700;
+    background: var(--color-primary-soft);
+    border-radius: 6px 6px 0 0;
+    border-color: currentColor;
 }
 
-.pz-stage.is-locked {
-    color: var(--color-muted);
-}
-
-.pz-stage.is-solved b {
-    color: var(--color-success);
-}
+.pz-stage.is-solved { color: var(--color-success); border-color: currentColor; }
 
 .pz-panel {
-    padding: 16px;
+    padding: clamp(12px, 3vw, 24px);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: 16px;
+    box-shadow: 0 12px 32px #0001;
 }
 
-.pz-panel[hidden] {
-    display: none;
+.pz-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
 }
-
-.pz-panel .section-title {
-    margin-top: 0;
-}
-
-#pz-message:empty {
-    display: none;
-}
-
-.pz-glyph {
-    display: block;
-    width: 1em;
-    height: 1em;
-    overflow: visible;
-}
-
-.pz-run {
-    display: inline-flex;
-    gap: 1px;
-}
+.pz-panel .section-title { margin: 0; }
+#pz-progress { font-size: 12px; color: var(--color-primary); }
+#pz-stage-hint { margin: 0 0 16px; line-height: 1.6; color: var(--color-muted); }
+#pz-message:empty { display: none; }
+#pz-board { container-type: inline-size; }
+.pz-glyph { display: block; width: 1em; height: 1em; overflow: visible; }
+.pz-run { display: inline-flex; gap: 1px; }
 
 .pz-actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
     gap: 8px;
-    margin-top: 12px;
+    margin: 12px auto 0;
+    max-width: 460px;
 }
 
-/* 문양 자판 (스도쿠 · 합 · 수식) */
-.pz-pad,
-.pz-eq-keys {
-    display: flex;
-    flex-wrap: wrap;
+.pz-panel .btn {
+    min-height: 44px;
+    padding: 8px;
+    font-size: 14px;
+}
+
+.pz-panel .btn-primary { color: var(--key-ink); }
+.pz-panel .btn-secondary { border-color: var(--color-border); }
+.pz-controls { width: min(100%, 360px); margin: 12px auto 0; }
+.pz-pad, .pz-eq-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 6px;
-    margin-top: 12px;
 }
 
 .pz-key {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    min-width: 0;
+    height: 46px;
     padding: 0;
     font: inherit;
     font-size: 26px;
     color: var(--color-text);
-    background: var(--color-bg);
+    background: linear-gradient(#ffffff0d, transparent), var(--color-bg);
     border: 1px solid var(--color-border);
+    box-shadow: 0 2px 0 #0001;
     border-radius: 8px;
     cursor: pointer;
 }
 
-.pz-key:hover {
-    border-color: var(--color-primary);
+.pz-key:hover, .pz-key:focus-visible { border-color: var(--color-primary); }
+.pz-key[aria-pressed="true"], .pz-tools [aria-pressed="true"] {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    border-color: currentColor;
+}
+.pz-key:disabled { opacity: .35; cursor: default; }
+
+/* 넓은 화면에서는 자판을 판 옆에 둔다. */
+@media (min-width: 760px) {
+    #pz-board:has(.pz-controls) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 24px;
+        align-items: center;
+    }
+    .pz-controls { margin: 0; }
+    .pz-controls .pz-key { height: 60px; }
+    .pz-controls .pz-actions { grid-template-columns: 1fr; }
 }
 
-.pz-key:disabled {
-    opacity: .35;
-    cursor: default;
+@media (max-width: 600px) {
+    .puzzle-page .page { padding: 4px 10px 24px; }
+    .pz-bar { display: grid; justify-content: stretch; gap: 6px; margin-bottom: 10px; }
+    .pz-stage { padding-inline: 2px; }
+    .pz-bar .board-title { font-size: 18px; }
+    #pz-stage-hint { font-size: 13px; margin-bottom: 12px; }
+    .pz-panel .btn { padding-inline: 4px; }
 }
 
-/* 1 문양 스도쿠: 3×3 묶음은 네모 모서리만 굵게 (ㄱ · ㄴ) */
+/* 1 · 문양 스도쿠 */
 .pz-sudoku {
-    --cell: min(46px, calc((100vw - 64px) / 9));
     display: grid;
-    grid-template-columns: repeat(3, auto);
-    justify-content: center;
-    gap: 6px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    width: min(100%, 445px);
+    margin: auto;
+    background: var(--grid-line);
+    border: 1px solid var(--grid-line);
+    border-radius: 6px;
+    overflow: hidden;
     user-select: none;
 }
 
 .pz-box {
-    position: relative;
     display: grid;
-    grid-template-columns: repeat(3, var(--cell));
-    grid-auto-rows: var(--cell);
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--color-border);
+    gap: 1px;
+    container-type: inline-size;
 }
-
-.pz-corner {
-    position: absolute;
-    width: calc(var(--cell) * .4);
-    height: calc(var(--cell) * .4);
-    border-color: var(--color-text);
-    border-style: solid;
-    border-width: 0;
-    pointer-events: none;
-}
-
-.pz-corner.is-tl { top: -3px; left: -3px; border-top-width: 3.5px; border-left-width: 3.5px; }
-.pz-corner.is-tr { top: -3px; right: -3px; border-top-width: 3.5px; border-right-width: 3.5px; }
-.pz-corner.is-bl { bottom: -3px; left: -3px; border-bottom-width: 3.5px; border-left-width: 3.5px; }
-.pz-corner.is-br { bottom: -3px; right: -3px; border-bottom-width: 3.5px; border-right-width: 3.5px; }
 
 .pz-cell {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(var(--cell) * .9);
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    font-size: 25cqw;
+    background: var(--color-surface);
     color: var(--color-primary);
-    border: 1px solid var(--color-border);
     cursor: pointer;
 }
+.pz-cell.is-given { color: var(--color-text); cursor: default; }
+.pz-cell.is-same, .pz-cell.is-selected { background: var(--color-primary-soft); }
+.pz-cell.is-selected, .pz-cell:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.pz-candidates { display: grid; grid-template-columns: repeat(2, 1fr); font-size: 14cqw; }
 
-.pz-cell.is-given {
-    color: var(--color-text);
-    cursor: default;
-}
-
-.pz-cell.is-same {
-    background: var(--color-primary-soft);
-}
-
-.pz-cell.is-selected {
-    outline: 2px solid var(--color-primary);
-    outline-offset: -2px;
-}
-
-.pz-cell:focus-visible {
-    outline: 3px solid var(--color-primary);
-    outline-offset: -3px;
-}
-
-.pz-candidates {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1px;
-    font-size: calc(var(--cell) * .38);
-    color: var(--color-muted);
-}
-
-/* 2 문양 합 */
+/* 2 · 행과 열 합계 */
 .pz-sums {
     display: grid;
-    grid-template-columns: repeat(3, 52px) auto;
-    gap: 6px 8px;
-    justify-content: center;
-    align-items: center;
-    margin: 6px 0 14px;
+    grid-template-columns: repeat(3, 1fr) 1.25fr;
+    width: min(100%, 336px);
+    margin: 0 auto;
+    gap: 6px;
+    container-type: inline-size;
 }
-
-.pz-sum-cell {
+.pz-sum-cell, .pz-sum-total {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 52px;
-    font-size: 40px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
     border-radius: 8px;
+    background: var(--color-bg);
 }
-
-.pz-sum-total {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 26px;
+.pz-sum-cell { aspect-ratio: 1; font-size: 13cqw; border: 1px solid var(--color-border); }
+.pz-sum-total { font-size: 8cqw; color: var(--color-primary); background: var(--color-primary-soft); }
+.pz-sum-total.is-col { flex-direction: column; padding: 3px 0 6px; }
+.pz-sum-sign { font-size: 15px; line-height: 1.1; }
+.pz-answer {
+    margin-bottom: 12px;
+    background: var(--color-bg);
+    padding: 8px;
+    border-radius: 10px;
+    container-type: inline-size;
 }
-
-.pz-sum-total.is-col {
-    justify-content: center;
-}
-
-.pz-sum-sign {
-    font-size: 18px;
-    color: var(--color-muted);
-}
-
-.pz-order-label {
-    margin: 0;
-    font-size: 13px;
-    color: var(--color-muted);
-}
-
+.pz-order-label { margin: 0; font-size: 13px; color: var(--color-muted); }
 .pz-order {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 2px;
     margin: 6px 0 0;
     padding: 0;
     list-style: none;
 }
-
 .pz-slot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    font-size: 28px;
-    border: 1px dashed var(--color-border);
-    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    height: 40px;
+    font-size: 8.5cqw;
+    border: 1px dashed var(--grid-line);
+    border-radius: 5px;
 }
+.pz-slot.is-filled { border: 1px solid var(--color-primary); background: var(--color-surface); cursor: pointer; }
 
-.pz-slot.is-filled {
-    border-style: solid;
-    border-color: var(--color-primary);
-    cursor: pointer;
-}
+/* 3 · 확대해도 각 줄의 단서는 판 왼쪽에 고정한다. */
+.pz-tools { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.pz-tools .btn { padding-inline: 14px; }
+.pz-viewport { overflow-x: auto; border-radius: 8px; }
+.pz-viewport.is-pan { cursor: move; }
+.pz-viewport.is-pan .pz-nono { pointer-events: none; }
+.pz-tools [hidden] { display: none; }
 
-/* 3 문양 로직: 판은 다크 모드에서도 흰 바탕 + 검정 칸 */
 .pz-nono {
-    --cell: min(30px, calc((100vw - 150px) / var(--cols)));
+    --cell: min(30px, calc((100cqw - 12px) / (var(--cols) + 2.7)));
     display: grid;
     grid-template-columns: auto repeat(var(--cols), var(--cell));
     width: max-content;
-    max-width: 100%;
     margin: 0 auto;
-    padding: 8px;
-    color: #111;
-    background: #fff;
+    padding: 4px;
+    color: #182226;
+    background: #fffdf7;
     border-radius: 8px;
-    touch-action: none;
     user-select: none;
-    overflow-x: auto;
 }
-
-.pz-nono-colclue {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 2px;
-    padding-bottom: 4px;
-}
-
-.pz-nono-rowclue {
+.is-large .pz-nono { --cell: 42px; }
+.pz-nono-colclue, .pz-nono-rowclue {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 6px;
-    padding-right: 6px;
+    gap: 1px;
 }
-
+.pz-nono-colclue { flex-direction: column; padding-bottom: 4px; }
+.pz-nono-rowclue, .pz-nono-corner {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fffdf7;
+    padding-right: 4px;
+}
 .pz-glyph.is-clue {
-    width: calc(var(--cell) * .7);
-    height: calc(var(--cell) * .7);
+    width: calc(var(--cell) * .82);
+    height: calc(var(--cell) * .82);
 }
-
 .pz-nono-cell {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    place-items: center;
     width: var(--cell);
     height: var(--cell);
-    font-size: calc(var(--cell) * .6);
-    color: #888;
-    background: #fff;
-    border: 1px solid #c8c8c8;
-    cursor: pointer;
+    font-size: calc(var(--cell) * .64);
+    color: #4c5152;
+    background: white;
+    border-right: 1px solid #b4babb;
+    border-bottom: 1px solid #b4babb;
+    cursor: crosshair;
+    touch-action: none;
 }
+.pz-nono-cell[data-c="0"] { border-left: 1px solid #b4babb; }
+.pz-nono-cell[data-r="0"] { border-top: 1px solid #b4babb; }
+.pz-nono-cell[data-c="4"] { border-right-color: #6c7274; }
+.pz-nono-cell[data-r="4"] { border-bottom-color: #6c7274; }
+.pz-nono .is-axis { background: #ffe6af; }
+.pz-nono-cell.is-fill { background: #111b1e; }
+.pz-nono-cell.is-fill.is-axis { box-shadow: inset 0 0 0 2px #c69647; }
 
-.pz-nono-cell.is-fill {
-    background: #111;
-    border-color: #111;
+/* 4 · 수식과 입력 장치 */
+.pz-eq-rows, .pz-eq-left, .pz-eq-pad {
+    max-width: 540px;
+    margin-inline: auto;
 }
-
-.pz-nono-cell[data-c="4"],
-.pz-nono-cell[data-c="9"] {
-    border-right-color: #666;
-}
-
-/* 4 수식 신호등: 초록 G · 노랑 Y · 회색 X (색 없이도 구분되게 모서리 표시) */
-.pz-eq-left {
-    margin: 0 0 10px;
-    font-weight: 700;
-}
-
-.pz-eq-rows {
-    display: grid;
-    gap: 6px;
-}
-
+.pz-eq-left { margin-block: 0 10px; font-weight: 700; color: var(--color-primary); }
+.pz-eq-rows { display: grid; gap: 6px; container-type: inline-size; }
 .pz-eq-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: clamp(1px, .7cqw, 4px);
 }
-
 .pz-eq-cell {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 44px;
-    font-size: 26px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    height: clamp(34px, 11cqw, 52px);
+    font-size: min(6.8cqw, 30px);
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 6px;
+    border-radius: 5px;
 }
-
-.pz-eq-row.is-current .pz-eq-cell {
-    border-style: dashed;
+.pz-eq-cell .pz-glyph { width: min(100%, 1em); }
+.pz-eq-row.is-current .pz-eq-cell { border-bottom: 2px solid var(--grid-line); }
+.pz-eq-row.is-current .pz-eq-cell:not(:empty) { color: var(--color-primary); }
+.pz-eq-row.is-current .pz-eq-cell:empty:is(:first-child, :not(:empty) + *) {
     border-color: var(--color-primary);
+    background: var(--color-primary-soft);
 }
+.pz-eq-keys { grid-template-columns: repeat(5, 1fr); margin-top: 8px; }
+.pz-eq-keys + .pz-eq-keys { grid-template-columns: repeat(6, 1fr); }
+.pz-eq-pad { padding-top: 12px; }
+.pz-eq-pad .pz-actions { max-width: none; }
+.pz-eq-symbol { font-size: .83em; font-weight: 700; }
+.pz-eq-fail { margin-top: 14px; }
+.pz-clear-kind { margin: 0; font-size: 13px; font-weight: 700; color: var(--color-success); }
+.pz-clear p:last-child { margin-bottom: 0; }
+.pz-clear .btn { padding-inline: 16px; }
+
 
 .pz-eq-cell.is-g,
 .pz-key.is-g { color: #fff; background: #3a9b5c; border-color: #3a9b5c; }
@@ -4781,53 +4776,16 @@ textarea:focus {
 .pz-eq-cell.is-g::after,
 .pz-eq-cell.is-y::after {
     position: absolute;
-    top: 1px;
-    right: 3px;
-    font-size: 10px;
+    top: 0;
+    right: 1px;
+    font-size: min(2.4cqw, 10px);
     line-height: 1;
 }
 
 .pz-eq-cell.is-g::after { content: "●"; }
 .pz-eq-cell.is-y::after { content: "◐"; }
 
-.pz-eq-symbol {
-    font-size: 22px;
-    font-weight: 700;
-}
-
-.pz-eq-pad {
-    margin-top: 14px;
-}
-
-.pz-eq-fail {
-    margin-top: 14px;
-}
-
-.pz-clear-kind {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--color-success);
-}
-
-@media (max-width: 520px) {
-    .pz-stages {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .pz-eq-cell {
-        width: 30px;
-        height: 36px;
-        font-size: 20px;
-    }
-}
-
-/* 퍼즐: 단계 설명과 판 사이를 띄운다 (스도쿠 모서리 선이 설명에 닿지 않게) */
-#pz-stage-hint {
-    margin: 0 0 18px;
-}
-
-/* 퍼즐: 풀이 방식 힌트 (단계를 처음 본 지 5분 뒤 나타나 세 번 빛난다, puzzle.js) */
+/* 퍼즐: 풀이 방식 힌트 (단계를 처음 본 지 3분 뒤 나타나 세 번 빛난다, puzzle.js) */
 .pz-help {
     margin: -6px 0 18px;
 }
@@ -4851,4 +4809,9 @@ textarea:focus {
         animation: none;
         box-shadow: 0 0 0 3px rgba(242, 197, 107, 0.6);
     }
+}
+
+/* 퍼즐: 처음부터 버튼 (단계 제목 줄 오른쪽) */
+.pz-reset {
+    margin-left: auto;
 }
