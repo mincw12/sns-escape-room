@@ -150,6 +150,13 @@
             description: form.elements.description.value,
             featured: form.elements.featured.checked,
         }), '테마 정보를 저장했어요.');
+        if (theme.kind === 'PUZZLE') {
+            // 퍼즐은 부 대신 묶음 하나 (몇 부작은 늘 1 — 칸은 숨기고 값은 그대로 보낸다)
+            form.elements.plannedParts.closest('.field').hidden = true;
+            node.querySelector('.theme-admin-title').textContent += ' · 퍼즐';
+            node.querySelector('.theme-parts').replaceChildren(puzzleSection(theme));
+            return node;
+        }
         if (theme.kind === 'MYSTERY') {
             // 머더 미스터리는 부 대신 사건 하나 (몇 부작은 늘 1 — 칸은 숨기고 값은 그대로 보낸다)
             form.elements.plannedParts.closest('.field').hidden = true;
@@ -219,6 +226,69 @@
             try {
                 const result = await AdminReauth.write(() => Api.request('PUT', `/api/admin/mystery/themes/${theme.id}/content`, content));
                 message(`사건 내용을 넣었어요.${result.deletedPlays ? ` (플레이 기록 ${result.deletedPlays}판을 지웠어요)` : ''}`);
+                await load();
+            } catch (e) {
+                message(e.message, 'error');
+                button.disabled = false;
+            }
+        });
+        return node;
+    }
+
+    // ---------- 퍼즐 묶음 ----------
+
+    /** 묶음 상태: 개수 · 공개만 (판 · 정답 값은 오지 않는다) */
+    function puzzleStatus(p) {
+        if (!p) return '아직 퍼즐 내용이 없어요. 아래에서 JSON 으로 넣으세요.';
+        return `「${p.title}」 · ${p.released ? '✅ 공개' : '🛠 비공개'} · 수식 문제 ${p.problems} · 시작한 진행 ${p.plays}`;
+    }
+
+    function puzzleSection(theme) {
+        const p = theme.puzzle;
+        const node = $('puzzle-template').content.firstElementChild.cloneNode(true);
+        linkLabels(node);
+        node.querySelector('.theme-mystery-status').textContent = puzzleStatus(p);
+        const play = node.querySelector('.theme-mystery-play');
+        const release = node.querySelector('.theme-mystery-release');
+        node.querySelector('.theme-mystery-actions').hidden = !p;
+        if (p) {
+            play.href = `/puzzle/${p.setId}`;
+            release.textContent = p.released ? '비공개로 돌리기' : '공개하기';
+            release.addEventListener('click', async () => {
+                const text = p.released
+                    ? '비공개로 돌리면 일반 회원은 이 퍼즐을 시작할 수 없어요. 돌릴까요?'
+                    : '공개하면 일반 회원이 이 퍼즐을 시작할 수 있고, 공개 중에는 내용을 바꿀 수 없어요. 공개할까요?';
+                if (!confirm(text)) return;
+                release.disabled = true;
+                try {
+                    await AdminReauth.write(() => Api.request('PUT', `/api/admin/puzzle/sets/${p.setId}/release`, { released: !p.released }));
+                    message(p.released ? '퍼즐을 비공개로 돌렸어요.' : '퍼즐을 공개했어요.');
+                    await load();
+                } catch (e) {
+                    message(e.message, 'error');
+                    release.disabled = false;
+                }
+            });
+        }
+
+        const form = node.querySelector('.theme-mystery-form');
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const file = form.elements.file.files[0];
+            const text = file ? await file.text() : form.elements.json.value;
+            let content;
+            try {
+                content = JSON.parse(text);
+            } catch (e) {
+                message(`JSON 을 읽지 못했어요: ${e.message}`, 'error');
+                return;
+            }
+            if (p && p.plays > 0 && !confirm(`이 퍼즐의 진행 ${p.plays}개(4단계 기록 포함)가 지워져요. 넣을까요?`)) return;
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            try {
+                const result = await AdminReauth.write(() => Api.request('PUT', `/api/admin/puzzle/themes/${theme.id}/content`, content));
+                message(`퍼즐 내용을 넣었어요.${result.deletedPlays ? ` (진행 ${result.deletedPlays}개를 지웠어요)` : ''}`);
                 await load();
             } catch (e) {
                 message(e.message, 'error');

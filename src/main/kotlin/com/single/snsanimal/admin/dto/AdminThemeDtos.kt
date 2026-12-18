@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 
 /** 테마 관리 (/admin/themes): 테마 하나와 부 · 단계 (관리자에게는 공개 전 부의 이름표 · 소개도 보인다) */
-data class AdminThemeResponse(
+data class AdminThemeResponse @JvmOverloads constructor(
     val id: Long,
     val slug: String,
     /** ESCAPE 방탈출 (parts) / MYSTERY 머더 미스터리 (parts 는 비고 mystery 에 사건 준비 정도) */
@@ -26,6 +26,8 @@ data class AdminThemeResponse(
     val parts: List<AdminThemePartResponse>,
     /** 머더 미스터리 테마의 사건 (아직 내용을 넣지 않았거나 방탈출이면 null) */
     val mystery: AdminMysteryCaseResponse?,
+    /** 퍼즐 테마의 묶음 (아직 내용을 넣지 않았거나 다른 종류면 null) */
+    val puzzle: AdminPuzzleSetResponse? = null,
 )
 
 /** 부 하나. 아직 theme_part 행이 없는 부는 subtitle · description = null, released = false */

@@ -28,6 +28,7 @@
                     <div class="field"><label for="new-kind">종류</label>
                         <select id="new-kind" name="kind">
                             <option value="MYSTERY">머더 미스터리</option>
+                            <option value="PUZZLE">퍼즐</option>
                             <option value="ESCAPE">방탈출</option>
                         </select></div>
                     <div class="field"><label for="new-slug">주소 이름 (영문 소문자 · 숫자 · -)</label><input id="new-slug" name="slug" maxlength="50" pattern="[a-z0-9-]+" required></div>
@@ -58,6 +59,27 @@
                 <div class="field"><label>JSON 파일</label><input type="file" name="file" accept=".json,application/json"></div>
                 <div class="field"><label>또는 붙여 넣기</label><textarea name="json" rows="8" spellcheck="false" class="theme-json"></textarea></div>
                 <p class="theme-form-actions"><button type="submit" class="btn btn-primary">사건 내용 넣기</button></p>
+            </form>
+        </section>
+    </template>
+
+    <!-- 퍼즐 묶음 (admin-themes.js 가 PUZZLE 테마의 부 자리에 넣는다) -->
+    <template id="puzzle-template">
+        <section class="theme-part theme-mystery">
+            <h3 class="theme-part-title">퍼즐 묶음</h3>
+            <p class="theme-mystery-status"></p>
+            <div class="theme-mystery-actions">
+                <a class="btn btn-secondary btn-sm theme-mystery-play">풀어 보기</a>
+                <button type="button" class="btn btn-secondary btn-sm theme-mystery-release"></button>
+            </div>
+            <form class="theme-mystery-form" novalidate>
+                <h4 class="theme-mystery-sub">퍼즐 내용 넣기 (JSON)</h4>
+                <p class="hint">문양 · 스도쿠 · 합 · 로직 · 수식을 JSON 한 덩어리로 넣어요. 넣기 전에 서버가 스도쿠 규칙 · 합 · 로직 단서 · 수식이 참인지 검사해요.
+                    내용을 바꾸면 이 묶음의 진행(4단계 기록 포함)은 지워지고, 공개 중인 퍼즐은 먼저 비공개로 돌려야 해요.
+                    '풀어 보기'는 내 계정으로 진행해요 (관리자는 공개 전에도 풀 수 있어요).</p>
+                <div class="field"><label>JSON 파일</label><input type="file" name="file" accept=".json,application/json"></div>
+                <div class="field"><label>또는 붙여 넣기</label><textarea name="json" rows="8" spellcheck="false" class="theme-json"></textarea></div>
+                <p class="theme-form-actions"><button type="submit" class="btn btn-primary">퍼즐 내용 넣기</button></p>
             </form>
         </section>
     </template>

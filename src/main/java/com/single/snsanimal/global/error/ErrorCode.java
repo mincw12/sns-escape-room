@@ -90,6 +90,8 @@ public enum ErrorCode {
     INVALID_THEME(HttpStatus.BAD_REQUEST, "ADMIN_019", "테마 형식이 올바르지 않습니다."),
     INVALID_MYSTERY(HttpStatus.BAD_REQUEST, "ADMIN_020", "사건 내용 형식이 올바르지 않습니다."),
     MYSTERY_RELEASED(HttpStatus.CONFLICT, "ADMIN_021", "공개 중인 사건은 내용을 바꿀 수 없습니다. 먼저 비공개로 돌리세요."),
+    INVALID_PUZZLE(HttpStatus.BAD_REQUEST, "ADMIN_022", "퍼즐 내용 형식이 올바르지 않습니다."),
+    PUZZLE_RELEASED(HttpStatus.CONFLICT, "ADMIN_023", "공개 중인 퍼즐은 내용을 바꿀 수 없습니다. 먼저 비공개로 돌리세요."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),
