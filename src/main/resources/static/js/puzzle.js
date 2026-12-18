@@ -7,7 +7,8 @@
  * - 2 문양 합: 문양 9개를 작은 값부터 순서대로 눌러 줄 세우기 (숫자 입력 없음)
  * - 3 문양 로직: 누를 때마다 빈칸 → 검정 → 세모 → × → 빈칸, 끌어서 여러 칸. 제출은 검정만 true
  * - 4 수식 신호등: 문양 · 기호 자판, 초록 · 노랑 · 회색 신호. 키보드는 기호 · Backspace · Enter 만 (숫자는 문양 값을 모르므로)
- * - 스도쿠 후보 · 로직 표시는 이 브라우저에 기억한다 (localStorage, 못 쓰면 그냥 잊는다)
+ * - 단계 이름 · 설명은 풀이 방식을 드러내지 않고, 그 단계를 처음 본 지 5분이 지나면 '힌트 보기' 버튼이 빛나며 나타나 방식을 알려 준다
+ * - 스도쿠 후보 · 로직 표시 · 단계를 처음 본 때는 이 브라우저에 기억한다 (localStorage, 못 쓰면 그냥 잊는다)
  * 서버 글은 모두 textContent 로만 넣는다
  */
 (() => {
@@ -126,6 +127,58 @@
         return box;
     }
 
+    // ---------------------------------------------------------------- 풀이 방식 힌트 (5분 뒤)
+
+    /** 단계 이름 · 설명은 방식을 드러내지 않는다. 그 단계를 처음 본 지 5분이 지나면 힌트 버튼이 빛나며 나타난다 */
+    const HELP_AFTER_MS = 5 * 60 * 1000;
+    const HELP = {
+        1: '스도쿠예요. 가로줄 · 세로줄 · 굵은 모서리로 나눈 3×3 묶음 안에서 같은 문양은 한 번씩만 들어가요.',
+        2: '문양마다 1~9 중 하나의 값이 있어요. 판에는 문양 9개가 한 번씩 있고, 줄 끝에 적힌 문양은 그 줄(가로 · 세로)의 합이에요.',
+        3: '네모 로직(노노그램)이에요. 줄 옆 · 위에 적힌 문양은 그 줄에서 이어서 칠할 칸 수예요. 여러 개면 그 순서로 덩어리가 있고, 덩어리 사이에는 빈칸이 하나 이상 있어요.',
+        4: '숨은 참인 수식을 맞히는 문제예요. 초록 = 자리까지 맞음, 노랑 = 식에 있지만 다른 자리, 회색 = 더는 없음. 내는 식이 참이 아니어도 괜찮아요.',
+    };
+    let helpStage = 0;
+    let helpTimer = null;
+
+    function setupHelp(stageNo) {
+        if (helpStage === stageNo) return; // 같은 단계를 다시 그릴 때(신호 · 후보)는 그대로
+        helpStage = stageNo;
+        clearTimeout(helpTimer);
+        const box = $('pz-help');
+        const button = $('pz-help-btn');
+        const text = $('pz-help-text');
+        box.hidden = true;
+        text.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.classList.remove('is-hint-glow');
+        text.textContent = HELP[stageNo] || '';
+        if (!HELP[stageNo]) return;
+
+        // 처음 본 때는 이 브라우저에 기억한다 (새로 고쳐도 5분이 다시 시작되지 않게, 못 쓰면 이번 화면부터)
+        let seen = Number(recall(`seen-${stageNo}`));
+        if (!seen || seen > Date.now()) {
+            seen = Date.now();
+            remember(`seen-${stageNo}`, seen);
+        }
+        const show = () => {
+            if (helpStage !== stageNo) return;
+            box.hidden = false;
+            if (text.hidden) button.classList.add('is-hint-glow');
+        };
+        const left = seen + HELP_AFTER_MS - Date.now();
+        if (left <= 0) show();
+        else helpTimer = setTimeout(show, left);
+    }
+
+    $('pz-help-btn').addEventListener('click', () => {
+        const text = $('pz-help-text');
+        const button = $('pz-help-btn');
+        text.hidden = !text.hidden;
+        button.setAttribute('aria-expanded', String(!text.hidden));
+        button.textContent = text.hidden ? '💡 힌트 보기' : '💡 힌트 접기';
+        button.classList.remove('is-hint-glow');
+    });
+
     // ---------------------------------------------------------------- 그리기
 
     function render() {
@@ -144,6 +197,7 @@
         if (v.cleared) return;
         const now = v.stages.find((s) => s.stageNo === v.currentStage);
         $('pz-stage-title').textContent = `${now.stageNo}단계 · ${now.title}`;
+        setupHelp(now.stageNo);
         if (v.sudoku) renderSudoku();
         else if (v.sums) renderSums();
         else if (v.nonogram) renderNonogram();
@@ -193,11 +247,11 @@
                 selected: [...puzzle].findIndex((c) => c === '.'),
             };
         }
-        $('pz-stage-hint').textContent = '칸을 고르고 아래 문양을 누르면 후보로 쌓여요 (최대 4개). 같은 문양을 다시 누르면 빠지고, 하나만 남으면 그 칸의 답이에요. 가로줄 · 세로줄 · 굵은 모서리로 나눈 3×3 안에서 같은 문양은 한 번씩만.';
+        $('pz-stage-hint').textContent = '칸을 고르고 아래 문양을 누르면 후보로 쌓여요 (최대 4개). 같은 문양을 다시 누르면 빠지고, 하나만 남으면 그 칸의 답이에요. 빈칸을 모두 채워 내 보세요.';
         const keys = v.glyphs.map((g) => g.key);
         const board = el('div', 'pz-sudoku');
         board.setAttribute('role', 'grid');
-        board.setAttribute('aria-label', '문양 스도쿠 9×9');
+        board.setAttribute('aria-label', '9×9 문양 판');
         for (let b = 0; b < 9; b++) {
             const box = el('div', 'pz-box');
             ['tl', 'tr', 'bl', 'br'].forEach((corner) => box.append(el('span', `pz-corner is-${corner}`)));
@@ -320,7 +374,7 @@
 
     function renderSums() {
         const s = v.sums;
-        $('pz-stage-hint').textContent = '문양 9개가 한 번씩 들어 있고, 가로 · 세로 줄마다 합이 문양으로 적혀 있어요. 문양 9개를 작은 값부터 순서대로 눌러 줄을 세우세요.';
+        $('pz-stage-hint').textContent = '문양 9개를 작은 것부터 순서대로 눌러 줄을 세우세요.';
         const saved = recall('order');
         order = Array.isArray(saved) ? saved.filter((k) => s.keys.includes(k)) : [];
         const table = el('div', 'pz-sums');
@@ -417,7 +471,7 @@
         const n = v.nonogram;
         const rows = n.rows.length;
         const cols = n.cols.length;
-        $('pz-stage-hint').textContent = '줄 단서는 이어서 칠할 칸 수예요 (문양으로). 누를 때마다 검정 → 세모 → × → 빈칸, 끌어서 여러 칸을 한 번에. 제출할 때는 검정 칸만 셉니다.';
+        $('pz-stage-hint').textContent = '칸을 누를 때마다 검정 → 세모 → × → 빈칸으로 바뀌고, 끌면 여러 칸을 한 번에 바꿔요. 낼 때는 검정 칸만 셉니다.';
         const saved = recall('nonogram');
         marks = saved && saved.length === rows && saved.every((r) => r.length === cols)
             ? saved : Array.from({ length: rows }, () => Array(cols).fill(''));
@@ -519,7 +573,7 @@
 
     function renderEquation() {
         const q = v.equation;
-        $('pz-stage-hint').textContent = '참인 수식을 맞히세요. 숫자는 문양으로만 쓸 수 있어요. 칸을 다 채우면 낼 수 있고 (참인 수식이 아니어도 돼요), 칸마다 초록 · 노랑 · 회색 신호를 줍니다.';
+        $('pz-stage-hint').textContent = '문양과 기호로 칸을 다 채워 내면, 칸마다 초록 · 노랑 · 회색 신호가 와요.';
         if (q.status !== 'PLAYING') typed = [];
         const head = el('p', 'pz-eq-left', `도전 가능 횟수 (${q.attemptsLeft}회 남음)`);
         const rows = el('div', 'pz-eq-rows');

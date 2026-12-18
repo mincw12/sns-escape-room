@@ -4826,3 +4826,29 @@ textarea:focus {
 #pz-stage-hint {
     margin: 0 0 18px;
 }
+
+/* 퍼즐: 풀이 방식 힌트 (단계를 처음 본 지 5분 뒤 나타나 세 번 빛난다, puzzle.js) */
+.pz-help {
+    margin: -6px 0 18px;
+}
+
+.pz-help-text {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-left: 3px solid #f2c56b;
+    border-radius: 6px;
+    background: rgba(242, 197, 107, 0.12);
+    line-height: 1.6;
+}
+
+.pz-help-btn.is-hint-glow {
+    border-color: #f2c56b;
+    animation: theme-hint-glow 1.3s ease-in-out 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pz-help-btn.is-hint-glow {
+        animation: none;
+        box-shadow: 0 0 0 3px rgba(242, 197, 107, 0.6);
+    }
+}

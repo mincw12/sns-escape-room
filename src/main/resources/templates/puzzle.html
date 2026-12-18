@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('퍼즐')}"></head>
 <!--
     퍼즐 테마 한 판 (/puzzle/{setId}, PLAN.md 6-6). 방탈출 목록의 퍼즐 카드가 여기로 온다.
-    - 1 문양 스도쿠 · 2 문양 합 · 3 문양 로직 · 4 수식 신호등. 지금 단계의 판만 서버가 준다 (정답 · 문양 값은 없다)
+    - 네 단계. 단계 이름 · 설명은 풀이 방식을 드러내지 않는다 (5분 뒤 힌트). 지금 단계의 판만 서버가 준다 (정답 · 문양 값은 없다)
     - 숫자는 화면에 나오지 않는다: 판 · 단서 · 자판 모두 문양 (문양 모양은 서버가 준 SVG 를 허용한 요소만 골라 그린다)
     내용은 puzzle.js 가 /api/puzzles/** 로 받아 그린다
 -->
@@ -28,6 +28,12 @@
             <section class="pz-panel" id="pz-panel" aria-labelledby="pz-stage-title">
                 <h2 class="section-title" id="pz-stage-title"></h2>
                 <p class="hint" id="pz-stage-hint"></p>
+                <!-- 풀이 방식 힌트: 그 단계를 처음 본 지 5분 뒤에 나타난다 (puzzle.js) -->
+                <div class="pz-help" id="pz-help" hidden>
+                    <button type="button" class="btn btn-secondary btn-sm pz-help-btn" id="pz-help-btn"
+                            aria-expanded="false" aria-controls="pz-help-text">💡 힌트 보기</button>
+                    <p class="pz-help-text" id="pz-help-text" hidden></p>
+                </div>
                 <div id="pz-board"></div>
                 <p class="message" id="pz-message" role="status"></p>
             </section>

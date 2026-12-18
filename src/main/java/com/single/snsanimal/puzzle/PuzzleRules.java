@@ -26,15 +26,15 @@ public final class PuzzleRules {
     /** 수식에 쓰는 기호 (빼기는 '−' 하나로 맞춘다) */
     public static final List<String> SYMBOLS = List.of("+", "−", "×", "÷", "^", "=");
 
-    /** 단계: 번호 → 종류 · 이름 */
+    /** 단계: 번호 → 종류 · 이름. 이름은 풀이 방식을 드러내지 않는다 (방식은 화면이 5분 뒤 힌트로) */
     public record StageInfo(int stageNo, String type, String title) {
     }
 
     public static final List<StageInfo> STAGES = List.of(
-            new StageInfo(1, "SUDOKU", "문양 스도쿠"),
-            new StageInfo(2, "SUMS", "문양 합"),
-            new StageInfo(3, "NONOGRAM", "문양 로직"),
-            new StageInfo(4, "EQUATION", "수식 신호등"));
+            new StageInfo(1, "SUDOKU", "첫 번째 판"),
+            new StageInfo(2, "SUMS", "두 번째 판"),
+            new StageInfo(3, "NONOGRAM", "세 번째 판"),
+            new StageInfo(4, "EQUATION", "마지막 판"));
 
     // ---------------------------------------------------------------- 1 · 2 · 3단계
 
