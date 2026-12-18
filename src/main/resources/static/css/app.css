@@ -4415,3 +4415,414 @@ textarea:focus {
         box-shadow: 0 0 0 3px rgba(242, 197, 107, 0.6);
     }
 }
+
+/* ---------- 퍼즐 테마 '이름 없는 숫자' (puzzle.html · puzzle.js, PLAN.md 6-6) ---------- */
+.pz-wrap {
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.pz-bar {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.pz-bar .board-title {
+    margin: 2px 0 0;
+}
+
+.pz-stages {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pz-stage {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    font-size: 13px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+}
+
+.pz-stage.is-now {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
+
+.pz-stage.is-locked {
+    color: var(--color-muted);
+}
+
+.pz-stage.is-solved b {
+    color: var(--color-success);
+}
+
+.pz-panel {
+    padding: 16px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.pz-panel[hidden] {
+    display: none;
+}
+
+.pz-panel .section-title {
+    margin-top: 0;
+}
+
+#pz-message:empty {
+    display: none;
+}
+
+.pz-glyph {
+    display: block;
+    width: 1em;
+    height: 1em;
+    overflow: visible;
+}
+
+.pz-run {
+    display: inline-flex;
+    gap: 1px;
+}
+
+.pz-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* 문양 자판 (스도쿠 · 합 · 수식) */
+.pz-pad,
+.pz-eq-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.pz-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font: inherit;
+    font-size: 26px;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.pz-key:hover {
+    border-color: var(--color-primary);
+}
+
+.pz-key:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+/* 1 문양 스도쿠: 3×3 묶음은 네모 모서리만 굵게 (ㄱ · ㄴ) */
+.pz-sudoku {
+    --cell: min(46px, calc((100vw - 64px) / 9));
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: center;
+    gap: 6px;
+    user-select: none;
+}
+
+.pz-box {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, var(--cell));
+    grid-auto-rows: var(--cell);
+}
+
+.pz-corner {
+    position: absolute;
+    width: calc(var(--cell) * .4);
+    height: calc(var(--cell) * .4);
+    border-color: var(--color-text);
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+}
+
+.pz-corner.is-tl { top: -3px; left: -3px; border-top-width: 3.5px; border-left-width: 3.5px; }
+.pz-corner.is-tr { top: -3px; right: -3px; border-top-width: 3.5px; border-right-width: 3.5px; }
+.pz-corner.is-bl { bottom: -3px; left: -3px; border-bottom-width: 3.5px; border-left-width: 3.5px; }
+.pz-corner.is-br { bottom: -3px; right: -3px; border-bottom-width: 3.5px; border-right-width: 3.5px; }
+
+.pz-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--cell) * .9);
+    color: var(--color-primary);
+    border: 1px solid var(--color-border);
+    cursor: pointer;
+}
+
+.pz-cell.is-given {
+    color: var(--color-text);
+    cursor: default;
+}
+
+.pz-cell.is-same {
+    background: var(--color-primary-soft);
+}
+
+.pz-cell.is-selected {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.pz-cell:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: -3px;
+}
+
+.pz-candidates {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    font-size: calc(var(--cell) * .38);
+    color: var(--color-muted);
+}
+
+/* 2 문양 합 */
+.pz-sums {
+    display: grid;
+    grid-template-columns: repeat(3, 52px) auto;
+    gap: 6px 8px;
+    justify-content: center;
+    align-items: center;
+    margin: 6px 0 14px;
+}
+
+.pz-sum-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    font-size: 40px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.pz-sum-total {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 26px;
+}
+
+.pz-sum-total.is-col {
+    justify-content: center;
+}
+
+.pz-sum-sign {
+    font-size: 18px;
+    color: var(--color-muted);
+}
+
+.pz-order-label {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.pz-order {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pz-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    font-size: 28px;
+    border: 1px dashed var(--color-border);
+    border-radius: 8px;
+}
+
+.pz-slot.is-filled {
+    border-style: solid;
+    border-color: var(--color-primary);
+    cursor: pointer;
+}
+
+/* 3 문양 로직: 판은 다크 모드에서도 흰 바탕 + 검정 칸 */
+.pz-nono {
+    --cell: min(30px, calc((100vw - 150px) / var(--cols)));
+    display: grid;
+    grid-template-columns: auto repeat(var(--cols), var(--cell));
+    width: max-content;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 8px;
+    color: #111;
+    background: #fff;
+    border-radius: 8px;
+    touch-action: none;
+    user-select: none;
+    overflow-x: auto;
+}
+
+.pz-nono-colclue {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 2px;
+    padding-bottom: 4px;
+}
+
+.pz-nono-rowclue {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    padding-right: 6px;
+}
+
+.pz-glyph.is-clue {
+    width: calc(var(--cell) * .7);
+    height: calc(var(--cell) * .7);
+}
+
+.pz-nono-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--cell);
+    height: var(--cell);
+    font-size: calc(var(--cell) * .6);
+    color: #888;
+    background: #fff;
+    border: 1px solid #c8c8c8;
+    cursor: pointer;
+}
+
+.pz-nono-cell.is-fill {
+    background: #111;
+    border-color: #111;
+}
+
+.pz-nono-cell[data-c="4"],
+.pz-nono-cell[data-c="9"] {
+    border-right-color: #666;
+}
+
+/* 4 수식 신호등: 초록 G · 노랑 Y · 회색 X (색 없이도 구분되게 모서리 표시) */
+.pz-eq-left {
+    margin: 0 0 10px;
+    font-weight: 700;
+}
+
+.pz-eq-rows {
+    display: grid;
+    gap: 6px;
+}
+
+.pz-eq-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pz-eq-cell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 44px;
+    font-size: 26px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+}
+
+.pz-eq-row.is-current .pz-eq-cell {
+    border-style: dashed;
+    border-color: var(--color-primary);
+}
+
+.pz-eq-cell.is-g,
+.pz-key.is-g { color: #fff; background: #3a9b5c; border-color: #3a9b5c; }
+.pz-eq-cell.is-y,
+.pz-key.is-y { color: #2a2300; background: #e5c34a; border-color: #e5c34a; }
+.pz-eq-cell.is-x,
+.pz-key.is-x { color: #fff; background: #7b7f87; border-color: #7b7f87; }
+
+.pz-eq-cell.is-g::after,
+.pz-eq-cell.is-y::after {
+    position: absolute;
+    top: 1px;
+    right: 3px;
+    font-size: 10px;
+    line-height: 1;
+}
+
+.pz-eq-cell.is-g::after { content: "●"; }
+.pz-eq-cell.is-y::after { content: "◐"; }
+
+.pz-eq-symbol {
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.pz-eq-pad {
+    margin-top: 14px;
+}
+
+.pz-eq-fail {
+    margin-top: 14px;
+}
+
+.pz-clear-kind {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-success);
+}
+
+@media (max-width: 520px) {
+    .pz-stages {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pz-eq-cell {
+        width: 30px;
+        height: 36px;
+        font-size: 20px;
+    }
+}
+
+/* 퍼즐: 단계 설명과 판 사이를 띄운다 (스도쿠 모서리 선이 설명에 닿지 않게) */
+#pz-stage-hint {
+    margin: 0 0 18px;
+}

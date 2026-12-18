@@ -59,6 +59,16 @@ public class PageController {
         return "mystery-review";
     }
 
+    /**
+     * 퍼즐 테마 한 판 (PLAN.md 6-6): 문양 스도쿠 · 문양 합 · 문양 로직 · 수식 신호등. 묶음 id 는 body 의 data-set-id 로,
+     * puzzle.js 가 /api/puzzles 로 시작 · 이어 하기를 한다 (로그인 여부도 JS 가 본다)
+     */
+    @GetMapping("/puzzle/{setId}")
+    public String puzzle(@PathVariable Long setId, Model model) {
+        model.addAttribute("setId", setId);
+        return "puzzle";
+    }
+
     /** 1부 채팅방: 단계별 채팅방 + 후기 채팅방 (?room=stage-{id} / review-{부}). 로그인·1단계 여부는 JS 가 판단 */
     @GetMapping("/chat")
     public String chat() {

@@ -13,6 +13,8 @@ import com.single.snsanimal.mystery.MysteryCase;
 import com.single.snsanimal.mystery.EndingCollection;
 import com.single.snsanimal.mystery.MysteryCaseRepository;
 import com.single.snsanimal.mystery.dto.MysteryEndingsResponse;
+import com.single.snsanimal.puzzle.PuzzleSet;
+import com.single.snsanimal.puzzle.PuzzleSetRepository;
 import com.single.snsanimal.stage.RoomGate;
 import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageProgress;
@@ -51,6 +53,7 @@ public class EscapeThemeService {
     private final MemberRepository memberRepository;
     private final MysteryCaseRepository mysteryCaseRepository;
     private final EndingCollection endingCollection;
+    private final PuzzleSetRepository puzzleSetRepository;
 
     public EscapeThemesResponse themes(Long memberId) {
         List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc();
@@ -73,9 +76,11 @@ public class EscapeThemeService {
         Map<Long, Long> caseByTheme = mysteryCases(themes, member);
         Map<Long, MysteryEndingsResponse> endings = caseByTheme.isEmpty() ? Map.of()
                 : endingCollection.cards(memberId, caseByTheme.values());
+        Map<Long, Long> setByTheme = puzzleSets(themes, member);
         List<EscapeThemeResponse> list = themes.stream()
                 .map(t -> t.getKind() == ThemeKind.MYSTERY
                         ? mystery(t, caseByTheme.get(t.getId()), endings)
+                        : t.getKind() == ThemeKind.PUZZLE ? puzzle(t, setByTheme.get(t.getId()))
                         : theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
                 .toList();
         return new EscapeThemesResponse(featured, list);
@@ -94,6 +99,27 @@ public class EscapeThemeService {
         return mysteryCaseRepository.findByThemeIdIn(ids).stream()
                 .filter(c -> c.isReleased() || tester)
                 .collect(Collectors.toMap(MysteryCase::getThemeId, MysteryCase::getId, (a, b) -> a));
+    }
+
+    /**
+     * 퍼즐 테마의 이 회원이 시작할 수 있는 묶음 id (테마 id → 묶음 id). 퍼즐 테마가 없으면 읽지 않는다.
+     * 공개 전 묶음은 관리자 · 테스트 계정에게만 (PuzzleService.assertCanPlay 와 같은 기준)
+     */
+    private Map<Long, Long> puzzleSets(List<EscapeTheme> themes, Member member) {
+        List<Long> ids = themes.stream().filter(t -> t.getKind() == ThemeKind.PUZZLE).map(EscapeTheme::getId).toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        boolean tester = member != null && RoomGate.canTest(member);
+        return puzzleSetRepository.findByThemeIdIn(ids).stream()
+                .filter(s -> s.isReleased() || tester)
+                .collect(Collectors.toMap(PuzzleSet::getThemeId, PuzzleSet::getId, (a, b) -> a));
+    }
+
+    /** 퍼즐: 부 없이 묶음 하나. 시작할 수 없으면 puzzleSetId 가 없다 ('준비 중') */
+    private static EscapeThemeResponse puzzle(EscapeTheme t, Long setId) {
+        return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getKind(), null, t.getTitle(), t.getGenre(),
+                t.getDifficulty(), t.getDescription(), t.getPlannedParts(), List.of(), null, null, setId);
     }
 
     /** 머더 미스터리: 부 없이 사건 하나. 시작할 수 없는 사건이면 caseId 가 없다 ('준비 중') */

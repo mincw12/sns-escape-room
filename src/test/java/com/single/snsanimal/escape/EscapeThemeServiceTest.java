@@ -53,6 +53,7 @@ class EscapeThemeServiceTest {
     @Mock MemberRepository memberRepository;
     @Mock MysteryCaseRepository mysteryCaseRepository;
     @Mock EndingCollection endingCollection;
+    @Mock com.single.snsanimal.puzzle.PuzzleSetRepository puzzleSetRepository;
     @InjectMocks EscapeThemeService service;
 
     private final Member me = Member.signup("user1", "user1@test.local", "hash", "user1");
@@ -252,6 +253,28 @@ class EscapeThemeServiceTest {
 
         assertThat(theme.getMysteryEndingsCollected()).isEqualTo(2);
         assertThat(theme.getMysteryEndingsTotal()).isEqualTo(4);
+    }
+
+    private Long puzzleSetIdFor(Member viewer, boolean released) {
+        EscapeTheme t = theme(1);
+        ReflectionTestUtils.setField(t, "kind", ThemeKind.PUZZLE);
+        given(themeRepository.findAllByOrderByDisplayOrderAscIdAsc()).willReturn(List.of(t));
+        givenParts();
+        given(memberRepository.findById(1L)).willReturn(Optional.ofNullable(viewer));
+        com.single.snsanimal.puzzle.PuzzleSet s = com.single.snsanimal.puzzle.PuzzleSet.of(1L, "예시 퍼즐", "{}", released);
+        ReflectionTestUtils.setField(s, "id", 4L);
+        given(puzzleSetRepository.findByThemeIdIn(List.of(1L))).willReturn(List.of(s));
+        EscapeThemeResponse res = themesWith().getThemes().get(0);
+        assertThat(res.getParts()).isEmpty(); // 부 없이 묶음 하나
+        return res.getPuzzleSetId();
+    }
+
+    @Test
+    void 퍼즐_테마는_공개됐거나_테스트_계정이면_묶음_id_를_주고_아니면_준비_중() {
+        Member normal = Member.signup("user2", "user2@example.com", "hash", "user2");
+        assertThat(puzzleSetIdFor(normal, true)).isEqualTo(4L);
+        assertThat(puzzleSetIdFor(normal, false)).isNull();
+        assertThat(puzzleSetIdFor(me, false)).isEqualTo(4L); // user1@test.local
     }
 
     @Test

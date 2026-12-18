@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('퍼즐')}"></head>
+<!--
+    퍼즐 테마 한 판 (/puzzle/{setId}, PLAN.md 6-6). 방탈출 목록의 퍼즐 카드가 여기로 온다.
+    - 1 문양 스도쿠 · 2 문양 합 · 3 문양 로직 · 4 수식 신호등. 지금 단계의 판만 서버가 준다 (정답 · 문양 값은 없다)
+    - 숫자는 화면에 나오지 않는다: 판 · 단서 · 자판 모두 문양 (문양 모양은 서버가 준 SVG 를 허용한 요소만 골라 그린다)
+    내용은 puzzle.js 가 /api/puzzles/** 로 받아 그린다
+-->
+<body class="escape-zone" th:attr="data-set-id=${setId}">
+<div th:replace="~{fragments/layout :: header('room')}"></div>
+
+<main class="page">
+    <div class="pz-wrap">
+        <p class="muted" id="pz-loading">퍼즐을 불러오는 중…</p>
+        <p class="form-error" id="pz-error" role="alert" hidden></p>
+
+        <section class="pz" id="pz" hidden>
+            <div class="pz-bar">
+                <div>
+                    <p class="room-stage">퍼즐</p>
+                    <h1 class="board-title" id="pz-title"></h1>
+                </div>
+                <ol class="pz-stages" id="pz-stages" aria-label="단계"></ol>
+            </div>
+
+            <!-- 지금 단계 -->
+            <section class="pz-panel" id="pz-panel" aria-labelledby="pz-stage-title">
+                <h2 class="section-title" id="pz-stage-title"></h2>
+                <p class="hint" id="pz-stage-hint"></p>
+                <div id="pz-board"></div>
+                <p class="message" id="pz-message" role="status"></p>
+            </section>
+
+            <!-- 다 깼을 때 -->
+            <section class="pz-panel pz-clear" id="pz-clear" hidden>
+                <p class="pz-clear-kind">테마 클리어</p>
+                <h2 class="board-title">문이 열렸어요</h2>
+                <p>이름 없는 문양들이 숫자였다는 걸 알아냈어요.</p>
+                <p><a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a></p>
+            </section>
+        </section>
+    </div>
+</main>
+
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/nav.js}"></script>
+<script th:src="@{/js/toast.js}"></script>
+<script th:src="@{/js/achievements.js}"></script>
+<script th:src="@{/js/puzzle.js}"></script>
+</body>
+</html>

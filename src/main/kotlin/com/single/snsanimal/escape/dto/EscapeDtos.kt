@@ -27,6 +27,8 @@ data class EscapeThemeResponse @JvmOverloads constructor(
     /** 머더 미스터리: 이 사건에서 본 엔딩 수 / 전체 엔딩 수 (시작할 수 없거나 엔딩이 없으면 null) */
     val mysteryEndingsCollected: Int? = null,
     val mysteryEndingsTotal: Int? = null,
+    /** 퍼즐 테마의 이 회원이 시작할 수 있는 묶음 (없거나 공개 전이면 null — '준비 중') */
+    val puzzleSetId: Long? = null,
 )
 
 /**
