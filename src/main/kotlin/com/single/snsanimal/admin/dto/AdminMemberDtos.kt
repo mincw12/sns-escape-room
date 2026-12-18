@@ -89,8 +89,8 @@ data class AdminReasonRequest(
 data class AdminPostResponse(
     val id: Long,
     val board: String,
-    val stageNo: Int?,
-    val reviewPartNo: Int?,
+    /** 채팅방 글이면 '테마 · 3단계' · '테마 · 1부 후기' · '테마 · 후기', 전체 게시판 글이면 null */
+    val room: String?,
     val authorId: Long,
     val authorLoginId: String,
     val authorNickname: String,

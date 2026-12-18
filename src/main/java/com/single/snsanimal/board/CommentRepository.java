@@ -21,12 +21,12 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
      * hideSpoilers = true 면 스포 댓글(깬 뒤에 단 댓글)을 아예 뺀다 ('스포글 숨기기' 버튼, PLAN.md 6-2)
      */
     @Query("""
-            select c from Comment c join fetch c.member join c.post p
+            select c from Comment c join fetch c.member join c.post p left join p.room r
             where p.id = :postId and c.deletedAt is null
               and (:cursor is null or c.id > :cursor)
-              and (p.stage is null or c.spoiler = true or c.member.id = :viewerId or exists (
+              and (r.stage is null or c.spoiler = true or c.member.id = :viewerId or exists (
                     select 1 from StageProgress sp
-                    where sp.member = c.member and sp.stage = p.stage
+                    where sp.member = c.member and sp.stage = r.stage
                       and sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS))
               and (:hideSpoilers = false or c.spoiler = false)
             order by c.id asc
@@ -52,11 +52,11 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
      * 댓글 목록(findPage)과 같은 조건으로 센다: 남에게 숨긴 댓글은 빼되 내 댓글은 세고, 스포글 숨기기면 스포 댓글을 뺀다
      */
     @Query("""
-            select p.id as postId, count(c) as total from Comment c join c.post p
+            select p.id as postId, count(c) as total from Comment c join c.post p left join p.room r
             where p.id in :postIds and c.deletedAt is null
-              and (p.stage is null or c.spoiler = true or c.member.id = :viewerId or exists (
+              and (r.stage is null or c.spoiler = true or c.member.id = :viewerId or exists (
                     select 1 from StageProgress sp
-                    where sp.member = c.member and sp.stage = p.stage
+                    where sp.member = c.member and sp.stage = r.stage
                       and sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS))
               and (:hideSpoilers = false or c.spoiler = false)
             group by p.id

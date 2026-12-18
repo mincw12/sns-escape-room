@@ -231,7 +231,7 @@
         }
         if (part.action === 'REVIEW') {
             const a = el('a', 'btn btn-primary esc-enter', `${part.partNo}부 후기 채팅방`);
-            a.href = `/chat?room=review-${part.partNo}`;
+            a.href = `/chat?theme=${current.id}&review=${part.partNo}`;
             return a;
         }
         const b = el('button', 'btn btn-primary esc-enter', '들어갈 방이 없어요');

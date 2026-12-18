@@ -118,8 +118,8 @@ class DevRoomServiceTest {
     void 뒤_단계_채팅방에_쓴_글이_있으면_되돌리지_않고_알아볼_수_있는_오류() {
         devRoomService.moveTo(tester, 3);
         Long stage3 = jdbc.queryForObject("SELECT id FROM stage WHERE part_no = 1 AND stage_no = 3", Long.class);
-        jdbc.update("INSERT INTO post (stage_id, member_id, content, created_at, updated_at) VALUES (?, ?, '글', NOW(6), NOW(6))",
-                stage3, tester);
+        jdbc.update("INSERT INTO post (room_id, member_id, content, created_at, updated_at) "
+                + "SELECT id, ?, '글', NOW(6), NOW(6) FROM chat_room WHERE stage_id = ?", tester, stage3);
 
         assertThatThrownBy(() -> devRoomService.moveTo(tester, 2))
                 .isInstanceOf(BusinessException.class)

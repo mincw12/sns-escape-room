@@ -51,8 +51,9 @@ public class StageProgressMover {
         List<Long> from = stages.entrySet().stream().filter(e -> e.getKey() >= stageNo).map(Map.Entry::getValue).toList();
         if (!from.isEmpty()) {
             String ids = from.stream().map(String::valueOf).collect(Collectors.joining(","));
-            // 그 단계에서 쓴 채팅 글이 진행 행을 참조하면 지울 수 없다 (글은 지우지 않는다) → 500 대신 알아볼 수 있는 오류
-            Integer posts = jdbc.queryForObject("SELECT COUNT(*) FROM post WHERE member_id = ? AND stage_id IN (" + ids + ")",
+            // 그 단계 방에 쓴 글이 있으면 되돌리지 않는다 (글은 지우지 않는다. 진행 행이 없으면 글의 숨김 계산이 어긋난다)
+            Integer posts = jdbc.queryForObject("SELECT COUNT(*) FROM post p JOIN chat_room r ON r.id = p.room_id "
+                            + "WHERE p.member_id = ? AND r.stage_id IN (" + ids + ")",
                     Integer.class, memberId);
             if (posts != null && posts > 0) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT,

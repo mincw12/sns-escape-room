@@ -1,40 +1,36 @@
 package com.single.snsanimal.board.dto
 
-import com.single.snsanimal.stage.dto.StageResponse
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
 /**
- * 내가 들어갈 수 있는 게시판 하나 (PLAN.md 6장).
- * ALL = 전체 게시판, STAGE = 1부 채팅방의 단계별 채팅방, REVIEW = 1부 채팅방의 후기 채팅방
+ * 내가 들어갈 수 있는 채팅방을 테마별로 묶은 것 (GET /api/chat-rooms, PLAN.md 6-2). 테마는 방탈출 목록 순서
  */
-data class BoardResponse(
-    val type: String,
-    /** 단계별 채팅방이면 그 단계. 아니면 null */
-    val stage: StageResponse?,
-    /** 후기 채팅방이면 그 부 번호. 아니면 null */
-    val partNo: Int?,
-    /** 단계별 채팅방에서 내가 그 단계를 깼는지 (깼으면 내 새 글은 스포글이 되고, 스포글이 가려지지 않는다) */
+data class ChatThemeResponse(
+    val themeId: Long,
+    val title: String,
+    /** ESCAPE / MYSTERY / PUZZLE */
+    val kind: String,
+    val rooms: List<ChatRoomResponse>,
+)
+
+/** 채팅방 하나 */
+data class ChatRoomResponse(
+    val id: Long,
+    /** STAGE = 방탈출 단계 방, REVIEW = 후기 방 */
+    val kind: String,
+    /** 단계 방이면 그 단계 번호. 아니면 null */
+    val stageNo: Int?,
+    val partNo: Int,
+    /** 탭 이름: 'N단계', 방탈출 후기 = 'N부 후기', 다른 테마 후기 = '후기' */
+    val name: String,
+    /** 단계 방에서 내가 그 단계를 깼는지 (깼으면 내 새 글은 스포글). 후기 방은 true */
     val cleared: Boolean,
-) {
-    companion object {
-        const val ALL = "ALL"
-        const val STAGE = "STAGE"
-        const val REVIEW = "REVIEW"
-
-        // @JvmStatic → Java 에서 BoardResponse.allBoard() 처럼 static 메서드로 호출할 수 있게 한다
-        @JvmStatic
-        fun allBoard() = BoardResponse(ALL, null, null, false)
-
-        @JvmStatic
-        fun stageBoard(stage: StageResponse, cleared: Boolean) = BoardResponse(STAGE, stage, null, cleared)
-
-        @JvmStatic
-        fun reviewBoard(partNo: Int) = BoardResponse(REVIEW, null, partNo, true)
-    }
-}
+    /** 가린 글 없이 다 보이는지. 머더 미스터리 후기 방에서 진실 엔딩을 못 봤으면 false, 나머지는 true */
+    val revealed: Boolean,
+)
 
 /** 글·댓글 작성자 */
 data class AuthorResponse(
@@ -50,10 +46,10 @@ data class AuthorResponse(
 
 data class PostResponse(
     val id: Long,
-    /** 글이 있는 단계별 채팅방의 단계 id. 전체 게시판·후기 채팅방 글이면 null */
-    val stageId: Long?,
+    /** 글이 있는 채팅방 id. 전체 게시판 글이면 null */
+    val roomId: Long?,
     val author: AuthorResponse,
-    /** 제목. 전체 게시판 글만, 1부 채팅방 글은 null */
+    /** 제목. 전체 게시판 글만, 채팅방 글은 null */
     val title: String?,
     val content: String,
     val createdAt: LocalDateTime,
@@ -80,7 +76,7 @@ data class FeedResponse(
 )
 
 /**
- * 글 쓰기·수정. 전체 게시판은 제목 필수 (없으면 BOARD_008, 서비스에서 확인), 1부 채팅방은 제목을 쓰지 않는다 (보내도 무시)
+ * 글 쓰기·수정. 전체 게시판은 제목 필수 (없으면 BOARD_008, 서비스에서 확인), 채팅방은 제목을 쓰지 않는다 (보내도 무시)
  */
 data class PostRequest(
     @field:Schema(example = "7단계 시계 다들 어떻게 보셨어요?")

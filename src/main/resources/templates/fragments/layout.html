@@ -16,8 +16,8 @@
 <body>
 <!--
     상단 메뉴 막대. active = 지금 화면
-      'board' / 'room' / 'chat' / 'home' : 로그인한 화면 → 게시판 · 방탈출 · 1부 채팅방 · 내 정보 · 로그아웃
-                                  (지금 화면 메뉴를 강조). 게시판·1부 채팅방은 1단계를 깬 뒤에만 보인다 (nav.js)
+      'board' / 'room' / 'chat' / 'home' : 로그인한 화면 → 게시판 · 방탈출 · 채팅방 · 내 정보 · 로그아웃
+                                  (지금 화면 메뉴를 강조). 게시판·채팅방 메뉴는 1단계를 깬 뒤에만 보인다 (nav.js)
       'guest'          : 로그인 전 화면 → 로그인 · 회원가입
     서버가 처음부터 그리므로 JS 를 기다리지 않고 바로 보인다. 로그아웃 버튼 동작만 nav.js 가 붙인다.
 -->
@@ -51,7 +51,7 @@
         </a>
         <!--
             로그인한 화면의 메뉴는 세 묶음:
-              플레이 (방탈출) | 소통 (게시판 · 1부 채팅방, 1단계를 깬 뒤에만) | 계정 (오른쪽 닉네임 버튼 → 내 정보 · 관리자 · 로그아웃)
+              플레이 (방탈출) | 소통 (게시판 · 채팅방, 1단계를 깬 뒤에만. 다른 테마 후기 방은 그 테마 화면에서 들어온다) | 계정 (오른쪽 닉네임 버튼 → 내 정보 · 관리자 · 로그아웃)
             소통 묶음은 1단계(튜토리얼)를 깨기 전에는 숨긴다. nav.js 가 /api/members/me 의 snsUnlocked 를 보고 보여 준다
         -->
         <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
@@ -60,7 +60,7 @@
             </div>
             <div class="nav-group nav-group-social" data-requires-sns hidden>
                 <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
-                <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null"><span class="nav-wide">1부 </span>채팅방</a>
+                <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null">채팅방</a>
             </div>
         </nav>
         <div class="site-header-actions">

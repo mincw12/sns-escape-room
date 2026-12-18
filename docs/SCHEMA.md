@@ -30,6 +30,8 @@
 | `V20__mystery_review_room.sql` | 머더 미스터리 사건 후기 방 (PLAN.md 6-5): `post.review_case_id` (FK mystery_case, 인덱스 (review_case_id, id)). 전체 게시판 = stage_id · review_part_no · review_case_id 모두 NULL. 후기 방 글 · 댓글은 늘 spoiler = TRUE |
 | `V21__mystery_start_stage.sql` | 머더 미스터리 '마지막 단계부터 다시' (PLAN.md 6-5): `play_session.start_stage` (몇 단계부터 시작한 판, 기본 1). 진실을 본 판의 수사 기록을 새 판으로 옮겨 마지막 단계에서 시작한 판이면 마지막 단계 번호 |
 | `V22__create_puzzle.sql` | 퍼즐 테마 (PLAN.md 6-6): `theme.kind` 에 PUZZLE. `puzzle_set`(테마 하나에 하나, content = 문양 · 판 · 정답 · 수식 JSON — 서버만 읽음, 공개 여부), `puzzle_play`(회원 · 묶음마다 지금 단계 · 다 깬 때), `puzzle_equation_round`(4단계 문제 한 판: 문제 번호 · 남은 기회 · PLAYING/CLEARED/FAILED), `puzzle_equation_guess`(추측 한 줄: 칸마다 문양 키 · 기호, 신호 G/Y/X). 실제 내용은 시드에 넣지 않는다 |
+| `V23__puzzle_hidden_ending.sql` | 퍼즐 히든 엔딩: `puzzle_play` 에 시도 날짜(서울) · 그날 시도 횟수 · 연 때 (`ending_day` · `ending_attempts` · `ending_opened_at`). 기존 클리어 기록은 그대로 |
+| `V24__create_chat_room.sql` | 채팅방 테마별로 (PLAN.md 6-2): `chat_room`(테마 · STAGE/REVIEW · 단계 · 부, UNIQUE(stage_id) · UNIQUE(테마, 후기 부 — 생성 칸 `review_part_no`)), 지금 있는 방을 채움 (방탈출 단계 · 부 후기, 사건 · 퍼즐 묶음 후기). `post.room_id`(NULL = 전체 게시판)로 옮기고 `stage_id` · `review_part_no` · `review_case_id` 와 그 FK · CHECK · 인덱스를 지움 (작성자 진행 복합 FK 도 없어짐 — 숨김 계산은 조인으로 그대로). 새 방탈출 단계를 넣는 마이그레이션은 단계 방 행도 넣는다 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신
@@ -45,14 +47,14 @@
 
 - **진행 중인 단계는 회원당 하나:** MySQL 에는 부분 UNIQUE 인덱스가 없어서, 진행 중일 때만 값을 갖는 생성 컬럼
   `in_progress_member_id` 에 UNIQUE 를 걸었다.
-- **들어간 적 없는 단계에는 제출·글쓰기 불가:** `answer_attempt`, `post` 모두 `(member_id, stage_id)` → `stage_progress` 복합 FK.
+- **들어간 적 없는 단계에는 제출 불가:** `answer_attempt` 는 `(member_id, stage_id)` → `stage_progress` 복합 FK. 채팅방 글은 V24 부터 `post.room_id` 라 이 FK 가 없고, 서비스(`BoardAccessPolicy`)가 막는다.
 - **시도 구간:** `stage_progress.window_started_at` (첫 시도 시각) 만 저장하고, 구간 안 시도 횟수는 `answer_attempt` 를 센다.
   동시 제출은 `stage_progress` 행 잠금으로 막는다.
 - **방 순서:** 부 안에서 `stage_no` 순서 (UNIQUE `(part_no, stage_no)`). 부의 마지막 방을 탈출하면 다음 방이 없다.
 - **탈출 후 글 숨김 (PLAN 5-5):** 숨김 컬럼을 두지 않고 계산한다 — `spoiler = FALSE` 이고 작성자의 그 단계 진행 상태가 ESCAPED 인 글
   (작성자 본인에게는 '숨김' 표시로 보인다). 깬 뒤에 쓴 글은 작성 순간에 정해지므로 `post.spoiler` 로 저장한다.
 - **스포글 가림 (PLAN 6-2):** `spoiler = TRUE` 인 글·댓글은 그 단계를 아직 못 깬 사람에게 가려서 내려준다 (`masked`, 화면에서 눌러서 보기).
-- **한 글은 게시판 하나:** `CHECK (stage_id IS NULL OR review_part_no IS NULL)`.
+- **한 글은 게시판 하나:** `post.room_id` 하나 (NULL = 전체 게시판, V24). 전에는 `CHECK (stage_id IS NULL OR review_part_no IS NULL)`.
 
 초안을 확인용 MySQL 8.4 에 적용해서 위 제약이 의도대로 막고 허용하는지 확인했다 (2026-11-24).
 

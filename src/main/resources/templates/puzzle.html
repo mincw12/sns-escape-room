@@ -47,7 +47,8 @@
                 <p class="pz-clear-kind">테마 클리어</p>
                 <h2 class="board-title">문이 열렸어요</h2>
                 <p>이름 없는 문양들이 숫자였다는 걸 알아냈어요.</p>
-                <p><a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a></p>
+                <p><a class="btn btn-primary" th:href="@{/puzzle/{id}/review(id=${setId})}">후기 방</a>
+                    <a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a></p>
             </section>
         </section>
     </div>

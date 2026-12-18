@@ -3,10 +3,12 @@ package com.single.snsanimal.admin;
 import com.single.snsanimal.admin.dto.AdminCommentResponse;
 import com.single.snsanimal.admin.dto.AdminPostResponse;
 import com.single.snsanimal.admin.dto.PageResponse;
+import com.single.snsanimal.board.ChatRoom;
 import com.single.snsanimal.board.Comment;
 import com.single.snsanimal.board.CommentRepository;
 import com.single.snsanimal.board.Post;
 import com.single.snsanimal.board.PostRepository;
+import com.single.snsanimal.escape.ThemeKind;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
@@ -32,7 +34,7 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class AdminPostService {
 
-    static final Set<String> KINDS = Set.of("ALL", "STAGE", "REVIEW", "MYSTERY");
+    static final Set<String> KINDS = Set.of("ALL", "STAGE", "REVIEW");
     private static final int LOG_CONTENT_PREVIEW = 100;
 
     private final PostRepository postRepository;
@@ -95,12 +97,18 @@ public class AdminPostService {
     }
 
     private static AdminPostResponse toResponse(Post p) {
-        String board = p.getStage() != null ? "STAGE" : p.getReviewPartNo() != null ? "REVIEW"
-                : p.getReviewCaseId() != null ? "MYSTERY" : "ALL";
+        ChatRoom room = p.getRoom();
+        String board = room == null ? "ALL" : room.getKind().name();
         Member author = p.getMember();
-        return new AdminPostResponse(p.getId(), board, p.getStage() == null ? null : p.getStage().getStageNo(),
-                p.getReviewPartNo(), author.getId(), author.getLoginId(), author.getNickname(), p.getTitle(), p.getContent(),
+        return new AdminPostResponse(p.getId(), board, room == null ? null : roomName(room), author.getId(), author.getLoginId(), author.getNickname(), p.getTitle(), p.getContent(),
                 p.isSpoiler(), p.getCreatedAt(), p.getEditedAt());
+    }
+
+    /** '열세 시 · 3단계', '열세 시 · 1부 후기', '이름 없는 숫자 · 후기' */
+    private static String roomName(ChatRoom room) {
+        String where = room.isStage() ? room.getStage().getStageNo() + "단계"
+                : room.themeKind() == ThemeKind.ESCAPE ? room.getPartNo() + "부 후기" : "후기";
+        return room.getTheme().getTitle() + " · " + where;
     }
 
     private LocalDateTime now() {

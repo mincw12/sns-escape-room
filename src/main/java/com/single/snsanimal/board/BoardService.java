@@ -1,6 +1,5 @@
 package com.single.snsanimal.board;
 
-import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.board.dto.LikeResponse;
 import com.single.snsanimal.admin.dto.PageResponse;
@@ -14,11 +13,6 @@ import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberRole;
 import com.single.snsanimal.member.SanctionPolicy;
-import com.single.snsanimal.stage.StageProgress;
-import com.single.snsanimal.stage.StageProgressRepository;
-import com.single.snsanimal.stage.StageRepository;
-import com.single.snsanimal.stage.StageType;
-import com.single.snsanimal.stage.dto.StageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
@@ -29,14 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * 게시판: 내 게시판 목록 · 피드(채팅방) · 목록·상세(전체 게시판) · 글 쓰기/수정/삭제 · 좋아요.
- * 게시판은 전체 게시판, 1부 채팅방의 단계별 채팅방, 후기 채팅방 (BoardRef, PLAN.md 6장).
+ * 게시판은 전체 게시판과 테마의 채팅방(단계 방 · 후기 방, BoardRef · ChatRoom, PLAN.md 6장).
  * 모든 작업 전에 BoardAccessPolicy 로 "그 게시판에 들어갈 수 있는지" 확인한다.
  */
 @Service
@@ -51,8 +42,6 @@ public class BoardService {
     private final PostLikeRepository postLikeRepository;
     private final PostViewRepository postViewRepository;
     private final MemberRepository memberRepository;
-    private final StageRepository stageRepository;
-    private final StageProgressRepository stageProgressRepository;
     private final BoardAccessPolicy accessPolicy;
     private final SpoilerRuleFilter spoilerFilter;
     private final SanctionPolicy sanctionPolicy;
@@ -61,41 +50,22 @@ public class BoardService {
     private final ApplicationEventPublisher events;
 
     /**
-     * 내가 들어갈 수 있는 게시판: 전체 게시판 + 1부 채팅방 (들어간 적 있는 단계의 채팅방, 다 깬 부의 후기 채팅방).
-     * 튜토리얼에는 채팅방이 없다. 화면의 첫 탭은 전체 게시판
-     */
-    public List<BoardResponse> myBoards(Long memberId) {
-        accessPolicy.assertSnsUnlocked(memberId);
-        List<BoardResponse> boards = new ArrayList<>();
-        boards.add(BoardResponse.allBoard());
-        List<StageProgress> progresses = stageProgressRepository.findAllWithStageByMemberId(memberId);
-        progresses.stream()
-                .filter(progress -> progress.getStage().getStageType() != StageType.TUTORIAL)
-                .forEach(progress -> boards.add(
-                        BoardResponse.stageBoard(StageResponse.of(progress.getStage()), !progress.isInProgress())));
-        Set<Integer> parts = new TreeSet<>();
-        progresses.forEach(progress -> parts.add(progress.getStage().getPartNo()));
-        parts.stream()
-                .filter(partNo -> stageProgressRepository.hasClearedPart(memberId, partNo))
-                .forEach(partNo -> boards.add(BoardResponse.reviewBoard(partNo)));
-        return boards;
-    }
-
-    /**
      * 피드 (최신순). size + 1 개를 읽어서 다음 묶음이 있는지 판단한다 (전체 개수를 세는 COUNT 쿼리 없이).
-     * 단계별 채팅방에서는 진행 중에 쓰고 작성자가 그 단계를 깬 글이 빠진다 (내 글은 숨김 표시로 남는다).
-     * @param hideSpoilers 단계별 채팅방에서 스포글을 아예 뺄지 ('스포글 숨기기' 버튼)
+     * 단계 방에서는 진행 중에 쓰고 작성자가 그 단계를 깬 글이 빠진다 (내 글은 숨김 표시로 남는다).
+     * @param hideSpoilers 단계 방에서 스포글을 아예 뺄지 ('스포글 숨기기' 버튼)
      */
     public FeedResponse feed(Long memberId, BoardRef board, Long cursor, Integer size, boolean hideSpoilers) {
         accessPolicy.assertCanAccess(memberId, board);
         int pageSize = pageSize(size);
         Limit limit = Limit.of(pageSize + 1);
-        List<Post> found = switch (board.type()) {
-            case ALL -> postRepository.findAllBoardFeed(cursor, limit);
-            case STAGE -> postRepository.findStageFeed(board.stageId(), memberId, hideSpoilers, cursor, limit);
-            case REVIEW -> postRepository.findReviewFeed(board.partNo(), cursor, limit);
-            case MYSTERY -> postRepository.findMysteryReviewFeed(board.caseId(), cursor, limit);
-        };
+        List<Post> found;
+        if (board.isAll()) {
+            found = postRepository.findAllBoardFeed(cursor, limit);
+        } else if (board.isStage()) {
+            found = postRepository.findStageFeed(board.room().getId(), board.stageId(), memberId, hideSpoilers, cursor, limit);
+        } else {
+            found = postRepository.findReviewFeed(board.room().getId(), cursor, limit);
+        }
 
         boolean hasNext = found.size() > pageSize;
         List<Post> page = hasNext ? found.subList(0, pageSize) : found;
@@ -116,7 +86,7 @@ public class BoardService {
 
     /**
      * 글 상세. 전체 게시판 글이면 조회 기록을 남긴다 (한 사람당 한 번, 작성자 본인 제외) → 조회수.
-     * 1부 채팅방 글은 조회수를 세지 않는다 (viewCount = 0)
+     * 채팅방 글은 조회수를 세지 않는다 (viewCount = 0)
      */
     @Transactional
     public PostDetailResponse detail(Long memberId, Long postId) {
@@ -132,10 +102,10 @@ public class BoardService {
     }
 
     /**
-     * 글 쓰기. 단계별 채팅방에서 그 단계를 이미 깬 사람의 글은 자동으로 스포글이 된다 (PLAN.md 6-2).
-     * 스포 규칙 필터: 전체 게시판 = 모든 방 정답 (제목·본문), 단계별 채팅방 = 진행 중인 사람의 글에만 그 방 정답,
-     * 후기 채팅방 = 걸지 않음 (다 깬 사람만 들어온다)
-     * @param title 전체 게시판은 필수 (TITLE_REQUIRED). 1부 채팅방은 무시한다
+     * 글 쓰기. 단계 방에서 그 단계를 이미 깬 사람의 글은 자동으로 스포글이 된다 (PLAN.md 6-2).
+     * 스포 규칙 필터: 전체 게시판 = 모든 방 정답 (제목·본문), 단계 방 = 진행 중인 사람의 글에만 그 방 정답,
+     * 후기 방 = 걸지 않음 (끝낸 사람만 들어온다. 머더 미스터리 후기 방 글은 늘 스포)
+     * @param title 전체 게시판은 필수 (TITLE_REQUIRED). 채팅방은 무시한다
      */
     @Transactional
     public PostResponse write(Long memberId, BoardRef board, String title, String content) {
@@ -143,23 +113,21 @@ public class BoardService {
         sanctionPolicy.assertCanWrite(memberId); // 관리자 제재 (글쓰기 금지·계정 정지)
         Member author = memberRepository.getReferenceById(memberId);
         String text = content.strip();
-        Post post = switch (board.type()) {
-            case ALL -> {
-                String heading = requireTitle(title);
-                spoilerFilter.assertNoSpoiler(null, heading);
-                spoilerFilter.assertNoSpoiler(null, text);
-                yield Post.writeToAllBoard(author, heading, text);
+        Post post;
+        if (board.isAll()) {
+            String heading = requireTitle(title);
+            spoilerFilter.assertNoSpoiler(null, heading);
+            spoilerFilter.assertNoSpoiler(null, text);
+            post = Post.writeToAllBoard(author, heading, text);
+        } else if (board.isStage()) {
+            boolean spoiler = accessPolicy.hasCleared(memberId, board.stageId());
+            if (!spoiler) {
+                spoilerFilter.assertNoSpoiler(board.stageId(), text);
             }
-            case STAGE -> {
-                boolean spoiler = accessPolicy.hasCleared(memberId, board.stageId());
-                if (!spoiler) {
-                    spoilerFilter.assertNoSpoiler(board.stageId(), text);
-                }
-                yield Post.writeToStage(stageRepository.getReferenceById(board.stageId()), author, text, spoiler);
-            }
-            case REVIEW -> Post.writeToReview(board.partNo(), author, text);
-            case MYSTERY -> Post.writeToMysteryReview(board.caseId(), author, text); // 늘 스포, 필터 없음
-        };
+            post = Post.writeToRoom(board.room(), author, text, spoiler);
+        } else {
+            post = Post.writeToRoom(board.room(), author, text, board.isMysteryReview()); // 후기 방: 필터 없음, 미스터리는 늘 스포
+        }
         Post saved = postRepository.save(post);
         events.publishEvent(new PostWrittenEvent(memberId, now()));
         return assembler.post(saved, memberId);
@@ -239,17 +207,13 @@ public class BoardService {
         return post;
     }
 
-    /** 글 수정·댓글에 거는 스포 규칙 필터: 스포글·후기 채팅방은 걸지 않는다 */
+    /** 글 수정·댓글에 거는 스포 규칙 필터: 스포글·후기 방은 걸지 않는다 */
     void assertNoSpoiler(Post post, String text) {
-        switch (post.boardRef().type()) {
-            case ALL -> spoilerFilter.assertNoSpoiler(null, text);
-            case STAGE -> {
-                if (!post.isSpoiler()) {
-                    spoilerFilter.assertNoSpoiler(post.getBoardStageId(), text);
-                }
-            }
-            case REVIEW, MYSTERY -> {
-            }
+        BoardRef board = post.boardRef();
+        if (board.isAll()) {
+            spoilerFilter.assertNoSpoiler(null, text);
+        } else if (board.isStage() && !post.isSpoiler()) {
+            spoilerFilter.assertNoSpoiler(board.stageId(), text);
         }
     }
 

@@ -1,8 +1,7 @@
 /**
- * 피드 (글쓰기 · 글 목록 · 좋아요 · 수정/삭제 · 댓글). 전체 게시판과 1부 채팅방이 같이 쓴다.
- * 화면에 templates/fragments/feed.html 조각이 있어야 하고, 각 화면의 JS 가 Feed.start(게시판 키, 옵션) 를 호출한다.
- * - 게시판 키: 전체 게시판 = 'all', 단계별 채팅방 = 단계 id, 후기 채팅방 = 'review/{부}'.
- *   API 경로 /api/boards/{키}/posts 에 그대로 들어간다
+ * 피드 (글쓰기 · 글 목록 · 좋아요 · 수정/삭제 · 댓글). 채팅방 화면이 쓴다 (전체 게시판은 목록 → 상세 형식이라 board.js).
+ * 화면에 templates/fragments/feed.html 조각이 있어야 하고, 각 화면의 JS 가 Feed.start(API 경로, 옵션) 를 호출한다.
+ * - API 경로: 채팅방 = /api/chat-rooms/{방 id}. 글 목록 · 쓰기는 {경로}/posts
  * - 스포글(깬 사람이 쓴 글)은 서버가 masked 로 알려 주면 파랗게 가리고, 누르면 보여 준다 (PLAN.md 6-2)
  * - 내 글이 다른 사람에게 숨겨졌으면(hiddenFromOthers) '숨김 · 나만 보여요' 표시
  * - 커서 방식. 화면 끝에 닿으면 자동으로 다음 묶음, 안 되는 환경을 위해 "더보기" 버튼도 둔다
@@ -12,7 +11,7 @@ const Feed = (() => {
     const $ = (id) => document.getElementById(id);
 
     const state = {
-        boardKey: null,
+        base: null,
         hideSpoilers: false,
         cursor: null,
         hasNext: false,
@@ -82,7 +81,7 @@ const Feed = (() => {
 
     // ---------- 피드 ----------
     async function loadMore() {
-        if (state.loading || state.boardKey === null) return;
+        if (state.loading || state.base === null) return;
         state.loading = true;
         const generation = state.generation;
         $('feed-loading').hidden = false;
@@ -92,7 +91,7 @@ const Feed = (() => {
             if (state.cursor) params.set('cursor', state.cursor);
             if (state.hideSpoilers) params.set('hideSpoilers', 'true');
             const query = params.toString() ? `?${params}` : '';
-            const res = await Api.get(`/api/boards/${state.boardKey}/posts${query}`);
+            const res = await Api.get(`${state.base}/posts${query}`);
             if (generation !== state.generation) return; // 그 사이 목록을 새로 시작함 (필터를 바꿈)
             res.posts.forEach((post) => $('feed').append(renderPost(post)));
             state.cursor = res.nextCursor;
@@ -306,7 +305,7 @@ const Feed = (() => {
         if (!content) return;
         $('composer-submit').disabled = true;
         try {
-            const post = await Api.post(`/api/boards/${state.boardKey}/posts`, { content });
+            const post = await Api.post(`${state.base}/posts`, { content });
             if (typeof Achievements !== 'undefined') Achievements.check();
             $('feed').prepend(renderPost(post));
             $('feed-empty').hidden = true;
@@ -321,10 +320,11 @@ const Feed = (() => {
 
     /**
      * 이 화면의 게시판을 시작한다 (한 화면에 한 번)
-     * @param options.hideSpoilers 단계별 채팅방에서 스포글을 아예 뺄지
+     * @param base 게시판 API 경로 (채팅방 = /api/chat-rooms/{방 id}). 글 목록 · 쓰기는 {base}/posts
+     * @param options.hideSpoilers 단계 방에서 스포글을 아예 뺄지
      */
-    async function start(boardKey, options = {}) {
-        state.boardKey = String(boardKey);
+    async function start(base, options = {}) {
+        state.base = String(base);
         state.hideSpoilers = Boolean(options.hideSpoilers);
         await loadMore();
     }

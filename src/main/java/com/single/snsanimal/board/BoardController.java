@@ -1,6 +1,6 @@
 package com.single.snsanimal.board;
 
-import com.single.snsanimal.board.dto.BoardResponse;
+import com.single.snsanimal.board.dto.ChatThemeResponse;
 import com.single.snsanimal.board.dto.CommentPageResponse;
 import com.single.snsanimal.board.dto.CommentRequest;
 import com.single.snsanimal.board.dto.CommentResponse;
@@ -33,10 +33,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 게시판 (전체 게시판 + 1부 채팅방). 모두 ACTIVE 회원만 (SecurityConfig: /api/** 기본 규칙),
- * 1단계를 깬 회원만, 채팅방은 진행 단계에 따라 열린다 (BoardAccessPolicy, PLAN.md 6장).
+ * 게시판 (전체 게시판 + 테마의 채팅방). 모두 ACTIVE 회원만 (SecurityConfig: /api/** 기본 규칙).
+ * 전체 게시판은 1단계를 깬 회원만, 채팅방은 테마 종류 · 진행에 따라 열린다 (BoardAccessPolicy, PLAN.md 6장).
  */
-@Tag(name = "Board", description = "전체 게시판 · 1부 채팅방: 피드 · 글 · 댓글 · 좋아요")
+@Tag(name = "Board", description = "전체 게시판 · 채팅방: 피드 · 글 · 댓글 · 좋아요")
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -44,15 +44,40 @@ public class BoardController {
 
     private final BoardService boardService;
     private final CommentService commentService;
+    private final ChatRoomService chatRoomService;
 
-    // ---------- 게시판 ----------
+    // ---------- 채팅방 ----------
 
-    @Operation(summary = "내 게시판 목록", description = """
-            전체 게시판(ALL)이 맨 앞, 그다음 1부 채팅방: 들어간 적 있는 단계의 채팅방(STAGE, cleared = 내가 깼는지),
-            다 깬 부의 후기 채팅방(REVIEW). 튜토리얼에는 채팅방이 없다. BOARD_005 1단계 전""")
-    @GetMapping("/boards")
-    public List<BoardResponse> myBoards(@AuthenticationPrincipal AuthMember me) {
-        return boardService.myBoards(me.memberId());
+    @Operation(summary = "내 채팅방 목록", description = """
+            들어갈 수 있는 채팅방을 테마별로 (방탈출 목록 순서). 방탈출: 튜토리얼을 깬 뒤 들어간 적 있는 단계 방
+            (STAGE, cleared = 내가 깼는지) + 다 깬 부의 후기 방. 머더 미스터리: 사건을 끝냈으면 후기 방 (revealed = 진실 엔딩을 봤는지).
+            퍼즐: 다 깼으면 후기 방. 들어갈 방이 없으면 빈 목록""")
+    @GetMapping("/chat-rooms")
+    public List<ChatThemeResponse> myRooms(@AuthenticationPrincipal AuthMember me) {
+        return chatRoomService.myRooms(me.memberId());
+    }
+
+    @Operation(summary = "채팅방 피드", description = """
+            그 방에 들어갈 수 있는 사람만 (BOARD_001, 방탈출 방은 튜토리얼 전 BOARD_005). 최신순, 다음 묶음은 cursor = nextCursor.
+            size 기본 20, 최대 50. 단계 방: 진행 중에 쓰고 그 단계를 깬 사람의 글은 숨긴다 (본인에게만 hiddenFromOthers),
+            스포글은 그 단계를 못 깬 사람에게 masked, hideSpoilers = true 면 스포글을 뺀다.
+            머더 미스터리 후기 방: 글이 늘 스포 — 진실 엔딩을 본 사람과 쓴 사람에게만 바로 보이고 나머지는 masked""")
+    @GetMapping("/chat-rooms/{roomId}/posts")
+    public FeedResponse roomFeed(@AuthenticationPrincipal AuthMember me, @PathVariable Long roomId,
+                                 @RequestParam(required = false) Long cursor,
+                                 @RequestParam(required = false) Integer size,
+                                 @RequestParam(defaultValue = "false") boolean hideSpoilers) {
+        return boardService.feed(me.memberId(), BoardRef.of(chatRoomService.getRoom(roomId)), cursor, size, hideSpoilers);
+    }
+
+    @Operation(summary = "채팅방 글 쓰기", description = """
+            본문만, 500자까지. 단계 방: 그 단계를 이미 깼으면 자동으로 스포글, 진행 중인 사람의 글에는 그 방 정답으로
+            스포 필터 (BOARD_006). 후기 방: 필터 없음 (머더 미스터리 후기 방 글은 늘 스포)""")
+    @PostMapping("/chat-rooms/{roomId}/posts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PostResponse writeToRoom(@AuthenticationPrincipal AuthMember me, @PathVariable Long roomId,
+                                    @Valid @RequestBody PostRequest request) {
+        return boardService.write(me.memberId(), BoardRef.of(chatRoomService.getRoom(roomId)), null, request.getContent());
     }
 
     // ---------- 전체 게시판 ----------
@@ -76,77 +101,14 @@ public class BoardController {
         return boardService.write(me.memberId(), BoardRef.all(), request.getTitle(), request.getContent());
     }
 
-    // ---------- 1부 채팅방: 후기 채팅방 ----------
-
-    @Operation(summary = "후기 채팅방 피드", description = "그 부를 다 깬 사람만. 가리지 않는다")
-    @GetMapping("/boards/review/{partNo}/posts")
-    public FeedResponse reviewFeed(@AuthenticationPrincipal AuthMember me, @PathVariable Integer partNo,
-                                   @RequestParam(required = false) Long cursor,
-                                   @RequestParam(required = false) Integer size) {
-        return boardService.feed(me.memberId(), BoardRef.review(partNo), cursor, size, false);
-    }
-
-    @Operation(summary = "후기 채팅방 글 쓰기", description = "본문만, 500자까지. 스포 필터 없음")
-    @PostMapping("/boards/review/{partNo}/posts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse writeToReview(@AuthenticationPrincipal AuthMember me, @PathVariable Integer partNo,
-                                      @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.review(partNo), null, request.getContent());
-    }
-
-    // ---------- 머더 미스터리 사건 후기 방 ----------
-
-    @Operation(summary = "머더 미스터리 후기 방 피드", description = """
-            그 사건을 한 번이라도 끝낸 사람만 (방탈출 튜토리얼과 상관없이, 아니면 BOARD_ACCESS_DENIED).
-            글 · 댓글은 늘 스포 — 진실 엔딩을 본 사람과 쓴 사람에게만 바로 보이고 나머지는 masked""")
-    @GetMapping("/boards/mystery/{caseId}/posts")
-    public FeedResponse mysteryReviewFeed(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId,
-                                          @RequestParam(required = false) Long cursor,
-                                          @RequestParam(required = false) Integer size) {
-        return boardService.feed(me.memberId(), BoardRef.mystery(caseId), cursor, size, false);
-    }
-
-    @Operation(summary = "머더 미스터리 후기 방 글 쓰기", description = "본문만, 500자까지. 늘 스포 글 (스포 필터 없음)")
-    @PostMapping("/boards/mystery/{caseId}/posts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse writeToMysteryReview(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId,
-                                             @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.mystery(caseId), null, request.getContent());
-    }
-
-    // ---------- 1부 채팅방: 단계별 채팅방 ----------
-
-    @Operation(summary = "단계별 채팅방 피드", description = """
-            그 단계에 들어간 사람만 (진행 중이든 깼든). 최신순, 다음 묶음은 cursor = nextCursor. size 기본 20, 최대 50.
-            진행 중에 쓰고 그 단계를 깬 사람의 글은 숨긴다 (본인에게만 hiddenFromOthers 로 보인다).
-            스포글(깬 뒤에 쓴 글)은 그 단계를 못 깬 사람에게 masked = true. hideSpoilers = true 면 스포글을 뺀다""")
-    @GetMapping("/boards/{stageId}/posts")
-    public FeedResponse feed(@AuthenticationPrincipal AuthMember me,
-                             @PathVariable Long stageId,
-                             @RequestParam(required = false) Long cursor,
-                             @RequestParam(required = false) Integer size,
-                             @RequestParam(defaultValue = "false") boolean hideSpoilers) {
-        return boardService.feed(me.memberId(), BoardRef.stage(stageId), cursor, size, hideSpoilers);
-    }
-
     // ---------- 글 ----------
 
     @Operation(summary = "글 상세", description = """
             제목·본문·좋아요·댓글 수 + 조회수. 전체 게시판 글은 연 사람의 조회 기록을 남긴다
-            (한 사람당 한 번, 작성자 본인 제외). 1부 채팅방 글은 viewCount = 0. 숨겨진 글·못 들어가는 게시판 글은 BOARD_002·001""")
+            (한 사람당 한 번, 작성자 본인 제외). 채팅방 글은 viewCount = 0. 숨겨진 글·못 들어가는 게시판 글은 BOARD_002·001""")
     @GetMapping("/posts/{postId}")
     public PostDetailResponse detail(@AuthenticationPrincipal AuthMember me, @PathVariable Long postId) {
         return boardService.detail(me.memberId(), postId);
-    }
-
-    @Operation(summary = "단계별 채팅방 글 쓰기", description = """
-            본문만, 500자까지. 그 단계를 이미 깼으면 자동으로 스포글이 된다.
-            진행 중인 사람의 글에는 그 방 정답으로 스포 필터 (BOARD_006)""")
-    @PostMapping("/boards/{stageId}/posts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse write(@AuthenticationPrincipal AuthMember me, @PathVariable Long stageId,
-                              @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.stage(stageId), null, request.getContent());
     }
 
     @Operation(summary = "글 수정", description = "작성자 본인만. 전체 게시판 글은 제목도 같이 보낸다 (필수)")

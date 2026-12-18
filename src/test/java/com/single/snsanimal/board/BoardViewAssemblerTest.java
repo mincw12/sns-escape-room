@@ -49,6 +49,13 @@ class BoardViewAssemblerTest {
         return stage;
     }
 
+    /** 단계의 채팅방 (방 id = 100 + 단계 id) */
+    private static ChatRoom room(Stage stage) {
+        ChatRoom room = ChatRoom.stage(ChatRooms.theme(ChatRooms.ESCAPE_THEME), stage);
+        ReflectionTestUtils.setField(room, "id", 100 + stage.getId());
+        return room;
+    }
+
     private static Member member(long id) {
         Member member = Member.signup("user" + id, "user" + id + "@test.com", "hash", "user" + id);
         ReflectionTestUtils.setField(member, "id", id);
@@ -63,7 +70,7 @@ class BoardViewAssemblerTest {
     }
 
     private static Post post(long id, Member author, Stage board) {
-        Post post = board == null ? Post.writeToAllBoard(author, "제목", "글") : Post.writeToStage(board, author, "글", false);
+        Post post = board == null ? Post.writeToAllBoard(author, "제목", "글") : Post.writeToRoom(room(board), author, "글", false);
         ReflectionTestUtils.setField(post, "id", id);
         // 실제로는 저장할 때 JPA Auditing 이 채우는 값
         ReflectionTestUtils.setField(post, "createdAt", NOW);
@@ -90,7 +97,7 @@ class BoardViewAssemblerTest {
         PostResponse response = assembler().post(post(10, author, ox), 2L);
 
         assertThat(response.getAuthor().getStageNo()).isEqualTo(2);
-        assertThat(response.getStageId()).isEqualTo(2L);
+        assertThat(response.getRoomId()).isEqualTo(102L);
     }
 
     @Test
@@ -132,7 +139,7 @@ class BoardViewAssemblerTest {
 
         PostResponse response = assembler().post(post(10, author, null), 2L);
 
-        assertThat(response.getStageId()).isNull();
+        assertThat(response.getRoomId()).isNull();
         assertThat(response.getAuthor().getStageNo()).isEqualTo(1);
     }
 
@@ -166,7 +173,7 @@ class BoardViewAssemblerTest {
     // ---------- 스포글 가림 · 숨김 표시 (PLAN.md 6-2, 5-5) ----------
 
     private static Post spoilerPost(long id, Member author, Stage board) {
-        Post post = Post.writeToStage(board, author, "깬 사람의 글", true);
+        Post post = Post.writeToRoom(room(board), author, "깬 사람의 글", true);
         ReflectionTestUtils.setField(post, "id", id);
         ReflectionTestUtils.setField(post, "createdAt", NOW);
         return post;
@@ -194,11 +201,11 @@ class BoardViewAssemblerTest {
     @Test
     void 머더_미스터리_후기_방_글은_진실_엔딩을_본_사람과_쓴_사람에게만_보이고_나머지는_가린다() {
         Member author = member(1);
-        Post post = Post.writeToMysteryReview(9L, author, "범인은…");
+        Post post = Post.writeToRoom(ChatRooms.mysteryReview(), author, "범인은…", true);
         ReflectionTestUtils.setField(post, "id", 20L);
         ReflectionTestUtils.setField(post, "createdAt", NOW);
-        given(accessPolicy.hasSeenTruth(2L, 9L)).willReturn(false); // 증거 부족만 본 사람
-        given(accessPolicy.hasSeenTruth(3L, 9L)).willReturn(true);  // 진실을 본 사람
+        given(accessPolicy.hasSeenTruth(2L, ChatRooms.mysteryReview())).willReturn(false); // 증거 부족만 본 사람
+        given(accessPolicy.hasSeenTruth(3L, ChatRooms.mysteryReview())).willReturn(true);  // 진실을 본 사람
 
         assertThat(assembler().post(post, 2L).getMasked()).isTrue();
         assertThat(assembler().post(post, 3L).getMasked()).isFalse();

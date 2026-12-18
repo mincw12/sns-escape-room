@@ -2,6 +2,11 @@ package com.single.snsanimal.web;
 
 import com.single.snsanimal.auth.RecoveryQuestion;
 import com.single.snsanimal.member.dto.SignupRequest;
+import com.single.snsanimal.mystery.MysteryCase;
+import com.single.snsanimal.mystery.MysteryCaseRepository;
+import com.single.snsanimal.puzzle.PuzzleSet;
+import com.single.snsanimal.puzzle.PuzzleSetRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,7 +18,11 @@ import org.springframework.web.bind.annotation.PathVariable;
  * (@RestController 는 JSON 을, @Controller 는 templates/{이름}.html 을 돌려준다)
  */
 @Controller
+@RequiredArgsConstructor
 public class PageController {
+
+    private final MysteryCaseRepository mysteryCaseRepository;
+    private final PuzzleSetRepository puzzleSetRepository;
 
     /** 첫 화면 = 전체 게시판. 로그인 여부는 화면의 JS 가 판단한다 (로그인 전이면 /login 으로 보낸다) */
     @GetMapping("/")
@@ -50,13 +59,12 @@ public class PageController {
     }
 
     /**
-     * 머더 미스터리 사건 후기 방 (리뷰 P3-01): 그 사건을 끝낸 사람만 (API 가 막는다). 글은 진실 엔딩을 본 사람에게만 바로 보인다.
-     * 피드는 1부 채팅방과 같은 feed.js (게시판 키 mystery/{caseId})
+     * 머더 미스터리 사건 후기 방: 채팅방 화면의 그 테마로 보낸다 (V24 부터 후기 방도 채팅방, PLAN.md 6-2).
+     * 엔딩 화면 · 방탈출 목록의 '후기 방' 링크가 여기로 온다. 없는 사건이면 채팅방 첫 화면
      */
     @GetMapping("/mystery/{caseId}/review")
-    public String mysteryReview(@PathVariable Long caseId, Model model) {
-        model.addAttribute("caseId", caseId);
-        return "mystery-review";
+    public String mysteryReview(@PathVariable Long caseId) {
+        return chatOfTheme(mysteryCaseRepository.findById(caseId).map(MysteryCase::getThemeId).orElse(null));
     }
 
     /**
@@ -69,7 +77,20 @@ public class PageController {
         return "puzzle";
     }
 
-    /** 1부 채팅방: 단계별 채팅방 + 후기 채팅방 (?room=stage-{id} / review-{부}). 로그인·1단계 여부는 JS 가 판단 */
+    /** 퍼즐 후기 방: 채팅방 화면의 그 테마로 보낸다 (클리어 화면의 '후기 방'). 없는 묶음이면 채팅방 첫 화면 */
+    @GetMapping("/puzzle/{setId}/review")
+    public String puzzleReview(@PathVariable Long setId) {
+        return chatOfTheme(puzzleSetRepository.findById(setId).map(PuzzleSet::getThemeId).orElse(null));
+    }
+
+    private static String chatOfTheme(Long themeId) {
+        return themeId == null ? "redirect:/chat" : "redirect:/chat?theme=" + themeId;
+    }
+
+    /**
+     * 채팅방 (PLAN.md 6-2): 들어갈 수 있는 방을 테마별로. ?room={방 id} 또는 ?theme={테마 id}[&review={부}] 로 고른다.
+     * 로그인 여부 · 들어갈 수 있는 방은 JS 가 /api/chat-rooms 로 본다
+     */
     @GetMapping("/chat")
     public String chat() {
         return "chat";

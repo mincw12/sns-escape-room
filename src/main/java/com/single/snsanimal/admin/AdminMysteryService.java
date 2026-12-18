@@ -10,6 +10,7 @@ import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.OptionInput;
 import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.QuestionInput;
 import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.StageInput;
 import com.single.snsanimal.admin.dto.AdminMysteryContentResponse;
+import com.single.snsanimal.board.ChatRoomService;
 import com.single.snsanimal.escape.EscapeTheme;
 import com.single.snsanimal.escape.EscapeThemeRepository;
 import com.single.snsanimal.escape.ThemeKind;
@@ -68,6 +69,7 @@ public class AdminMysteryService {
     private final MysteryDialogueRepository dialogueRepository;
     private final MysteryEndingRepository endingRepository;
     private final JdbcTemplate jdbc;
+    private final ChatRoomService chatRoomService;
 
     // ---------------------------------------------------------------- 넣기
 
@@ -85,6 +87,7 @@ public class AdminMysteryService {
         if (mysteryCase == null) {
             mysteryCase = caseRepository.save(MysteryCase.of(themeId, request.getTitle().strip(), request.getIntro().strip(),
                     request.getReporterName().strip(), request.getNothingLine().strip(), false));
+            chatRoomService.ensureThemeReviewRoom(themeId); // 사건 후기 방 (V24)
         } else {
             if (mysteryCase.isReleased()) {
                 throw new BusinessException(ErrorCode.MYSTERY_RELEASED);

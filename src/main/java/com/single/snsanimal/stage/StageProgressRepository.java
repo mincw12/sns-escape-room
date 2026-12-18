@@ -15,7 +15,7 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
     /** 지금 그 방을 진행 중인지 (게시판 접근 제어, 탈출한 글쓴이의 글 숨김) */
     boolean existsByMemberIdAndStageIdAndStatus(Long memberId, Long stageId, StageProgressStatus status);
 
-    /** 튜토리얼(1단계)을 깼는지 = SNS(전체 게시판·1부 채팅방)가 열렸는지 (PLAN.md 5-4-1) */
+    /** 튜토리얼(1단계)을 깼는지 = SNS(전체 게시판·방탈출 채팅방)가 열렸는지 (PLAN.md 5-4-1) */
     @Query("""
             select count(sp) > 0 from StageProgress sp
             where sp.member.id = :memberId
@@ -42,7 +42,7 @@ public interface StageProgressRepository extends JpaRepository<StageProgress, Lo
             """)
     boolean hasClearedPart(@Param("memberId") Long memberId, @Param("partNo") int partNo);
 
-    /** 내 진행 기록 전부 (부, 단계 순). 1부 채팅방 목록용 */
+    /** 내 진행 기록 전부 (부, 단계 순). 채팅방 목록용 */
     @Query("""
             select sp from StageProgress sp join fetch sp.stage s
             where sp.member.id = :memberId

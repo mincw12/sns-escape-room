@@ -2,36 +2,36 @@ package com.single.snsanimal.board;
 
 /**
  * 어느 게시판인지 (PLAN.md 6장).
- * - ALL     : 전체 게시판 (1단계를 깬 회원 누구나)
- * - STAGE   : 1부 채팅방의 단계별 채팅방 (stageId). 그 단계에 들어간 사람만
- * - REVIEW  : 1부 채팅방의 후기 채팅방 (partNo). 그 부를 다 깬 사람만
- * - MYSTERY : 머더 미스터리 사건 후기 방 (caseId). 그 사건을 한 번이라도 끝낸 사람만 (튜토리얼과 상관없이)
+ * - 전체 게시판 : room = null (1단계를 깬 회원 누구나)
+ * - 채팅방      : room = 테마의 채팅방 (단계 방 · 후기 방). 누가 들어가는지는 테마 종류로 정한다 (BoardAccessPolicy)
  */
-public record BoardRef(Type type, Long stageId, Integer partNo, Long caseId) {
+public record BoardRef(ChatRoom room) {
 
-    public enum Type { ALL, STAGE, REVIEW, MYSTERY }
+    private static final BoardRef ALL = new BoardRef(null);
 
     public static BoardRef all() {
-        return new BoardRef(Type.ALL, null, null, null);
+        return ALL;
     }
 
-    public static BoardRef stage(Long stageId) {
-        return new BoardRef(Type.STAGE, stageId, null, null);
+    public static BoardRef of(ChatRoom room) {
+        return room == null ? ALL : new BoardRef(room);
     }
 
-    public static BoardRef review(Integer partNo) {
-        return new BoardRef(Type.REVIEW, null, partNo, null);
+    public boolean isAll() {
+        return room == null;
     }
 
-    public static BoardRef mystery(Long caseId) {
-        return new BoardRef(Type.MYSTERY, null, null, caseId);
-    }
-
+    /** 방탈출 단계 방인지 (진행 중 글 숨김 · 깬 뒤 스포글 규칙) */
     public boolean isStage() {
-        return type == Type.STAGE;
+        return room != null && room.isStage();
     }
 
-    public boolean isMystery() {
-        return type == Type.MYSTERY;
+    public boolean isMysteryReview() {
+        return room != null && room.isMysteryReview();
+    }
+
+    /** 단계 방의 단계 id. 아니면 null */
+    public Long stageId() {
+        return isStage() ? room.getStageId() : null;
     }
 }

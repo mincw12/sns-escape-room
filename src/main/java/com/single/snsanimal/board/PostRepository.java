@@ -16,16 +16,15 @@ import java.util.Optional;
 public interface PostRepository extends JpaRepository<Post, Long> {
 
     /**
-     * 단계별 채팅방 피드 (PLAN.md 5-5, 6-2). 보이는 글 =
+     * 단계 방 피드 (PLAN.md 5-5, 6-2). 보이는 글 =
      *   스포글(깬 뒤에 쓴 글) 이거나, 작성자가 아직 그 단계를 진행 중이거나, 내 글 (숨김 표시와 함께 본인만)
-     * 숨김 여부를 저장하지 않고 작성자의 진행 상태와 조인해서 거른다.
-     * 조인 경로 (member_id, stage_id) 는 post 의 복합 FK 와 같고, stage_progress 의 UNIQUE 인덱스를 탄다.
+     * 숨김 여부를 저장하지 않고 작성자의 진행 상태와 조인해서 거른다 (stage_progress 의 UNIQUE (member, stage) 인덱스).
      * hideSpoilers = true 면 스포글을 아예 뺀다 ('스포글 숨기기' 버튼).
      */
     @Query("""
             select p from Post p join fetch p.member
-            join StageProgress sp on sp.member = p.member and sp.stage = p.stage
-            where p.stage.id = :stageId and p.deletedAt is null
+            join StageProgress sp on sp.member = p.member and sp.stage.id = :stageId
+            where p.room.id = :roomId and p.deletedAt is null
               and (p.spoiler = true
                    or sp.status = com.single.snsanimal.stage.StageProgressStatus.IN_PROGRESS
                    or p.member.id = :viewerId)
@@ -33,34 +32,25 @@ public interface PostRepository extends JpaRepository<Post, Long> {
               and (:cursor is null or p.id < :cursor)
             order by p.id desc
             """)
-    List<Post> findStageFeed(@Param("stageId") Long stageId, @Param("viewerId") Long viewerId,
+    List<Post> findStageFeed(@Param("roomId") Long roomId, @Param("stageId") Long stageId, @Param("viewerId") Long viewerId,
                              @Param("hideSpoilers") boolean hideSpoilers, @Param("cursor") Long cursor, Limit limit);
 
-    /** 후기 채팅방 피드. 그 부를 다 깬 사람만 들어오므로 가리지 않는다 */
+    /** 후기 방 피드. 그 테마(부)를 끝낸 사람만 들어온다. 가림은 BoardViewAssembler 가 정한다 (머더 미스터리) */
     @Query("""
             select p from Post p join fetch p.member
-            where p.reviewPartNo = :partNo and p.deletedAt is null
+            where p.room.id = :roomId and p.deletedAt is null
               and (:cursor is null or p.id < :cursor)
             order by p.id desc
             """)
-    List<Post> findReviewFeed(@Param("partNo") Integer partNo, @Param("cursor") Long cursor, Limit limit);
-
-    /** 머더 미스터리 사건 후기 방 피드 (가림은 BoardViewAssembler 가 진실 엔딩을 본 사람인지로 정한다) */
-    @Query("""
-            select p from Post p join fetch p.member
-            where p.reviewCaseId = :caseId and p.deletedAt is null
-              and (:cursor is null or p.id < :cursor)
-            order by p.id desc
-            """)
-    List<Post> findMysteryReviewFeed(@Param("caseId") Long caseId, @Param("cursor") Long cursor, Limit limit);
+    List<Post> findReviewFeed(@Param("roomId") Long roomId, @Param("cursor") Long cursor, Limit limit);
 
     /**
      * 전체 게시판 피드. 위 쿼리에 null 을 넘기면 "= NULL" 이 되어 항상 거짓이므로 따로 둔다.
-     * 같은 인덱스 (stage_id, id) 를 탄다.
+     * 같은 인덱스 (room_id, id) 를 탄다.
      */
     @Query("""
             select p from Post p join fetch p.member
-            where p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null and p.deletedAt is null
+            where p.room is null and p.deletedAt is null
               and (:cursor is null or p.id < :cursor)
             order by p.id desc
             """)
@@ -73,11 +63,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
      */
     @Query(value = """
             select p from Post p join fetch p.member
-            where p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null and p.deletedAt is null
+            where p.room is null and p.deletedAt is null
             order by p.id desc
             """, countQuery = """
             select count(p) from Post p
-            where p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null and p.deletedAt is null
+            where p.room is null and p.deletedAt is null
             """)
     org.springframework.data.domain.Page<Post> findAllBoardPage(org.springframework.data.domain.Pageable pageable);
 
@@ -87,24 +77,22 @@ public interface PostRepository extends JpaRepository<Post, Long> {
      * pattern = 본문·제목 검색 (부르는 쪽이 %, _ 를 이스케이프하고 앞뒤에 % 를 붙임, null = 전부)
      */
     @Query(value = """
-            select p from Post p join fetch p.member m left join fetch p.stage
+            select p from Post p join fetch p.member m left join fetch p.room r left join fetch r.theme left join fetch r.stage
             where p.deletedAt is null
               and (:kind is null
-                   or (:kind = 'ALL' and p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null)
-                   or (:kind = 'STAGE' and p.stage is not null)
-                   or (:kind = 'REVIEW' and p.reviewPartNo is not null)
-                   or (:kind = 'MYSTERY' and p.reviewCaseId is not null))
+                   or (:kind = 'ALL' and p.room is null)
+                   or (:kind = 'STAGE' and r.kind = com.single.snsanimal.board.ChatRoomKind.STAGE)
+                   or (:kind = 'REVIEW' and r.kind = com.single.snsanimal.board.ChatRoomKind.REVIEW))
               and (:memberId is null or m.id = :memberId)
               and (:pattern is null or p.content like :pattern escape '\\' or p.title like :pattern escape '\\')
             order by p.id desc
             """, countQuery = """
-            select count(p) from Post p
+            select count(p) from Post p left join p.room r
             where p.deletedAt is null
               and (:kind is null
-                   or (:kind = 'ALL' and p.stage is null and p.reviewPartNo is null and p.reviewCaseId is null)
-                   or (:kind = 'STAGE' and p.stage is not null)
-                   or (:kind = 'REVIEW' and p.reviewPartNo is not null)
-                   or (:kind = 'MYSTERY' and p.reviewCaseId is not null))
+                   or (:kind = 'ALL' and p.room is null)
+                   or (:kind = 'STAGE' and r.kind = com.single.snsanimal.board.ChatRoomKind.STAGE)
+                   or (:kind = 'REVIEW' and r.kind = com.single.snsanimal.board.ChatRoomKind.REVIEW))
               and (:memberId is null or p.member.id = :memberId)
               and (:pattern is null or p.content like :pattern escape '\\' or p.title like :pattern escape '\\')
             """)

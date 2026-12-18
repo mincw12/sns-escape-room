@@ -2,7 +2,6 @@ package com.single.snsanimal.board;
 
 import com.single.snsanimal.member.MemberSanctionRepository;
 import com.single.snsanimal.member.SanctionPolicy;
-import com.single.snsanimal.board.dto.BoardResponse;
 import com.single.snsanimal.board.dto.FeedResponse;
 import com.single.snsanimal.board.dto.PostResponse;
 import com.single.snsanimal.global.error.BusinessException;
@@ -12,13 +11,9 @@ import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
 import com.single.snsanimal.member.MemberRole;
 import com.single.snsanimal.member.MemberStatus;
-import com.single.snsanimal.stage.Stage;
 import com.single.snsanimal.stage.StageAnswerRepository;
-import com.single.snsanimal.stage.StageProgress;
 import com.single.snsanimal.stage.StageProgressRepository;
 import com.single.snsanimal.stage.StageProgressStatus;
-import com.single.snsanimal.stage.StageRepository;
-import com.single.snsanimal.stage.StageType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,9 +62,10 @@ class BoardServiceTest {
     @Mock PostLikeRepository postLikeRepository;
     @Mock PostViewRepository postViewRepository;
     @Mock MemberRepository memberRepository;
-    @Mock StageRepository stageRepository;
     @Mock StageProgressRepository stageProgressRepository;
     @Mock com.single.snsanimal.mystery.PlaySessionRepository playSessionRepository;
+    @Mock com.single.snsanimal.mystery.MysteryCaseRepository mysteryCaseRepository;
+    @Mock ChatRoomRepository chatRoomRepository;
     @Mock BoardViewAssembler assembler;
     @Mock StageAnswerRepository stageAnswerRepository;
     @Mock MemberSanctionRepository memberSanctionRepository;
@@ -79,8 +75,8 @@ class BoardServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
-        boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository, stageRepository,
-                stageProgressRepository, new BoardAccessPolicy(stageProgressRepository, playSessionRepository),
+        boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository,
+                new BoardAccessPolicy(stageProgressRepository, playSessionRepository, mysteryCaseRepository, chatRoomRepository),
                 new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
                 assembler, clock, events);
         // 기본: 나와 OTHER 모두 1단계를 깼고, ROOM 단계를 진행 중이다. 그 밖의 (회원, 단계) 는 들어간 적 없다
@@ -92,6 +88,9 @@ class BoardServiceTest {
         lenient().when(stageProgressRepository.existsByMemberIdAndStageIdAndStatus(OTHER, ROOM, StageProgressStatus.IN_PROGRESS))
                 .thenReturn(true);
         lenient().when(postRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        com.single.snsanimal.mystery.MysteryCase mysteryCase = BeanUtils.instantiateClass(com.single.snsanimal.mystery.MysteryCase.class);
+        ReflectionTestUtils.setField(mysteryCase, "id", 9L);
+        lenient().when(mysteryCaseRepository.findByThemeId(ChatRooms.MYSTERY_THEME)).thenReturn(Optional.of(mysteryCase));
     }
 
     private void givenICleared(long stageId) {
@@ -106,25 +105,12 @@ class BoardServiceTest {
         return member;
     }
 
-    private static Stage stage(long id, StageType type) {
-        Stage stage = BeanUtils.instantiateClass(Stage.class);
-        ReflectionTestUtils.setField(stage, "id", id);
-        ReflectionTestUtils.setField(stage, "stageNo", (int) id);
-        ReflectionTestUtils.setField(stage, "partNo", 1);
-        ReflectionTestUtils.setField(stage, "stageType", type);
-        return stage;
-    }
-
-    private static Stage stage(long id) {
-        return stage(id, StageType.PUZZLE);
-    }
-
     private static Post post(long id, long authorId, long stageId) {
         return post(id, authorId, stageId, false);
     }
 
     private static Post post(long id, long authorId, long stageId, boolean spoiler) {
-        Post post = Post.writeToStage(stage(stageId), member(authorId), "글 " + id, spoiler);
+        Post post = Post.writeToRoom(ChatRooms.stage(stageId), member(authorId), "글 " + id, spoiler);
         ReflectionTestUtils.setField(post, "id", id);
         return post;
     }
@@ -133,12 +119,6 @@ class BoardServiceTest {
         Post post = Post.writeToAllBoard(member(authorId), "제목 " + id, "전체 글 " + id);
         ReflectionTestUtils.setField(post, "id", id);
         return post;
-    }
-
-    private static StageProgress progress(Stage stage, StageProgressStatus status) {
-        StageProgress progress = StageProgress.start(member(ME), stage, NOW);
-        ReflectionTestUtils.setField(progress, "status", status);
-        return progress;
     }
 
     private void assertError(Runnable action, ErrorCode expected) {
@@ -160,49 +140,21 @@ class BoardServiceTest {
         given(stageProgressRepository.hasClearedTutorial(ME)).willReturn(false);
 
         assertError(() -> boardService.feed(ME, BoardRef.all(), null, null, false), ErrorCode.SNS_LOCKED);
-        assertError(() -> boardService.feed(ME, BoardRef.stage(ROOM), null, null, false), ErrorCode.SNS_LOCKED);
-        assertError(() -> boardService.myBoards(ME), ErrorCode.SNS_LOCKED);
-    }
-
-    // ---------- 게시판 목록 (1부 채팅방) ----------
-
-    @Test
-    void 게시판_목록은_전체_게시판_다음에_들어간_단계의_채팅방이고_튜토리얼은_없다() {
-        given(stageProgressRepository.findAllWithStageByMemberId(ME)).willReturn(List.of(
-                progress(stage(1, StageType.TUTORIAL), StageProgressStatus.ESCAPED),
-                progress(stage(2, StageType.TURTLE_SOUP), StageProgressStatus.ESCAPED),
-                progress(stage(3), StageProgressStatus.IN_PROGRESS)));
-
-        List<BoardResponse> boards = boardService.myBoards(ME);
-
-        assertThat(boards).extracting(BoardResponse::getType).containsExactly("ALL", "STAGE", "STAGE");
-        assertThat(boards.get(1).getStage().getStageNo()).isEqualTo(2);
-        assertThat(boards.get(1).getCleared()).isTrue();
-        assertThat(boards.get(2).getCleared()).isFalse();
-    }
-
-    @Test
-    void 부를_다_깨면_후기_채팅방이_열린다() {
-        given(stageProgressRepository.findAllWithStageByMemberId(ME)).willReturn(List.of(
-                progress(stage(1, StageType.TUTORIAL), StageProgressStatus.ESCAPED),
-                progress(stage(7, StageType.FINALE), StageProgressStatus.ESCAPED)));
-        given(stageProgressRepository.hasClearedPart(ME, 1)).willReturn(true);
-
-        assertThat(boardService.myBoards(ME)).extracting(BoardResponse::getType).containsExactly("ALL", "STAGE", "REVIEW");
+        assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, null, false), ErrorCode.SNS_LOCKED);
     }
 
     // ---------- 채팅방 접근 제어 ----------
 
     @Test
     void 아직_못_간_단계의_채팅방은_피드도_글쓰기도_막힌다() {
-        assertError(() -> boardService.feed(ME, BoardRef.stage(LATER_ROOM), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
-        assertError(() -> boardService.write(ME, BoardRef.stage(LATER_ROOM), null, "안녕"), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.stage(LATER_ROOM)), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.write(ME, BoardRef.of(ChatRooms.stage(LATER_ROOM)), null, "안녕"), ErrorCode.BOARD_ACCESS_DENIED);
         verify(postRepository, never()).save(any());
     }
 
     @Test
     void 부를_다_깨지_않으면_후기_채팅방에_들어갈_수_없다() {
-        assertError(() -> boardService.feed(ME, BoardRef.review(1), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.partReview(1)), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
     }
 
     @Test
@@ -250,7 +202,7 @@ class BoardServiceTest {
     void 깬_단계의_채팅방에_쓴_글은_자동으로_스포글이고_스포_필터를_걸지_않는다() {
         givenICleared(ROOM);
 
-        boardService.write(ME, BoardRef.stage(ROOM), null, "정답은 등불이었어요");
+        boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, "정답은 등불이었어요");
 
         assertThat(savedPost().isSpoiler()).isTrue();
         verify(stageAnswerRepository, never()).findAnswersByStageId(anyLong());
@@ -260,20 +212,20 @@ class BoardServiceTest {
     void 진행_중인_사람의_글은_스포글이_아니고_그_방_정답으로_막는다() {
         given(stageAnswerRepository.findAnswersByStageId(ROOM)).willReturn(List.of("등불"));
 
-        assertError(() -> boardService.write(ME, BoardRef.stage(ROOM), null, "ㄷㅂ 아닐까?"), ErrorCode.SPOILER_BLOCKED);
-        boardService.write(ME, BoardRef.stage(ROOM), null, "버스일까?");
+        assertError(() -> boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, "ㄷㅂ 아닐까?"), ErrorCode.SPOILER_BLOCKED);
+        boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, "버스일까?");
 
         assertThat(savedPost().isSpoiler()).isFalse();
     }
 
     @Test
     void 스포글_숨기기를_켜면_피드_쿼리에_넘긴다() {
-        given(postRepository.findStageFeed(ROOM, ME, true, null, Limit.of(21))).willReturn(List.of());
+        given(postRepository.findStageFeed(ChatRooms.stage(ROOM).getId(), ROOM, ME, true, null, Limit.of(21))).willReturn(List.of());
         given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
-        boardService.feed(ME, BoardRef.stage(ROOM), null, 20, true);
+        boardService.feed(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, 20, true);
 
-        verify(postRepository).findStageFeed(ROOM, ME, true, null, Limit.of(21));
+        verify(postRepository).findStageFeed(ChatRooms.stage(ROOM).getId(), ROOM, ME, true, null, Limit.of(21));
         verify(assembler).posts(any(), eq(ME), eq(true)); // 댓글 수에서도 스포 댓글을 뺀다
     }
 
@@ -291,9 +243,10 @@ class BoardServiceTest {
     void 후기_채팅방은_스포_필터_없이_쓴다() {
         given(stageProgressRepository.hasClearedPart(ME, 1)).willReturn(true);
 
-        boardService.write(ME, BoardRef.review(1), null, "등불이었다니!");
+        boardService.write(ME, BoardRef.of(ChatRooms.partReview(1)), null, "등불이었다니!");
 
-        assertThat(savedPost().getReviewPartNo()).isEqualTo(1);
+        assertThat(savedPost().getRoom()).isSameAs(ChatRooms.partReview(1));
+        assertThat(savedPost().isSpoiler()).isFalse();
         verify(stageAnswerRepository, never()).findAllAnswers();
     }
 
@@ -304,22 +257,43 @@ class BoardServiceTest {
         given(playSessionRepository.existsByMemberIdAndCaseIdAndStatus(ME, 9L,
                 com.single.snsanimal.mystery.SessionStatus.FINISHED)).willReturn(true);
 
-        boardService.feed(ME, BoardRef.mystery(9L), null, null, false);
-        boardService.write(ME, BoardRef.mystery(9L), null, "범인 이야기");
+        boardService.feed(ME, BoardRef.of(ChatRooms.mysteryReview()), null, null, false);
+        boardService.write(ME, BoardRef.of(ChatRooms.mysteryReview()), null, "범인 이야기");
 
         Post saved = savedPost();
-        assertThat(saved.getReviewCaseId()).isEqualTo(9L);
+        assertThat(saved.getRoom()).isSameAs(ChatRooms.mysteryReview());
         assertThat(saved.isSpoiler()).isTrue();
         assertThat(saved.isAllBoard()).isFalse();
-        assertThat(saved.boardRef()).isEqualTo(BoardRef.mystery(9L));
+        assertThat(saved.boardRef()).isEqualTo(BoardRef.of(ChatRooms.mysteryReview()));
         verify(stageAnswerRepository, never()).findAllAnswers(); // 스포 필터 없음
         verify(stageProgressRepository, never()).hasClearedTutorial(ME); // 방탈출 튜토리얼은 보지 않는다
     }
 
     @Test
     void 사건을_끝내지_않았으면_후기_방에_못_들어간다() {
-        assertError(() -> boardService.feed(ME, BoardRef.mystery(9L), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
-        assertError(() -> boardService.write(ME, BoardRef.mystery(9L), null, "글"), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.mysteryReview()), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
+        assertError(() -> boardService.write(ME, BoardRef.of(ChatRooms.mysteryReview()), null, "글"), ErrorCode.BOARD_ACCESS_DENIED);
+    }
+
+    // ---------- 퍼즐 후기 방 ----------
+
+    @Test
+    void 퍼즐을_다_깬_사람은_튜토리얼과_상관없이_후기_방에_쓰고_글은_스포가_아니다() {
+        given(chatRoomRepository.hasClearedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+
+        boardService.write(ME, BoardRef.of(ChatRooms.puzzleReview()), null, "문양이 숫자였다니");
+
+        Post saved = savedPost();
+        assertThat(saved.getRoom()).isSameAs(ChatRooms.puzzleReview());
+        assertThat(saved.isSpoiler()).isFalse();
+        verify(stageAnswerRepository, never()).findAllAnswers();
+        verify(stageProgressRepository, never()).hasClearedTutorial(ME);
+    }
+
+    @Test
+    void 퍼즐을_다_깨지_않았으면_후기_방에_못_들어간다() {
+        assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.puzzleReview()), null, null, false),
+                ErrorCode.BOARD_ACCESS_DENIED);
     }
 
     // ---------- 전체 게시판 ----------
@@ -353,7 +327,7 @@ class BoardServiceTest {
 
     @Test
     void 채팅방_글은_제목을_보내도_저장하지_않는다() {
-        boardService.write(ME, BoardRef.stage(ROOM), "제목", "본문");
+        boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), "제목", "본문");
 
         assertThat(savedPost().getTitle()).isNull();
     }
@@ -425,10 +399,10 @@ class BoardServiceTest {
     void 피드는_size_보다_하나_더_읽어서_다음_묶음_여부를_판단한다() {
         List<Post> found = LongStream.rangeClosed(1, 21).map(i -> 100 - i)
                 .mapToObj(id -> post(id, OTHER, ROOM)).toList(); // 99 ~ 79, 21개
-        given(postRepository.findStageFeed(ROOM, ME, false, null, Limit.of(21))).willReturn(found);
+        given(postRepository.findStageFeed(ChatRooms.stage(ROOM).getId(), ROOM, ME, false, null, Limit.of(21))).willReturn(found);
         given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
-        FeedResponse feed = boardService.feed(ME, BoardRef.stage(ROOM), null, 20, false);
+        FeedResponse feed = boardService.feed(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, 20, false);
 
         assertThat(feed.getHasNext()).isTrue();
         assertThat(feed.getNextCursor()).isEqualTo(80L); // 20번째 글 id → 다음 요청은 id < 80
@@ -436,10 +410,10 @@ class BoardServiceTest {
 
     @Test
     void 마지막_묶음이면_다음_커서가_없다() {
-        given(postRepository.findStageFeed(ROOM, ME, false, 80L, Limit.of(21))).willReturn(List.of(post(79, OTHER, ROOM)));
+        given(postRepository.findStageFeed(ChatRooms.stage(ROOM).getId(), ROOM, ME, false, 80L, Limit.of(21))).willReturn(List.of(post(79, OTHER, ROOM)));
         given(assembler.posts(any(), eq(ME), anyBoolean())).willReturn(List.of());
 
-        FeedResponse feed = boardService.feed(ME, BoardRef.stage(ROOM), 80L, 20, false);
+        FeedResponse feed = boardService.feed(ME, BoardRef.of(ChatRooms.stage(ROOM)), 80L, 20, false);
 
         assertThat(feed.getHasNext()).isFalse();
         assertThat(feed.getNextCursor()).isNull();
@@ -528,7 +502,7 @@ class BoardServiceTest {
 
     @Test
     void 글을_쓰면_글_이벤트를_알린다() {
-        boardService.write(ME, BoardRef.stage(ROOM), null, "안녕");
+        boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, "안녕");
 
         verify(events).publishEvent(new PostWrittenEvent(ME, NOW));
     }

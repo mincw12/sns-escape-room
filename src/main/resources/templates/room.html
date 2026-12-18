@@ -8,7 +8,7 @@
 <div th:replace="~{fragments/layout :: header(${preview} ? 'admin' : 'room')}"></div>
 
 <!--
-    방탈출: 지금 있는 방. PLAN.md 5-4-1. 방은 'N단계'로만 부른다. 게시판은 없다 (대화는 1부 채팅방, MVP 5).
+    방탈출: 지금 있는 방. PLAN.md 5-4-1. 방은 'N단계'로만 부른다. 게시판은 없다 (대화는 채팅방, MVP 5).
     단계 종류에 따라 붙는 것:
       1 튜토리얼     : 뮤즈와의 대화(자동완성 대본). 대화를 끝내야 정답칸이 열린다
       2·4·6 바다거북 스프 : 예/아니오 질문과 질문·답 목록
@@ -152,8 +152,8 @@
             <p class="board-desc">이야기의 다음 부분은 준비 중이에요. 후기 채팅방이 열렸어요.</p>
         </section>
 
-        <!-- 방탈출 밑: 1부 채팅방으로 (1단계를 깬 뒤에만 보인다) -->
-        <a class="btn btn-secondary btn-link-block room-chat-link" th:href="@{/chat}" id="room-chat-link" hidden>🗨️ 1부 채팅방에서 이야기하기</a>
+        <!-- 방탈출 밑: 채팅방으로 (1단계를 깬 뒤에만 보인다) -->
+        <a class="btn btn-secondary btn-link-block room-chat-link" th:href="@{/chat}" id="room-chat-link" hidden>🗨️ 채팅방에서 이야기하기</a>
     </div>
 </main>
 

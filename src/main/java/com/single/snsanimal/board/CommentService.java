@@ -67,7 +67,7 @@ public class CommentService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         String text = content.strip();
         // 머더 미스터리 후기 방의 댓글은 늘 스포 (진실 엔딩을 본 사람에게만 바로 보인다)
-        boolean spoiler = post.boardRef().isMystery()
+        boolean spoiler = post.boardRef().isMysteryReview()
                 || (post.boardRef().isStage() && accessPolicy.hasCleared(memberId, post.getBoardStageId()));
         if (!spoiler) {
             boardService.assertNoSpoiler(post, text);

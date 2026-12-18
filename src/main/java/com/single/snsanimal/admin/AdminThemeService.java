@@ -8,6 +8,7 @@ import com.single.snsanimal.admin.dto.AdminThemePartRequest;
 import com.single.snsanimal.admin.dto.AdminThemePartResponse;
 import com.single.snsanimal.admin.dto.AdminThemeRequest;
 import com.single.snsanimal.admin.dto.AdminThemeResponse;
+import com.single.snsanimal.board.ChatRoomService;
 import com.single.snsanimal.escape.EscapeTheme;
 import com.single.snsanimal.escape.EscapeThemeRepository;
 import com.single.snsanimal.escape.ThemePart;
@@ -42,6 +43,7 @@ public class AdminThemeService {
     private final JdbcTemplate jdbc;
     private final AdminMysteryService mysteryService;
     private final AdminPuzzleService puzzleService;
+    private final ChatRoomService chatRoomService;
 
     @Transactional(readOnly = true)
     public List<AdminThemeResponse> themes() {
@@ -112,6 +114,7 @@ public class AdminThemeService {
                 p -> p.update(subtitle, description, request.getReleased()),
                 () -> partRepository.save(ThemePart.of(themeId, partNo, subtitle, description, request.getReleased())));
         partRepository.flush();
+        chatRoomService.ensureReviewRoom(themeId, partNo); // 부마다 후기 방 (V24)
         return themes().stream().filter(t -> t.getId() == themeId.longValue()).findFirst().orElseThrow();
     }
 

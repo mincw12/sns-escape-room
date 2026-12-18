@@ -2,6 +2,7 @@ package com.single.snsanimal.admin;
 
 import com.single.snsanimal.admin.dto.AdminPuzzleContentResponse;
 import com.single.snsanimal.admin.dto.AdminPuzzleSetResponse;
+import com.single.snsanimal.board.ChatRoomService;
 import com.single.snsanimal.escape.EscapeTheme;
 import com.single.snsanimal.escape.EscapeThemeRepository;
 import com.single.snsanimal.escape.ThemeKind;
@@ -34,6 +35,7 @@ public class AdminPuzzleService {
     private final PuzzleSetRepository setRepository;
     private final PuzzleContentReader contentReader;
     private final JdbcTemplate jdbc;
+    private final ChatRoomService chatRoomService;
 
     @Transactional
     public AdminPuzzleContentResponse replace(Long themeId, PuzzleContent content) {
@@ -50,6 +52,7 @@ public class AdminPuzzleService {
         int deletedPlays = 0;
         if (set == null) {
             set = setRepository.save(PuzzleSet.of(themeId, title, json, false));
+            chatRoomService.ensureThemeReviewRoom(themeId); // 퍼즐 후기 방 (V24)
         } else {
             if (set.isReleased()) {
                 throw new BusinessException(ErrorCode.PUZZLE_RELEASED);
