@@ -47,4 +47,10 @@ public class MysteryEnding {
         e.body = body;
         return e;
     }
+
+    /** 관리자가 내용을 다시 넣을 때 (같은 종류 · 지목한 사람) */
+    public void update(String title, String body) {
+        this.title = title;
+        this.body = body;
+    }
 }

@@ -93,7 +93,7 @@ class AdminMysteryServiceDbTest {
     }
 
     @Test
-    void 공개_중에는_못_바꾸고_비공개로_돌려_바꾸면_판이_지워진다() throws IOException {
+    void 공개_중에도_넣을_수_있고_준비_중이_되며_같은_key_면_판이_이어진다() throws IOException {
         Long themeId = newMysteryTheme();
         Long caseId = mysteryAdmin.replace(themeId, example()).getMystery().getCaseId();
 
@@ -102,22 +102,44 @@ class AdminMysteryServiceDbTest {
         mysteryService.start(player, caseId, false);
         Long sessionId = jdbc.queryForObject("SELECT id FROM play_session WHERE case_id = ?", Long.class, caseId);
         mysteryService.report(player, sessionId, "창고");
+        Long mudId = jdbc.queryForObject("SELECT id FROM mystery_clue WHERE case_id = ? AND content_key = 'mud'", Long.class, caseId);
 
-        assertThatThrownBy(() -> mysteryAdmin.replace(themeId, example()))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_RELEASED);
-
-        mysteryAdmin.release(caseId, false);
         AdminMysteryContentResponse again = mysteryAdmin.replace(themeId, example());
 
-        assertThat(again.getDeletedPlays()).isEqualTo(1);
-        assertThat(again.getMystery().getCaseId()).isEqualTo(caseId); // 사건은 그대로, 내용만 새로
+        assertThat(again.getDeletedPlays()).isZero();
+        assertThat(again.getMystery().getReleased()).isFalse(); // 넣으면 준비 중
+        assertThat(again.getMystery().getCaseId()).isEqualTo(caseId);
         assertThat(again.getMystery().getClues()).isEqualTo(4);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM session_event WHERE session_id = ?", Integer.class, sessionId)).isZero();
-        // 비공개 사건은 일반 회원에게 없는 사건
+        // 같은 key 의 단서는 같은 행 → 판 기록이 가리키는 것이 그대로
+        assertThat(jdbc.queryForObject("SELECT id FROM mystery_clue WHERE case_id = ? AND content_key = 'mud'", Long.class, caseId))
+                .isEqualTo(mudId);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM session_event WHERE session_id = ?", Integer.class, sessionId)).isPositive();
+        // 준비 중(비공개) 사건은 일반 회원에게 없는 사건
         assertThatThrownBy(() -> mysteryService.start(player, caseId, false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_CASE_NOT_FOUND);
+    }
+
+    @Test
+    void 판이_가리키던_key_가_사라지면_그_판만_처음부터() throws IOException {
+        Long themeId = newMysteryTheme();
+        Long caseId = mysteryAdmin.replace(themeId, example()).getMystery().getCaseId();
+        mysteryAdmin.release(caseId, true);
+        Long found = member("plyfnd");
+        Long idle = member("plyidl");
+        mysteryService.start(found, caseId, false);
+        mysteryService.start(idle, caseId, false);
+        Long foundSession = jdbc.queryForObject("SELECT id FROM play_session WHERE case_id = ? AND member_id = ?", Long.class, caseId, found);
+        mysteryService.report(found, foundSession, "창고"); // 'mud' 단서를 찾는다
+
+        // 'mud' 단서의 key 를 바꾼다 (가리키던 곳도 같이) → 옛 'mud' 행은 사라진다
+        String renamed = Files.readString(Path.of("docs/mystery-content-example.json")).replace("\"mud\"", "\"mud2\"");
+        AdminMysteryContentResponse again = mysteryAdmin.replace(themeId, JSON.readValue(renamed, AdminMysteryContentRequest.class));
+
+        assertThat(again.getDeletedPlays()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM play_session WHERE id = ?", Integer.class, foundSession)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM play_session WHERE case_id = ? AND member_id = ?", Integer.class,
+                caseId, idle)).isEqualTo(1); // 아무것도 안 한 판은 그대로
     }
 
     @Test

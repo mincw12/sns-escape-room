@@ -8,7 +8,6 @@ import com.single.snsanimal.board.Comment;
 import com.single.snsanimal.board.CommentRepository;
 import com.single.snsanimal.board.Post;
 import com.single.snsanimal.board.PostRepository;
-import com.single.snsanimal.escape.ThemeKind;
 import com.single.snsanimal.global.error.BusinessException;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
@@ -106,9 +105,7 @@ public class AdminPostService {
 
     /** '열세 시 · 3단계', '열세 시 · 1부 후기', '이름 없는 숫자 · 후기' */
     private static String roomName(ChatRoom room) {
-        String where = room.isStage() ? room.getStage().getStageNo() + "단계"
-                : room.themeKind() == ThemeKind.ESCAPE ? room.getPartNo() + "부 후기" : "후기";
-        return room.getTheme().getTitle() + " · " + where;
+        return room.getTheme().getTitle() + " · " + room.displayName();
     }
 
     private LocalDateTime now() {

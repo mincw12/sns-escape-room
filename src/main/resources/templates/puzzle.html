@@ -4,14 +4,21 @@
 <!--
     퍼즐 테마 한 판 (/puzzle/{setId}, PLAN.md 6-6). 방탈출 목록의 퍼즐 카드가 여기로 온다.
     - 네 단계. 단계 이름 · 설명은 풀이 방식을 드러내지 않는다 (3분 뒤 힌트). 지금 단계의 판만 서버가 준다 (정답 · 문양 값은 없다)
-    - 숫자는 화면에 나오지 않는다: 판 · 단서 · 자판 모두 문양 (문양 모양은 서버가 준 SVG 를 허용한 요소만 골라 그린다)
+    - 판 · 단서 · 자판은 문양으로 표시하고 일반 클리어 후 자물쇠에만 숫자를 입력한다.
     내용은 puzzle.js 가 /api/puzzles/** 로 받아 그린다
 -->
-<body class="escape-zone puzzle-page" th:attr="data-set-id=${setId}">
-<div th:replace="~{fragments/layout :: header('room')}"></div>
+<!-- 관리자 체험(/admin/themes/puzzle-preview/{setId})이면 같은 화면이 체험 API(그림자 계정)로 부른다 -->
+<body class="escape-zone puzzle-page"
+      th:attr="data-set-id=${setId},
+               data-puzzle-api=${preview} ? '/api/admin/preview/puzzles/' + ${setId} : null">
+<div th:replace="~{fragments/layout :: header(${preview} ? 'admin' : 'room')}"></div>
 
 <main class="page">
     <div class="pz-wrap">
+        <div class="banner banner-info preview-bar" th:if="${preview}">
+            <p class="preview-bar-text">🧪 <b>체험 모드</b> · 내 진행에는 기록되지 않아요. 준비 중인 퍼즐도 풀 수 있어요.</p>
+            <p class="preview-bar-actions"><a class="btn-text" th:href="@{/admin/themes}">테마 관리로</a></p>
+        </div>
         <p class="muted" id="pz-loading">퍼즐을 불러오는 중…</p>
         <p class="form-error" id="pz-error" role="alert" hidden></p>
 

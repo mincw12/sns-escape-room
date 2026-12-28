@@ -27,6 +27,10 @@ public class MysteryOption {
     @Column(nullable = false)
     private int seq;
 
+    /** 관리자 JSON 의 key (V27). 내용을 다시 넣을 때 같은 key 의 행을 고쳐서 판 기록을 살린다 */
+    @Column(name = "content_key", nullable = false, length = 30)
+    private String contentKey;
+
     @Column(nullable = false, length = 100)
     private String label;
 
@@ -40,5 +44,17 @@ public class MysteryOption {
         o.label = label;
         o.correct = correct;
         return o;
+    }
+
+    public MysteryOption withKey(String key) {
+        this.contentKey = key;
+        return this;
+    }
+
+    /** 관리자가 내용을 다시 넣을 때 (같은 key, 같은 단계) */
+    public void update(int seq, String label, boolean correct) {
+        this.seq = seq;
+        this.label = label;
+        this.correct = correct;
     }
 }

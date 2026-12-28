@@ -107,6 +107,7 @@
         document.title = `${s.title} · 머더 미스터리`;
         renderIntro();
         cover($('mys-hero-art'), s.themeSlug);
+        $('mys-map').hidden = s.themeSlug !== 'dark-lighthouse';
         $('mys-rule-report').textContent = `📍 ${s.reporterName}의 현장 보고는 언제나 사실이에요.`;
         renderStages();
         renderLog();
@@ -1055,6 +1056,13 @@
         $('mys-intro-toggle').setAttribute('aria-expanded', String(open));
     }
     $('mys-intro-toggle').addEventListener('click', () => showIntro($('mys-intro').hidden));
+    $('mys-map').addEventListener('click', () => {
+        ImageViewer.show([{
+            url: '/img/dark-lighthouse-map.webp',
+            name: '꺼진 등대 · 현장 지도',
+            alt: '등대 1층에 창고와 거실이 있고 위로 손님방, 등대장 방, 등대실이 있다. 본토 무선국과 교신하는 섬의 무선실에서 등대실까지 왕복 20분이다. 선착장에는 보급선이 있다.'
+        }], 0);
+    });
 
     // 처음부터
     async function restart() {

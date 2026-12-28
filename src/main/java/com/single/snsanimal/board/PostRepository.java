@@ -35,14 +35,16 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Post> findStageFeed(@Param("roomId") Long roomId, @Param("stageId") Long stageId, @Param("viewerId") Long viewerId,
                              @Param("hideSpoilers") boolean hideSpoilers, @Param("cursor") Long cursor, Limit limit);
 
-    /** 후기 방 피드. 그 테마(부)를 끝낸 사람만 들어온다. 가림은 BoardViewAssembler 가 정한다 (머더 미스터리) */
+    /** 단계 방이 아닌 채팅방 피드 (함께 푸는 방 · 관리자 방 · 후기 방). 가림은 BoardViewAssembler 가 정한다. hideSpoilers = 스포글 빼기 */
     @Query("""
             select p from Post p join fetch p.member
             where p.room.id = :roomId and p.deletedAt is null
+              and (:hideSpoilers = false or p.spoiler = false)
               and (:cursor is null or p.id < :cursor)
             order by p.id desc
             """)
-    List<Post> findReviewFeed(@Param("roomId") Long roomId, @Param("cursor") Long cursor, Limit limit);
+    List<Post> findRoomFeed(@Param("roomId") Long roomId, @Param("hideSpoilers") boolean hideSpoilers,
+                            @Param("cursor") Long cursor, Limit limit);
 
     /**
      * 전체 게시판 피드. 위 쿼리에 null 을 넘기면 "= NULL" 이 되어 항상 거짓이므로 따로 둔다.

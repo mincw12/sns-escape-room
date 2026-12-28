@@ -55,4 +55,13 @@ public interface StageAnswerRepository extends JpaRepository<StageAnswer, Long> 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from StageAnswer sa where sa.stage.id = :stageId and sa.blankNo > 0")
     void deleteBlankAnswers(@Param("stageId") Long stageId);
+
+    /** 관리자가 단계 콘텐츠를 통째로 넣을 때: 정답 · 필터 전용 단어 (빈칸 표현은 deleteBlankAnswers) */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from StageAnswer sa where sa.stage.id = :stageId and sa.blankNo = 0")
+    void deleteMainAnswers(@Param("stageId") Long stageId);
+
+    /** 스포 필터 전용 단어 (관리자 내려받기) */
+    @Query("select sa.answer from StageAnswer sa where sa.stage.id = :stageId and sa.filterOnly = true and sa.blankNo = 0")
+    List<String> findFilterWords(@Param("stageId") Long stageId);
 }

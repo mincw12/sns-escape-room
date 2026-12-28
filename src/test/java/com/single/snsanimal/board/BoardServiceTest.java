@@ -66,6 +66,7 @@ class BoardServiceTest {
     @Mock com.single.snsanimal.mystery.PlaySessionRepository playSessionRepository;
     @Mock com.single.snsanimal.mystery.MysteryCaseRepository mysteryCaseRepository;
     @Mock ChatRoomRepository chatRoomRepository;
+    @Mock com.single.snsanimal.escape.ThemeAccess themeAccess;
     @Mock BoardViewAssembler assembler;
     @Mock StageAnswerRepository stageAnswerRepository;
     @Mock MemberSanctionRepository memberSanctionRepository;
@@ -76,7 +77,7 @@ class BoardServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository,
-                new BoardAccessPolicy(stageProgressRepository, playSessionRepository, mysteryCaseRepository, chatRoomRepository),
+                new BoardAccessPolicy(stageProgressRepository, playSessionRepository, mysteryCaseRepository, chatRoomRepository, themeAccess),
                 new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
                 assembler, clock, events);
         // 기본: 나와 OTHER 모두 1단계를 깼고, ROOM 단계를 진행 중이다. 그 밖의 (회원, 단계) 는 들어간 적 없다
@@ -294,6 +295,51 @@ class BoardServiceTest {
     void 퍼즐을_다_깨지_않았으면_후기_방에_못_들어간다() {
         assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.puzzleReview()), null, null, false),
                 ErrorCode.BOARD_ACCESS_DENIED);
+    }
+
+    // ---------- 함께 푸는 방 · 관리자 방 (V26) ----------
+
+    @Test
+    void 퍼즐을_시작한_사람은_함께_푸는_방에_쓰고_아직_못_깼으면_스포글이_아니다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+
+        boardService.write(ME, BoardRef.of(ChatRooms.playing(ChatRooms.PUZZLE_THEME)), null, "2단계 어렵네요");
+
+        assertThat(savedPost().isSpoiler()).isFalse();
+        verify(stageProgressRepository, never()).hasClearedTutorial(ME);
+    }
+
+    @Test
+    void 퍼즐을_다_깬_사람이_함께_푸는_방에_쓰면_스포글이다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        given(chatRoomRepository.hasClearedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+
+        boardService.write(ME, BoardRef.of(ChatRooms.playing(ChatRooms.PUZZLE_THEME)), null, "마지막은 이렇게");
+
+        assertThat(savedPost().isSpoiler()).isTrue();
+    }
+
+    @Test
+    void 사건을_시작하지_않았으면_함께_푸는_방에_못_들어간다() {
+        assertError(() -> boardService.feed(ME, BoardRef.of(ChatRooms.playing(ChatRooms.MYSTERY_THEME)), null, null, false),
+                ErrorCode.BOARD_ACCESS_DENIED);
+    }
+
+    @Test
+    void 누구나_방은_튜토리얼을_깨야_들어간다() {
+        ChatRoom anyone = ChatRooms.custom(ChatRooms.PUZZLE_THEME, ChatRoomAccess.ANYONE, 1);
+        boardService.feed(ME, BoardRef.of(anyone), null, null, false);
+
+        given(stageProgressRepository.hasClearedTutorial(ME)).willReturn(false);
+        assertError(() -> boardService.feed(ME, BoardRef.of(anyone), null, null, false), ErrorCode.SNS_LOCKED);
+    }
+
+    @Test
+    void 숨긴_방은_조건을_채워도_못_들어간다() {
+        ChatRoom hidden = ChatRooms.custom(ChatRooms.PUZZLE_THEME, ChatRoomAccess.ANYONE, 2);
+        hidden.setHidden(true);
+
+        assertError(() -> boardService.feed(ME, BoardRef.of(hidden), null, null, false), ErrorCode.BOARD_ACCESS_DENIED);
     }
 
     // ---------- 전체 게시판 ----------

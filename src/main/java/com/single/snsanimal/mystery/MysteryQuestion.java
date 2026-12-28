@@ -37,6 +37,10 @@ public class MysteryQuestion {
     @Column(nullable = false)
     private int seq;
 
+    /** 관리자 JSON 의 key (V27). 내용을 다시 넣을 때 같은 key 의 행을 고쳐서 판 기록을 살린다 */
+    @Column(name = "content_key", nullable = false, length = 30)
+    private String contentKey;
+
     @Column(nullable = false, length = 200)
     private String text;
 
@@ -56,5 +60,19 @@ public class MysteryQuestion {
         q.opensAtStage = opensAtStage;
         q.keywords.addAll(keywords);
         return q;
+    }
+
+    public MysteryQuestion withKey(String key) {
+        this.contentKey = key;
+        return this;
+    }
+
+    /** 관리자가 내용을 다시 넣을 때 (같은 key) */
+    public void update(int seq, String text, int opensAtStage, List<String> keywords) {
+        this.seq = seq;
+        this.text = text;
+        this.opensAtStage = opensAtStage;
+        this.keywords.clear();
+        this.keywords.addAll(keywords);
     }
 }

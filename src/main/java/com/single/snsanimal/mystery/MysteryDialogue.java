@@ -58,4 +58,10 @@ public class MysteryDialogue {
         d.noteClueId = noteClueId;
         return d;
     }
+
+    /** 관리자가 내용을 다시 넣을 때 (같은 인물 · 대상 · 열리는 단계) */
+    public void update(String line, Long noteClueId) {
+        this.line = line;
+        this.noteClueId = noteClueId;
+    }
 }

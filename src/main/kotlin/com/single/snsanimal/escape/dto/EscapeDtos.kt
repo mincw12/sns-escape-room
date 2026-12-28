@@ -29,7 +29,10 @@ data class EscapeThemeResponse @JvmOverloads constructor(
     val mysteryEndingsTotal: Int? = null,
     /** 퍼즐 테마의 이 회원이 시작할 수 있는 묶음 (없거나 공개 전이면 null — '준비 중') */
     val puzzleSetId: Long? = null,
-)
+) {
+    /** 관리자가 올린 표지 그림 주소 (V27, ?v= 는 바꾼 때). 없으면 null — 화면의 기본 그림 */
+    var coverUrl: String? = null
+}
 
 /**
  * 부 하나. 공개되지 않은 부(OPEN 이 아님)는 subtitle · description · stages 를 비운다 (스포일러 방지).

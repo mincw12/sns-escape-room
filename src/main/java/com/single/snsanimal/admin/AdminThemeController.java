@@ -70,4 +70,34 @@ public class AdminThemeController {
                 partNo + "부" + (Boolean.TRUE.equals(request.getReleased()) ? " (공개)" : " (비공개)"));
         return result;
     }
+
+    @Operation(summary = "테마 숨기기 · 보이기", description = """
+            숨기면 방탈출 목록 · 채팅방에서 빠지고 플레이 · 채팅방 입장이 막힌다 (관리자 · 테스트 계정은 보인다). 기록 · 글은 남는다""")
+    @PutMapping("/{themeId}/hidden")
+    public AdminThemeResponse setHidden(@AuthenticationPrincipal AuthMember me, @PathVariable Long themeId,
+                                        @Valid @RequestBody com.single.snsanimal.admin.dto.AdminThemeHiddenRequest request) {
+        AdminThemeResponse result = themeService.setHidden(themeId, request.getHidden());
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_THEME, AdminActionLog.TargetType.THEME, themeId,
+                Boolean.TRUE.equals(request.getHidden()) ? "숨기기" : "보이기");
+        return result;
+    }
+
+    @Operation(summary = "표지 그림 올리기", description = "multipart file 하나. PNG · JPEG · WebP (파일 앞부분으로 판별), 2MB 까지 (ADMIN_009)")
+    @PostMapping(value = "/{themeId}/cover", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AdminThemeResponse uploadCover(@AuthenticationPrincipal AuthMember me, @PathVariable Long themeId,
+                                          @org.springframework.web.bind.annotation.RequestParam("file")
+                                          org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+        AdminThemeResponse result = themeService.replaceCover(themeId, file.getBytes());
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_THEME_COVER, AdminActionLog.TargetType.THEME, themeId,
+                "표지 " + file.getSize() + "B");
+        return result;
+    }
+
+    @Operation(summary = "표지 그림 지우기", description = "지우면 방탈출 목록은 기본 그림")
+    @org.springframework.web.bind.annotation.DeleteMapping("/{themeId}/cover")
+    public AdminThemeResponse deleteCover(@AuthenticationPrincipal AuthMember me, @PathVariable Long themeId) {
+        AdminThemeResponse result = themeService.replaceCover(themeId, null);
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_THEME_COVER, AdminActionLog.TargetType.THEME, themeId, "표지 지움");
+        return result;
+    }
 }

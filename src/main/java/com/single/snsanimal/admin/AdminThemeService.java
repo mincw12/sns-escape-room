@@ -44,6 +44,8 @@ public class AdminThemeService {
     private final AdminMysteryService mysteryService;
     private final AdminPuzzleService puzzleService;
     private final ChatRoomService chatRoomService;
+    private final com.single.snsanimal.escape.ThemeCoverRepository coverRepository;
+    private final java.time.Clock clock;
 
     @Transactional(readOnly = true)
     public List<AdminThemeResponse> themes() {
@@ -56,10 +58,21 @@ public class AdminThemeService {
                 .filter(t -> t.getKind() == ThemeKind.MYSTERY).map(EscapeTheme::getId).toList());
         Map<Long, AdminPuzzleSetResponse> sets = puzzleService.readiness(themes.stream()
                 .filter(t -> t.getKind() == ThemeKind.PUZZLE).map(EscapeTheme::getId).toList());
-        return themes.stream().map(t -> t.getKind() == ThemeKind.MYSTERY
-                ? mysteryResponse(t, cases.get(t.getId()))
-                : t.getKind() == ThemeKind.PUZZLE ? puzzleResponse(t, sets.get(t.getId()))
-                : response(t, parts, stagesByPart)).toList();
+        Map<Long, java.time.LocalDateTime> covers = coverRepository.findStamps().stream().collect(Collectors.toMap(
+                com.single.snsanimal.escape.ThemeCoverRepository.CoverStamp::getThemeId,
+                com.single.snsanimal.escape.ThemeCoverRepository.CoverStamp::getUpdatedAt));
+        return themes.stream().map(t -> {
+            AdminThemeResponse r = t.getKind() == ThemeKind.MYSTERY
+                    ? mysteryResponse(t, cases.get(t.getId()))
+                    : t.getKind() == ThemeKind.PUZZLE ? puzzleResponse(t, sets.get(t.getId()))
+                    : response(t, parts, stagesByPart);
+            r.setHidden(t.isHidden());
+            java.time.LocalDateTime cover = covers.get(t.getId());
+            if (cover != null) {
+                r.setCoverUrl("/api/escape/themes/" + t.getId() + "/cover?v=" + cover.toEpochSecond(java.time.ZoneOffset.UTC));
+            }
+            return r;
+        }).toList();
     }
 
     /** 새 테마. 목록 맨 뒤에, 대표는 아니게. 머더 미스터리는 부 대신 사건 하나라 몇 부작 = 1 (내용은 사건 넣기로) */
@@ -115,6 +128,38 @@ public class AdminThemeService {
                 () -> partRepository.save(ThemePart.of(themeId, partNo, subtitle, description, request.getReleased())));
         partRepository.flush();
         chatRoomService.ensureReviewRoom(themeId, partNo); // 부마다 후기 방 (V24)
+        return themes().stream().filter(t -> t.getId() == themeId.longValue()).findFirst().orElseThrow();
+    }
+
+    /** 테마 숨기기 · 보이기 (V27): 숨기면 방탈출 목록 · 채팅방에서 빠지고 플레이 · 입장이 막힌다 (관리자 · 테스트 계정은 보인다) */
+    @Transactional
+    public AdminThemeResponse setHidden(Long themeId, boolean hidden) {
+        theme(themeId).setHidden(hidden);
+        themeRepository.flush();
+        return themes().stream().filter(t -> t.getId() == themeId.longValue()).findFirst().orElseThrow();
+    }
+
+    /**
+     * 표지 그림 바꾸기 (V27). 형식은 파일 앞부분으로 판별한 PNG · JPEG · WebP 만, 2MB 까지 (ADMIN_009).
+     * data = null 이면 지운다 (화면은 기본 그림)
+     */
+    @Transactional
+    public AdminThemeResponse replaceCover(Long themeId, byte[] data) {
+        theme(themeId);
+        if (data == null) {
+            coverRepository.findById(themeId).ifPresent(coverRepository::delete);
+        } else {
+            if (data.length == 0 || data.length > com.single.snsanimal.escape.ThemeCover.MAX_BYTES) {
+                throw new BusinessException(ErrorCode.INVALID_IMAGE);
+            }
+            com.single.snsanimal.stage.ImageFormat format = com.single.snsanimal.stage.ImageFormat.detect(data)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_IMAGE));
+            java.time.LocalDateTime now = java.time.LocalDateTime.now(clock);
+            coverRepository.findById(themeId).ifPresentOrElse(
+                    c -> c.replace(format.contentType(), data, now),
+                    () -> coverRepository.save(com.single.snsanimal.escape.ThemeCover.of(themeId, format.contentType(), data, now)));
+        }
+        coverRepository.flush();
         return themes().stream().filter(t -> t.getId() == themeId.longValue()).findFirst().orElseThrow();
     }
 

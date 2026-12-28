@@ -28,7 +28,13 @@ data class AdminThemeResponse @JvmOverloads constructor(
     val mystery: AdminMysteryCaseResponse?,
     /** 퍼즐 테마의 묶음 (아직 내용을 넣지 않았거나 다른 종류면 null) */
     val puzzle: AdminPuzzleSetResponse? = null,
-)
+) {
+    /** 숨긴 테마 (V27) */
+    var hidden: Boolean = false
+
+    /** 표지 그림 주소 (없으면 null) */
+    var coverUrl: String? = null
+}
 
 /** 부 하나. 아직 theme_part 행이 없는 부는 subtitle · description = null, released = false */
 data class AdminThemePartResponse(
@@ -108,4 +114,9 @@ data class AdminPreviewStartRequest(
     @field:Schema(example = "1")
     @field:NotNull
     val stageId: Long?,
+)
+
+/** 테마 숨기기 · 보이기 (V27) */
+data class AdminThemeHiddenRequest(
+    @field:jakarta.validation.constraints.NotNull val hidden: Boolean?,
 )

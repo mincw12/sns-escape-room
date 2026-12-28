@@ -92,6 +92,12 @@ public enum ErrorCode {
     MYSTERY_RELEASED(HttpStatus.CONFLICT, "ADMIN_021", "공개 중인 사건은 내용을 바꿀 수 없습니다. 먼저 비공개로 돌리세요."),
     INVALID_PUZZLE(HttpStatus.BAD_REQUEST, "ADMIN_022", "퍼즐 내용 형식이 올바르지 않습니다."),
     PUZZLE_RELEASED(HttpStatus.CONFLICT, "ADMIN_023", "공개 중인 퍼즐은 내용을 바꿀 수 없습니다. 먼저 비공개로 돌리세요."),
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_024", "채팅방을 찾을 수 없습니다."),
+    CHAT_ROOM_NOT_CUSTOM(HttpStatus.BAD_REQUEST, "ADMIN_025", "관리자가 만든 방만 이름 · 입장 조건을 바꾸거나 지울 수 있습니다."),
+    CHAT_ROOM_HAS_POSTS(HttpStatus.CONFLICT, "ADMIN_026", "글이 있는 방은 지울 수 없습니다. 숨기기를 쓰세요."),
+    INVALID_CONTENT(HttpStatus.BAD_REQUEST, "ADMIN_027", "콘텐츠 형식이 올바르지 않습니다."),
+    CONTENT_VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_028", "콘텐츠 버전을 찾을 수 없습니다."),
+    CONTENT_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_029", "아직 넣은 콘텐츠가 없습니다."),
 
     // 이메일 인증 (가입 전용)
     VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "EMAIL_001", "인증번호를 먼저 요청해주세요."),

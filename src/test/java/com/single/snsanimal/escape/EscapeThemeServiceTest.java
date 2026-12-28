@@ -54,6 +54,7 @@ class EscapeThemeServiceTest {
     @Mock MysteryCaseRepository mysteryCaseRepository;
     @Mock EndingCollection endingCollection;
     @Mock com.single.snsanimal.puzzle.PuzzleSetRepository puzzleSetRepository;
+    @Mock ThemeCoverRepository coverRepository;
     @InjectMocks EscapeThemeService service;
 
     private final Member me = Member.signup("user1", "user1@test.local", "hash", "user1");

@@ -15,9 +15,9 @@ public final class RoomGate {
     private RoomGate() {
     }
 
-    /** 이 회원에게 이 방이 막혀 있는지 */
+    /** 이 회원에게 이 방이 막혀 있는지: 준비 중이거나 테마가 숨겨졌고(V27) 일반 회원 */
     public static boolean isClosedFor(Stage stage, Member member) {
-        return stage.isPreparing() && !canTest(member);
+        return (stage.isPreparing() || stage.isThemeHidden()) && !canTest(member);
     }
 
     /** 준비 중이고 일반 회원이면 ROOM_PREPARING */

@@ -54,9 +54,14 @@ public class EscapeThemeService {
     private final MysteryCaseRepository mysteryCaseRepository;
     private final EndingCollection endingCollection;
     private final PuzzleSetRepository puzzleSetRepository;
+    private final ThemeCoverRepository coverRepository;
 
     public EscapeThemesResponse themes(Long memberId) {
-        List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        Member viewer = memberRepository.findById(memberId).orElse(null);
+        boolean tester = viewer != null && RoomGate.canTest(viewer);
+        // 숨긴 테마(V27)는 관리자 · 테스트 계정에게만
+        List<EscapeTheme> themes = themeRepository.findAllByOrderByDisplayOrderAscIdAsc().stream()
+                .filter(t -> !t.isHidden() || tester).toList();
         if (themes.isEmpty()) {
             return new EscapeThemesResponse(null, List.of());
         }
@@ -83,6 +88,8 @@ public class EscapeThemeService {
                         : t.getKind() == ThemeKind.PUZZLE ? puzzle(t, setByTheme.get(t.getId()))
                         : theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
                 .toList();
+        Map<Long, String> covers = coverRepository.coverUrls();
+        list.forEach(t -> t.setCoverUrl(covers.get(t.getId())));
         return new EscapeThemesResponse(featured, list);
     }
 

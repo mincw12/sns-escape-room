@@ -86,6 +86,7 @@
         UPDATE_STAGE_CONTENT: '방 내용', ADD_STAGE_ANSWER: '정답 추가', UPDATE_TURTLE_SOUP: '바다거북 스프',
         UPDATE_DIALOGUE: '대본', UPDATE_STAGE_IMAGES: '방 이미지', DELETE_WITHDRAWN: '탈퇴 보관 삭제',
         UPDATE_STAGE_REWARD: '방 보상', UPDATE_ANSWER_BLANKS: '빈칸 정답', UPDATE_STAGE_WORDS: '7단계 단어',
+        CREATE_CHAT_ROOM: '채팅방 만들기', UPDATE_CHAT_ROOM: '채팅방 바꾸기', DELETE_CHAT_ROOM: '채팅방 지우기',
     };
 
     function sanctionText(s) {
@@ -487,7 +488,7 @@
 
     const LOADERS = {
         stats: loadStats, members: loadMembers, sanctions: loadSanctions,
-        images: () => AdminImages.init(write), posts: loadPosts, logs: loadLogs, withdrawn: loadWithdrawn,
+        posts: loadPosts, logs: loadLogs, withdrawn: loadWithdrawn,
     };
 
     function openTab(name) {

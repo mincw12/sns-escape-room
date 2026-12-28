@@ -154,17 +154,4 @@ class AdminMysteryServiceTest {
         verifyNoInteractions(caseRepository);
     }
 
-    @Test
-    void 공개_중인_사건은_바꿀_수_없다() throws IOException {
-        EscapeTheme mystery = mock(EscapeTheme.class);
-        given(mystery.getKind()).willReturn(ThemeKind.MYSTERY);
-        given(themeRepository.findById(2L)).willReturn(Optional.of(mystery));
-        given(caseRepository.findByThemeIdIn(List.of(2L)))
-                .willReturn(List.of(MysteryCase.of(2L, "예시", "글", "조수", "없음", true)));
-
-        AdminMysteryContentRequest r = request(example());
-        assertThatThrownBy(() -> service.replace(2L, r))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_RELEASED);
-    }
 }

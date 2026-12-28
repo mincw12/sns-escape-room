@@ -54,6 +54,18 @@ public class AdminPreviewService {
         mover.resetCurrent(sandbox(adminId));
     }
 
+    /** 퍼즐 체험을 처음부터: 그림자 계정의 그 묶음 진행 · 4단계 기록을 지운다 (외래 키 순서) */
+    @Transactional
+    public void resetPuzzle(Long adminId, Long setId) {
+        Long sandbox = sandboxOrCreate(adminId);
+        jdbc.update("""
+                DELETE g FROM puzzle_equation_guess g JOIN puzzle_equation_round r ON r.id = g.round_id
+                JOIN puzzle_play p ON p.id = r.play_id WHERE p.set_id = ? AND p.member_id = ?""", setId, sandbox);
+        jdbc.update("DELETE r FROM puzzle_equation_round r JOIN puzzle_play p ON p.id = r.play_id WHERE p.set_id = ? AND p.member_id = ?",
+                setId, sandbox);
+        jdbc.update("DELETE FROM puzzle_play WHERE set_id = ? AND member_id = ?", setId, sandbox);
+    }
+
     /** 체험 중인 그림자 계정 id. 아직 체험을 시작하지 않았으면 ADMIN_018 */
     @Transactional(readOnly = true)
     public Long sandbox(Long adminId) {

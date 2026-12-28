@@ -41,6 +41,7 @@ public class SecurityConfig {
             "/api/members/check-login-id",
             "/api/members/check-email",
             "/api/members/check-nickname",
+            "/api/escape/themes/*/cover", // 테마 표지 그림 (<img> 로 받는다, 숨긴 테마는 없는 그림처럼)
     };
 
     /**

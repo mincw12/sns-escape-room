@@ -6,29 +6,36 @@ import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
 /**
- * 내가 들어갈 수 있는 채팅방을 테마별로 묶은 것 (GET /api/chat-rooms, PLAN.md 6-2). 테마는 방탈출 목록 순서
+ * 채팅방 화면의 테마 탭 하나 (GET /api/chat-rooms, PLAN.md 6-2). 채팅방이 있는 테마 전부, 방탈출 목록 순서
  */
 data class ChatThemeResponse(
     val themeId: Long,
     val title: String,
     /** ESCAPE / MYSTERY / PUZZLE */
     val kind: String,
+    /** 공개된 테마인지 (방탈출 = 공개한 부가 있다, 머더 미스터리 = 사건 공개, 퍼즐 = 묶음 공개). false 면 준비 중 */
+    val released: Boolean,
+    /** 그 테마에서 내가 들어갈 수 있는 방. 빈 목록이면 아직 잠긴 테마 (탭만 보인다) */
     val rooms: List<ChatRoomResponse>,
+    val slug: String,
+    val coverUrl: String?,
 )
 
 /** 채팅방 하나 */
 data class ChatRoomResponse(
     val id: Long,
-    /** STAGE = 방탈출 단계 방, REVIEW = 후기 방 */
+    /** STAGE = 방탈출 단계 방, PLAYING = 함께 푸는 방, CUSTOM = 관리자 방, REVIEW = 후기 방 */
     val kind: String,
+    /** 입장 조건: STARTED (시작한 사람) / FINISHED (끝낸 사람) / ANYONE (튜토리얼을 깬 누구나). 단계 방은 null */
+    val access: String?,
     /** 단계 방이면 그 단계 번호. 아니면 null */
     val stageNo: Int?,
     val partNo: Int,
-    /** 탭 이름: 'N단계', 방탈출 후기 = 'N부 후기', 다른 테마 후기 = '후기' */
+    /** 탭 이름: 'N단계', '함께 푸는 방', 관리자 방 이름, 방탈출 후기 = 'N부 후기', 다른 테마 후기 = '후기' */
     val name: String,
-    /** 단계 방에서 내가 그 단계를 깼는지 (깼으면 내 새 글은 스포글). 후기 방은 true */
+    /** 단계 방 = 내가 그 단계를 깼는지, 다른 방 = 내가 테마를 끝냈는지 (끝낸 사람만 있는 방은 true). 함께 푸는 방에서 true 면 내 새 글은 스포글 */
     val cleared: Boolean,
-    /** 가린 글 없이 다 보이는지. 머더 미스터리 후기 방에서 진실 엔딩을 못 봤으면 false, 나머지는 true */
+    /** 답을 알아서 가린 글이 없는지 (머더 미스터리 = 진실 엔딩을 봤는지, 다른 테마 = 끝냈는지). 단계 방은 true */
     val revealed: Boolean,
 )
 

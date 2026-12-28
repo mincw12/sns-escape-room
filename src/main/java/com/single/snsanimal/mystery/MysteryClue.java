@@ -32,6 +32,10 @@ public class MysteryClue {
     @Column(nullable = false)
     private int seq;
 
+    /** 관리자 JSON 의 key (V27). 내용을 다시 넣을 때 같은 key 의 행을 고쳐서 판 기록을 살린다 */
+    @Column(name = "content_key", nullable = false, length = 30)
+    private String contentKey;
+
     @Column(nullable = false, length = 50)
     private String name;
 
@@ -78,5 +82,21 @@ public class MysteryClue {
         c.reportLine = reportLine;
         c.opensAtStage = opensAtStage;
         return c;
+    }
+
+    public MysteryClue withKey(String key) {
+        this.contentKey = key;
+        return this;
+    }
+
+    /** 관리자가 내용을 다시 넣을 때 (같은 key). 다른 값은 새 단서의 값으로 바꾼다 */
+    public void update(int seq, MysteryClue from) {
+        this.seq = seq;
+        this.name = from.name;
+        this.body = from.body;
+        this.initial = from.initial;
+        this.location = from.location;
+        this.reportLine = from.reportLine;
+        this.opensAtStage = from.opensAtStage;
     }
 }

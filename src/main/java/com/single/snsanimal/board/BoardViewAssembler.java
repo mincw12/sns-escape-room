@@ -57,7 +57,7 @@ public class BoardViewAssembler {
         Map<Long, Long> likeCounts = toMap(postLikeRepository.countByPostIds(postIds));
         Map<Long, Long> commentCounts = toMap(commentRepository.countByPostIds(postIds, viewerId, hideSpoilers));
         Set<Long> liked = new HashSet<>(postLikeRepository.findLikedPostIds(viewerId, postIds));
-        Set<Long> truth = truthSeen(posts.stream().map(Post::getRoom).toList(), viewerId);
+        Set<Long> truth = answerKnown(posts.stream().filter(Post::isSpoiler).map(Post::getRoom).toList(), viewerId);
 
         return posts.stream().map(post -> {
             Long authorId = post.getMember().getId();
@@ -77,7 +77,7 @@ public class BoardViewAssembler {
                     mine,
                     post.isSpoiler(),
                     progresses.masked(post.isSpoiler(), stageId, viewerId)
-                            || mysteryMasked(post.isSpoiler(), post.getRoom(), mine, truth),
+                            || roomMasked(post.isSpoiler(), post.getRoom(), mine, truth),
                     mine && progresses.hidden(post.isSpoiler(), stageId, authorId));
         }).toList();
     }
@@ -114,7 +114,7 @@ public class BoardViewAssembler {
             return List.of();
         }
         Progresses progresses = progresses(comments.stream().map(c -> c.getMember().getId()).toList(), viewerId);
-        Set<Long> truth = truthSeen(comments.stream().map(c -> c.getPost().getRoom()).toList(), viewerId);
+        Set<Long> truth = answerKnown(comments.stream().filter(Comment::isSpoiler).map(c -> c.getPost().getRoom()).toList(), viewerId);
         return comments.stream().map(comment -> {
             Long authorId = comment.getMember().getId();
             Long stageId = comment.getPost().getBoardStageId();
@@ -127,7 +127,7 @@ public class BoardViewAssembler {
                     mine,
                     comment.isSpoiler(),
                     progresses.masked(comment.isSpoiler(), stageId, viewerId)
-                            || mysteryMasked(comment.isSpoiler(), comment.getPost().getRoom(), mine, truth),
+                            || roomMasked(comment.isSpoiler(), comment.getPost().getRoom(), mine, truth),
                     mine && progresses.hidden(comment.isSpoiler(), stageId, authorId),
                     comment.getParentId());
         }).toList();
@@ -139,21 +139,24 @@ public class BoardViewAssembler {
 
     // ---------------------------------------------------------------------
 
-    /** 머더 미스터리 후기 방 중 보는 사람이 진실 엔딩을 본 방들 (후기 방 글이 없으면 쿼리 없음, 방마다 한 번) */
-    private Set<Long> truthSeen(List<ChatRoom> rooms, Long viewerId) {
-        Map<Long, ChatRoom> mysteryRooms = new HashMap<>();
-        rooms.stream().filter(room -> room != null && room.isMysteryReview())
-                .forEach(room -> mysteryRooms.putIfAbsent(room.getId(), room));
-        Set<Long> truth = new HashSet<>();
-        mysteryRooms.values().stream()
-                .filter(room -> accessPolicy.hasSeenTruth(viewerId, room))
-                .forEach(room -> truth.add(room.getId()));
-        return truth;
+    /**
+     * 스포글이 있는 채팅방(단계 방 제외) 중 보는 사람이 답을 아는 방들 (BoardAccessPolicy.knowsAnswer).
+     * 스포글이 없으면 쿼리 없음, 방마다 한 번. 단계 방의 가림은 진행 기록으로 따로 계산한다 (Progresses)
+     */
+    private Set<Long> answerKnown(List<ChatRoom> spoilerRooms, Long viewerId) {
+        Map<Long, ChatRoom> rooms = new HashMap<>();
+        spoilerRooms.stream().filter(room -> room != null && !room.isStage())
+                .forEach(room -> rooms.putIfAbsent(room.getId(), room));
+        Set<Long> known = new HashSet<>();
+        rooms.values().stream()
+                .filter(room -> accessPolicy.knowsAnswer(viewerId, room))
+                .forEach(room -> known.add(room.getId()));
+        return known;
     }
 
-    /** 머더 미스터리 후기 방의 스포 글: 내 글이 아니고 그 사건의 진실 엔딩을 아직 못 봤으면 가린다 */
-    private static boolean mysteryMasked(boolean spoiler, ChatRoom room, boolean mine, Set<Long> truth) {
-        return spoiler && room != null && room.isMysteryReview() && !mine && !truth.contains(room.getId());
+    /** 단계 방이 아닌 채팅방의 스포글: 내 글이 아니고 답을 아직 모르면 가린다 (단계 방은 Progresses.masked) */
+    private static boolean roomMasked(boolean spoiler, ChatRoom room, boolean mine, Set<Long> known) {
+        return spoiler && room != null && !room.isStage() && !mine && !known.contains(room.getId());
     }
 
     /** 탈퇴한 작성자는 이름·id·칭호를 숨기고 "탈퇴한 회원" 으로 표시 (PLAN.md 4장) */

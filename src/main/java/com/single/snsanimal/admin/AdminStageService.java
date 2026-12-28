@@ -2,6 +2,7 @@ package com.single.snsanimal.admin;
 
 import com.single.snsanimal.admin.dto.DialogueReplyRequest;
 import com.single.snsanimal.admin.dto.DialogueStepRequest;
+import com.single.snsanimal.admin.dto.StageContent;
 import com.single.snsanimal.stage.Keywords;
 import com.single.snsanimal.admin.dto.ExpectedQuestionRequest;
 import com.single.snsanimal.admin.dto.StageAnswerResponse;
@@ -47,7 +48,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class AdminStageService {
+public class AdminStageService implements ContentHandler {
 
     private final StageRepository stageRepository;
     private final StageAnswerRepository stageAnswerRepository;
@@ -57,6 +58,8 @@ public class AdminStageService {
     private final StageImageStorage imageStorage;
     private final StageRewardRepository stageRewardRepository;
     private final StageWordRepository stageWordRepository;
+    private final com.single.snsanimal.escape.ThemePartRepository themePartRepository;
+    private final ContentJson contentJson;
 
     /**
      * 정답 표기를 정규화해서 저장한다.
@@ -386,5 +389,168 @@ public class AdminStageService {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.strip();
+    }
+
+    // ---------- 단계 콘텐츠 통째로 (PLAN.md 6-7, AdminContentService) ----------
+
+    @Override
+    public ContentTarget target() {
+        return ContentTarget.STAGE;
+    }
+
+    /** 단계가 속한 방탈출 테마 (부 번호로 잇는다) */
+    @Override
+    @Transactional(readOnly = true)
+    public Long themeId(Long stageId) {
+        Stage stage = stageRepository.findById(stageId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STAGE_NOT_FOUND));
+        return themePartRepository.findEscapeThemeIds(stage.getPartNo()).stream().findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.THEME_NOT_FOUND));
+    }
+
+    /** 지금 단계 콘텐츠 (정답은 저장된 정규화 표기 그대로). 이미지는 담지 않는다 */
+    @Override
+    @Transactional(readOnly = true)
+    public String export(Long stageId) {
+        Stage s = stageRepository.findById(stageId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STAGE_NOT_FOUND));
+        List<StageContent.AnswerBlanks> blanks = new ArrayList<>();
+        if (s.getAnswerTemplate() != null) {
+            java.util.TreeMap<Integer, List<String>> byBlank = new java.util.TreeMap<>();
+            stageAnswerRepository.findBlankAnswers(stageId)
+                    .forEach(b -> byBlank.computeIfAbsent(b.getBlankNo(), k -> new ArrayList<>()).add(b.getAnswer()));
+            blanks.add(new StageContent.AnswerBlanks(s.getAnswerTemplate(), new ArrayList<>(byBlank.values())));
+        }
+        StageContent.TurtleSoup soup = !s.isTurtleSoup() ? null : new StageContent.TurtleSoup(s.getTruth(),
+                s.isQuestionAutocomplete(), expectedQuestionRepository.findByStage(stageId).stream()
+                .map(q -> new ExpectedQuestionRequest(q.getQuestion(), q.getVerdict(), q.getParentSeq(), List.copyOf(q.getKeywords())))
+                .toList());
+        List<DialogueStepRequest> dialogue = dialogueSteps(stageDialogueLineRepository.findByStage(stageId));
+        StageContent.Reward reward = stageRewardRepository.findById(stageId)
+                .map(r -> new StageContent.Reward(r.getKind(), r.getName(), r.getHand())).orElse(null);
+        List<StageContent.Word> words = stageWordRepository.findByStage(stageId).stream()
+                .map(w -> new StageContent.Word(w.getWord(), w.getAngle())).toList();
+        StageContent.InscriptionInput inscription = s.getInscription() == null ? null
+                : new StageContent.InscriptionInput(s.getInscription(), s.getTruth());
+        List<String> filterWords = stageAnswerRepository.findFilterWords(stageId);
+        StageContent content = new StageContent(s.getPuzzle(), s.getQuestion(), s.getMuseIntro(), s.getMuseSolved(),
+                stageHintRepository.findTexts(stageId), stageAnswerRepository.findAcceptedAnswers(stageId), filterWords,
+                blanks.isEmpty() ? null : blanks.get(0), soup, dialogue.isEmpty() ? null : dialogue, reward,
+                words.isEmpty() ? null : words, inscription);
+        return contentJson.write(content);
+    }
+
+    /** 대본 줄 → 단계 (단계 번호 · 줄 순서대로) */
+    private static List<DialogueStepRequest> dialogueSteps(List<StageDialogueLine> lines) {
+        java.util.TreeMap<Integer, List<StageDialogueLine>> byStep = new java.util.TreeMap<>();
+        lines.forEach(l -> byStep.computeIfAbsent(l.getStepNo(), k -> new ArrayList<>()).add(l));
+        return byStep.values().stream().map(step -> {
+            List<StageDialogueLine> sorted = step.stream()
+                    .sorted(java.util.Comparator.comparingInt(StageDialogueLine::getSeq)).toList();
+            List<String> muse = sorted.stream().filter(l -> l.getKind() == StageDialogueLine.Kind.MUSE)
+                    .map(StageDialogueLine::getText).toList();
+            List<DialogueReplyRequest> replies = sorted.stream().filter(l -> l.getKind() == StageDialogueLine.Kind.REPLY)
+                    .map(l -> new DialogueReplyRequest(l.getText(), List.copyOf(l.getKeywords()))).toList();
+            return new DialogueStepRequest(muse, replies);
+        }).toList();
+    }
+
+    /**
+     * 단계 콘텐츠를 통째로 바꾼다 (보낸 내용이 그 단계의 전부). 칸마다 지금까지의 단계별 규칙을 그대로 쓴다.
+     * 한 트랜잭션이라 중간에 틀리면 아무것도 바뀌지 않는다
+     */
+    @Override
+    public Result apply(Long stageId, String json) {
+        StageContent c = contentJson.read(json, StageContent.class);
+        Stage stage = stage(stageId);
+        StageType type = stage.getStageType();
+        if (c.getTurtleSoup() != null && type != StageType.TURTLE_SOUP) {
+            throw contentError("바다거북 스프 단계가 아니라 turtleSoup 을 넣을 수 없습니다.");
+        }
+        if (c.getTurtleSoup() == null && type == StageType.TURTLE_SOUP) {
+            throw contentError("바다거북 스프 단계에는 turtleSoup(진상 · 질문표)이 있어야 합니다.");
+        }
+        if (c.getInscription() != null && type != StageType.PUZZLE) {
+            throw contentError("퍼즐 단계가 아니라 inscription 을 넣을 수 없습니다.");
+        }
+        if (isEmpty(c.getDialogue()) && type == StageType.TUTORIAL) {
+            throw contentError("튜토리얼에는 dialogue(대본)가 있어야 합니다.");
+        }
+
+        // 1) 단계 칸: 문제 · 안내 · 힌트 → 스프 → 새김글 (각 메서드가 단계를 새로 읽어 고친 뒤 자기 표를 지운다)
+        StageContentResultResponse hints = updateContent(stageId, c.getPuzzle() == null ? "" : c.getPuzzle(),
+                c.getQuestion(), c.getMuseIntro(), c.getMuseSolved(), c.getHints());
+        int questions = 0;
+        if (c.getTurtleSoup() != null) {
+            StageContent.TurtleSoup soup = c.getTurtleSoup();
+            questions = updateTurtleSoup(stageId, soup.getTruth(), soup.getQuestions() == null ? List.of() : soup.getQuestions(),
+                    Boolean.TRUE.equals(soup.getAutocomplete())).getCount();
+        }
+        if (type == StageType.PUZZLE) {
+            if (c.getInscription() != null) {
+                updateInscription(stageId, c.getInscription().getText(), c.getInscription().getReading());
+            } else {
+                stage(stageId).updateInscription(null, null);
+            }
+        }
+
+        // 2) 정답: 통째로 지우고 정규화한 표기를 넣는다 (같은 표기는 하나로)
+        stageAnswerRepository.deleteMainAnswers(stageId);
+        int answers = addAnswers(stageId, c.getAnswers(), false);
+        int filterWords = addAnswers(stageId, c.getFilterWords(), true);
+        int blanks = c.getAnswerBlanks() == null
+                ? updateAnswerBlanks(stageId, null, null).getCount()
+                : updateAnswerBlanks(stageId, c.getAnswerBlanks().getTemplate(), c.getAnswerBlanks().getBlanks()).getCount();
+
+        // 3) 대본 · 보상 · 7단계 단어
+        int steps = 0;
+        if (isEmpty(c.getDialogue())) {
+            stageDialogueLineRepository.deleteByStage(stageId);
+        } else {
+            steps = updateDialogue(stageId, c.getDialogue()).getCount();
+        }
+        if (c.getReward() == null) {
+            stageRewardRepository.findById(stageId).ifPresent(stageRewardRepository::delete);
+        } else {
+            if (c.getReward().getKind() == null) {
+                throw new BusinessException(ErrorCode.INVALID_REWARD);
+            }
+            updateReward(stageId, c.getReward().getKind(), c.getReward().getName(), c.getReward().getHand());
+        }
+        int words = updateWords(stageId, c.getWords() == null ? List.of()
+                : c.getWords().stream().map(w -> w == null ? null : new WordInput(w.getWord(), w.getAngle())).toList()).getCount();
+        stageRepository.flush();
+
+        StringBuilder summary = new StringBuilder("정답 " + answers + " · 필터 단어 " + filterWords + " · 힌트 " + hints.getCount());
+        if (blanks > 0) summary.append(" · 빈칸 ").append(blanks);
+        if (c.getTurtleSoup() != null) summary.append(" · 질문 ").append(questions);
+        if (steps > 0) summary.append(" · 대본 ").append(steps).append("단계");
+        if (c.getReward() != null) summary.append(" · 보상 ✓");
+        if (words > 0) summary.append(" · 단어 ").append(words);
+        if (c.getInscription() != null) summary.append(" · 새김글 ✓");
+        return new Result(summary.toString(), 0);
+    }
+
+    /** 정답 · 필터 전용 단어를 정규화해서 넣는다. 정규화한 뒤 같은 표기는 하나로. 넣은 개수 */
+    private int addAnswers(Long stageId, List<String> raws, boolean filterOnly) {
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        for (String raw : raws == null ? List.<String>of() : raws) {
+            String normalized = raw == null ? "" : AnswerNormalizer.normalize(raw);
+            if (normalized.isEmpty()) {
+                throw contentError((filterOnly ? "filterWords" : "answers") + ": 빈 표기가 있습니다.");
+            }
+            if (seen.add(normalized)) {
+                addAnswer(stageId, raw, filterOnly);
+            }
+        }
+        return seen.size();
+    }
+
+    private static boolean isEmpty(List<?> list) {
+        return list == null || list.isEmpty();
+    }
+
+    private static BusinessException contentError(String message) {
+        return new BusinessException(ErrorCode.INVALID_CONTENT, message);
     }
 }

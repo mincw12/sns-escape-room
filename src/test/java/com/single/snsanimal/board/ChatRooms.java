@@ -31,6 +31,7 @@ final class ChatRooms {
         return THEMES.computeIfAbsent(id, key -> {
             EscapeTheme theme = BeanUtils.instantiateClass(EscapeTheme.class);
             ReflectionTestUtils.setField(theme, "id", key);
+            ReflectionTestUtils.setField(theme, "slug", "theme-" + key);
             ReflectionTestUtils.setField(theme, "title", "테마 " + key);
             ReflectionTestUtils.setField(theme, "kind",
                     key == MYSTERY_THEME ? ThemeKind.MYSTERY : key == PUZZLE_THEME ? ThemeKind.PUZZLE : ThemeKind.ESCAPE);
@@ -58,6 +59,18 @@ final class ChatRooms {
 
     static ChatRoom mysteryReview() {
         return ROOMS.computeIfAbsent("mystery", key -> withId(ChatRoom.review(theme(MYSTERY_THEME), 1), 300L));
+    }
+
+    /** 함께 푸는 방: 머더 미스터리 id 310, 퍼즐 id 410 */
+    static ChatRoom playing(long themeId) {
+        return ROOMS.computeIfAbsent("playing" + themeId,
+                key -> withId(ChatRoom.playing(theme(themeId)), themeId == MYSTERY_THEME ? 310L : 410L));
+    }
+
+    /** 관리자 방 (id 500 + n) */
+    static ChatRoom custom(long themeId, ChatRoomAccess access, int n) {
+        return ROOMS.computeIfAbsent("custom" + themeId + access + n,
+                key -> withId(ChatRoom.custom(theme(themeId), "관리자 방 " + n, access), 500L + n));
     }
 
     static ChatRoom puzzleReview() {

@@ -29,21 +29,7 @@ public class AdminPuzzleController {
     private final AdminPuzzleService puzzleService;
     private final AdminAuditService audit;
 
-    @Operation(summary = "퍼즐 내용 통째로 넣기", description = """
-            퍼즐 테마의 묶음을 보낸 내용(PuzzleContent JSON)으로 만들거나 바꾼다. 새 묶음은 비공개로 만든다.
-            바꾸면 그 묶음의 진행 · 4단계 기록이 지워진다.
-            ADMIN_017 테마 없음 · ADMIN_019 퍼즐 테마가 아님 · ADMIN_022 형식 오류(무엇이 틀렸는지 메시지로) · ADMIN_023 공개 중""")
-    @PutMapping("/themes/{themeId}/content")
-    public AdminPuzzleContentResponse replace(@AuthenticationPrincipal AuthMember me, @PathVariable Long themeId,
-                                              @RequestBody PuzzleContent content) {
-        AdminPuzzleContentResponse result = puzzleService.replace(themeId, content);
-        AdminPuzzleSetResponse p = result.getPuzzle();
-        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_PUZZLE_CONTENT, AdminActionLog.TargetType.PUZZLE_SET,
-                p.getSetId(), "수식 문제 %d (지운 진행 %d)".formatted(p.getProblems(), result.getDeletedPlays()));
-        return result;
-    }
-
-    @Operation(summary = "퍼즐 공개 · 비공개", description = "공개 전에는 관리자 · 테스트 계정만 플레이한다. 공개 중에는 내용을 바꿀 수 없다. PUZZLE_001 묶음 없음")
+    @Operation(summary = "퍼즐 공개 · 비공개", description = "공개 전(준비 중)에는 관리자 · 테스트 계정만 플레이한다. 내용을 넣으면 저절로 준비 중이 된다. PUZZLE_001 묶음 없음")
     @PutMapping("/sets/{setId}/release")
     public AdminPuzzleSetResponse release(@AuthenticationPrincipal AuthMember me, @PathVariable Long setId,
                                           @Valid @RequestBody AdminMysteryReleaseRequest request) {

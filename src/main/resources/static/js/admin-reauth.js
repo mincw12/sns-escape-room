@@ -1,7 +1,7 @@
 /**
  * 관리자 비밀번호 재확인 (ADMIN_014). 바꾸는 관리자 요청이 재확인을 요구하면 비밀번호 창(#reauth-dialog)을 띄우고,
  * 확인되면 같은 요청을 한 번 더 보낸다. 확인은 10분 유지된다 (서버 AdminReauth).
- * 쓰는 화면: 방탈출 관리(/admin/rooms), 테마 관리(/admin/themes). 화면에 #reauth-dialog · #reauth-form · #reauth-password · #reauth-message 가 있어야 한다.
+ * 쓰는 화면: 테마 관리(/admin/themes). 화면에 #reauth-dialog · #reauth-form · #reauth-password · #reauth-message 가 있어야 한다.
  * 사용: await AdminReauth.write(() => Api.put(...))
  */
 const AdminReauth = (() => {

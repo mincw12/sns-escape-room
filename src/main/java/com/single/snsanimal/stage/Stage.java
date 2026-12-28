@@ -82,6 +82,13 @@ public class Stage {
 
     private java.time.LocalDateTime preparingSince;
 
+    /**
+     * 이 단계가 속한 방탈출 테마를 관리자가 숨겼는지 (V27, 읽기 전용 계산 칸). 숨긴 테마의 방은 준비 중처럼 일반 회원에게 막힌다 ({@link RoomGate})
+     */
+    @org.hibernate.annotations.Formula("(select coalesce(max(t.hidden), 0) from theme t join theme_part p on p.theme_id = t.id "
+            + "where p.part_no = part_no and t.kind = 'ESCAPE')")
+    private boolean themeHidden;
+
     /** 콘텐츠를 바꿨다: 준비 중으로 (이미 준비 중이면 시작 시각은 그대로) */
     public void markPreparing(java.time.LocalDateTime now) {
         if (!preparing) {

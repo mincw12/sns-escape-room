@@ -16,10 +16,14 @@ import org.springframework.stereotype.Component;
 /**
  * 게시판 접근 제어 (이력서 포인트: 진행에 따라 열리는 채팅방, 스포일러 방지의 핵심). PLAN.md 5-4-1, 6장
  * - 전체 게시판: 1단계(튜토리얼)를 깬 회원만 (+ ACTIVE, SecurityConfig). 화면에서 메뉴만 숨기면 API 로 들어올 수 있어서 서버에서 막는다
- * - 채팅방: 테마 종류로 정한다
- *   방탈출   — 튜토리얼을 깬 회원 중 단계 방은 그 단계에 들어간 적이 있는 사람 (진행 중이든 깼든), 후기 방은 그 부를 다 깬 사람
- *   머더 미스터리 후기 방 — 그 사건을 한 번이라도 끝낸 사람 (튜토리얼과 상관없이)
- *   퍼즐 후기 방 — 그 퍼즐을 다 깬 사람 (튜토리얼과 상관없이)
+ * - 채팅방: 방의 입장 조건(ChatRoom.access) × 테마 종류로 정한다. 숨긴 방은 아무도 못 들어간다
+ *   단계 방(방탈출)       — 튜토리얼을 깬 회원 중 그 단계에 들어간 적이 있는 사람 (진행 중이든 깼든)
+ *   STARTED (함께 푸는 방) — 테마를 시작한 사람: 방탈출 = 튜토리얼을 깸, 머더 미스터리 = 사건 시작, 퍼즐 = 퍼즐 시작
+ *   FINISHED (후기 방)    — 테마를 끝낸 사람: 방탈출 = 그 부를 다 깸, 머더 미스터리 = 엔딩을 봄, 퍼즐 = 다 깸
+ *   ANYONE                — 방탈출 튜토리얼을 깬 누구나
+ *   방탈출 테마의 방과 ANYONE 방은 튜토리얼 전이면 SNS_LOCKED, 머더 미스터리 · 퍼즐 방은 튜토리얼과 상관없다
+ * - 스포글: 단계 방 = 그 단계를 깬 뒤에 쓴 글, 끝낸 사람만 있는 방 = 머더 미스터리만 늘 스포,
+ *   시작한 사람 · 누구나 방 = 테마를 끝낸 사람이 쓴 글. 답을 아는 사람(knowsAnswer)과 쓴 사람에게는 가리지 않는다
  * 남의 채팅방은 글 목록뿐 아니라 개별 글·댓글·좋아요도 모두 막는다 (글 id 를 알아도 접근 불가).
  */
 @Component
@@ -30,6 +34,7 @@ public class BoardAccessPolicy {
     private final PlaySessionRepository playSessionRepository;
     private final MysteryCaseRepository mysteryCaseRepository;
     private final ChatRoomRepository chatRoomRepository;
+    private final com.single.snsanimal.escape.ThemeAccess themeAccess;
 
     public void assertCanAccess(Long memberId, BoardRef board) {
         if (board.isAll()) {
@@ -37,7 +42,7 @@ public class BoardAccessPolicy {
             return;
         }
         ChatRoom room = board.room();
-        if (room.themeKind() == ThemeKind.ESCAPE) {
+        if (room.themeKind() == ThemeKind.ESCAPE || room.access() == ChatRoomAccess.ANYONE) {
             assertSnsUnlocked(memberId);
         }
         if (!canEnter(memberId, room)) {
@@ -45,24 +50,66 @@ public class BoardAccessPolicy {
         }
     }
 
-    /** 이 채팅방에 들어갈 수 있는지 (방탈출 방은 튜토리얼을 깼는지도 본다) */
+    /** 이 채팅방에 들어갈 수 있는지 (방탈출 방 · 누구나 방은 튜토리얼을 깼는지도 본다) */
     public boolean canEnter(Long memberId, ChatRoom room) {
+        if (room.isHidden() || (room.getTheme().isHidden() && !themeAccess.isTester(memberId))) {
+            return false; // 숨긴 방 · 숨긴 테마(V27, 관리자 · 테스트 계정은 들어간다)
+        }
+        if (room.isStage()) {
+            return stageProgressRepository.hasClearedTutorial(memberId)
+                    && stageProgressRepository.hasEnteredStageRoom(memberId, room.getStageId());
+        }
+        return switch (room.access()) {
+            case ANYONE -> stageProgressRepository.hasClearedTutorial(memberId);
+            case STARTED -> hasStarted(memberId, room);
+            case FINISHED -> (room.themeKind() != ThemeKind.ESCAPE || stageProgressRepository.hasClearedTutorial(memberId))
+                    && hasFinished(memberId, room);
+        };
+    }
+
+    /** 그 방의 테마를 시작했는지 (방탈출은 튜토리얼을 깼는지) */
+    public boolean hasStarted(Long memberId, ChatRoom room) {
         return switch (room.themeKind()) {
-            case ESCAPE -> stageProgressRepository.hasClearedTutorial(memberId)
-                    && (room.isStage()
-                        ? stageProgressRepository.hasEnteredStageRoom(memberId, room.getStageId())
-                        : stageProgressRepository.hasClearedPart(memberId, room.getPartNo()));
-            case MYSTERY -> caseIdOf(room) != null && hasFinishedCase(memberId, caseIdOf(room));
+            case ESCAPE -> stageProgressRepository.hasClearedTutorial(memberId);
+            case MYSTERY -> chatRoomRepository.hasStartedMystery(memberId, room.getThemeId());
+            case PUZZLE -> chatRoomRepository.hasStartedPuzzle(memberId, room.getThemeId());
+        };
+    }
+
+    /** 그 방의 테마를 끝냈는지 (방탈출은 방의 부를 다 깼는지, 머더 미스터리는 어떤 엔딩이든) */
+    public boolean hasFinished(Long memberId, ChatRoom room) {
+        return switch (room.themeKind()) {
+            case ESCAPE -> stageProgressRepository.hasClearedPart(memberId, room.getPartNo());
+            case MYSTERY -> hasFinishedCase(memberId, caseIdOf(room));
             case PUZZLE -> chatRoomRepository.hasClearedPuzzle(memberId, room.getThemeId());
         };
     }
 
-    /** 그 사건을 한 번이라도 끝냈는지 (어떤 엔딩이든) — 머더 미스터리 후기 방 입장 조건 */
+    /** 답을 아는지 = 그 방의 스포글을 가리지 않아도 되는지. 머더 미스터리는 진실 엔딩을 봤을 때만 */
+    public boolean knowsAnswer(Long memberId, ChatRoom room) {
+        return room.themeKind() == ThemeKind.MYSTERY ? hasSeenTruth(memberId, room) : hasFinished(memberId, room);
+    }
+
+    /**
+     * 이 사람이 지금 이 방에 쓰면 스포글인지 (글 · 댓글 공통).
+     * 단계 방 = 그 단계를 깼으면, 끝낸 사람만 있는 방 = 머더 미스터리만 늘, 시작한 사람 · 누구나 방 = 테마를 끝냈으면
+     */
+    public boolean writesSpoiler(Long memberId, ChatRoom room) {
+        if (room.isStage()) {
+            return hasCleared(memberId, room.getStageId());
+        }
+        if (room.access() == ChatRoomAccess.FINISHED) {
+            return room.themeKind() == ThemeKind.MYSTERY;
+        }
+        return hasFinished(memberId, room);
+    }
+
+    /** 그 사건을 한 번이라도 끝냈는지 (어떤 엔딩이든) */
     public boolean hasFinishedCase(Long memberId, Long caseId) {
         return caseId != null && playSessionRepository.existsByMemberIdAndCaseIdAndStatus(memberId, caseId, SessionStatus.FINISHED);
     }
 
-    /** 머더 미스터리 후기 방에서 그 사건의 진실 엔딩을 봤는지 — 후기 방 글이 바로 보이는 조건 (아니면 가림) */
+    /** 그 방의 사건(머더 미스터리)에서 진실 엔딩을 봤는지 */
     public boolean hasSeenTruth(Long memberId, ChatRoom room) {
         Long caseId = caseIdOf(room);
         return caseId != null && playSessionRepository.existsByMemberIdAndCaseIdAndStatusAndEndingKind(
@@ -70,6 +117,9 @@ public class BoardAccessPolicy {
     }
 
     private Long caseIdOf(ChatRoom room) {
+        if (room.themeKind() != ThemeKind.MYSTERY) {
+            return null;
+        }
         return mysteryCaseRepository.findByThemeId(room.getThemeId()).map(MysteryCase::getId).orElse(null);
     }
 

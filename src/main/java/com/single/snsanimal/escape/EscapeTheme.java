@@ -62,6 +62,10 @@ public class EscapeTheme extends BaseTimeEntity {
     @Column(nullable = false)
     private int displayOrder;
 
+    /** 관리자가 숨긴 테마 (V27): 방탈출 목록 · 채팅방에서 빠지고 플레이 · 입장이 막힌다. 관리자 · 테스트 계정은 보인다 */
+    @Column(nullable = false)
+    private boolean hidden;
+
     /** 새 테마 (관리자). 대표는 아니고, 머더 미스터리는 부 대신 사건 하나라 몇 부작 = 1 */
     public static EscapeTheme create(String slug, ThemeKind kind, String title, String genre, int difficulty,
                                      String description, int plannedParts, int displayOrder) {
@@ -90,6 +94,10 @@ public class EscapeTheme extends BaseTimeEntity {
     }
 
     /** 다른 테마를 대표로 정할 때 */
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
+    }
+
     public void unfeature() {
         this.featured = false;
     }

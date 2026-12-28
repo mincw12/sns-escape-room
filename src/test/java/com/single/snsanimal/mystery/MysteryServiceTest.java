@@ -42,13 +42,16 @@ class MysteryServiceTest {
     @Mock org.springframework.context.ApplicationEventPublisher events;
     MysteryService service;
 
+    @org.mockito.Mock com.single.snsanimal.escape.ThemeAccess themeAccess;
     Member user;
 
     @BeforeEach
     void setUp() {
         service = new MysteryService(caseRepository, contentLoader, sessionRepository, eventRepository, memberRepository,
                 new EndingCollection(sessionRepository, endingRepository),
-                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), events);
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), events, themeAccess);
+        org.mockito.Mockito.lenient().when(themeAccess.canSee(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong()))
+                .thenReturn(true);
         user = Member.signup("user1", "user1@test.com", "hash", "탐정");
     }
 

@@ -17,7 +17,7 @@
 <!--
     상단 메뉴 막대. active = 지금 화면
       'board' / 'room' / 'chat' / 'home' : 로그인한 화면 → 게시판 · 방탈출 · 채팅방 · 내 정보 · 로그아웃
-                                  (지금 화면 메뉴를 강조). 게시판·채팅방 메뉴는 1단계를 깬 뒤에만 보인다 (nav.js)
+                                  (지금 화면 메뉴를 강조). 게시판 메뉴는 1단계를 깬 뒤에만 보인다 (nav.js). 채팅방은 늘 보인다 (잠긴 테마는 화면이 안내)
       'guest'          : 로그인 전 화면 → 로그인 · 회원가입
     서버가 처음부터 그리므로 JS 를 기다리지 않고 바로 보인다. 로그아웃 버튼 동작만 nav.js 가 붙인다.
 -->
@@ -51,16 +51,16 @@
         </a>
         <!--
             로그인한 화면의 메뉴는 세 묶음:
-              플레이 (방탈출) | 소통 (게시판 · 채팅방, 1단계를 깬 뒤에만. 다른 테마 후기 방은 그 테마 화면에서 들어온다) | 계정 (오른쪽 닉네임 버튼 → 내 정보 · 관리자 · 로그아웃)
-            소통 묶음은 1단계(튜토리얼)를 깨기 전에는 숨긴다. nav.js 가 /api/members/me 의 snsUnlocked 를 보고 보여 준다
+              플레이 (방탈출) | 소통 (게시판은 1단계를 깬 뒤에만, 채팅방은 늘 — 머더 미스터리 · 퍼즐 방은 튜토리얼과 상관없다) | 계정 (오른쪽 닉네임 버튼 → 내 정보 · 관리자 · 로그아웃)
+            게시판은 1단계(튜토리얼)를 깨기 전에는 숨긴다. nav.js 가 /api/members/me 의 snsUnlocked 를 보고 보여 준다
         -->
         <nav class="site-nav" aria-label="주 메뉴" th:if="${active != 'guest'}">
             <div class="nav-group">
-                <a th:href="@{/escape}" th:attr="aria-current=${active == 'escape' or active == 'room'} ? 'page' : null">방탈출</a>
+                <a th:href="@{/escape}" th:attr="aria-current=${active == 'escape' or active == 'room'} ? 'page' : null"><svg th:if="${communityPage}" class="community-icon" aria-hidden="true"><use href="/img/community.svg#door"></use></svg>방탈출</a>
             </div>
-            <div class="nav-group nav-group-social" data-requires-sns hidden>
-                <a th:href="@{/}" th:attr="aria-current=${active == 'board'} ? 'page' : null">게시판</a>
-                <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null">채팅방</a>
+            <div class="nav-group nav-group-social">
+                <a th:href="@{/}" data-requires-sns hidden th:attr="aria-current=${active == 'board'} ? 'page' : null"><svg th:if="${communityPage}" class="community-icon" aria-hidden="true"><use href="/img/community.svg#board"></use></svg>게시판</a>
+                <a th:href="@{/chat}" th:attr="aria-current=${active == 'chat'} ? 'page' : null"><svg th:if="${communityPage}" class="community-icon" aria-hidden="true"><use href="/img/community.svg#chat"></use></svg>채팅방</a>
             </div>
         </nav>
         <div class="site-header-actions">
@@ -83,8 +83,7 @@
                     <a th:href="@{/home}" th:attr="aria-current=${active == 'home'} ? 'page' : null">내 정보 · 업적</a>
                     <!-- 관리자에게만 보인다 (nav.js). 실제 차단은 서버의 /api/admin/** 권한 검사 -->
                     <a th:href="@{/admin}" th:attr="aria-current=${active == 'admin'} ? 'page' : null" data-requires-admin hidden>관리자</a>
-                    <a th:href="@{/admin/rooms}" data-requires-admin hidden>방탈출 관리</a>
-                    <a th:href="@{/admin/themes}" data-requires-admin hidden>테마 관리 · 체험</a>
+                    <a th:href="@{/admin/themes}" data-requires-admin hidden>테마 관리</a>
                     <hr class="account-divider">
                     <button type="button" class="account-logout" id="nav-logout">로그아웃</button>
                 </div>

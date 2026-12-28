@@ -139,13 +139,10 @@ public class PageController {
         return "admin";
     }
 
-    /**
-     * 방탈출 관리 (관리자, V16): 단계별 공개 상태(준비 중 · 공개)는 운영에도 있다.
-     * 테스트 계정 단계 이동은 개발에서만 (/api/dev/** 가 운영에는 없어서 화면이 그 칸을 숨긴다)
-     */
+    /** 옛 방탈출 관리 주소: 단계 공개 · 테스트 계정은 테마 관리의 '공개' · '체험' 탭으로 옮겼다 (PLAN.md 6-7) */
     @GetMapping("/admin/rooms")
     public String adminRooms() {
-        return "admin-rooms";
+        return "redirect:/admin/themes";
     }
 
     /** 테마 관리 (관리자): 테마 · 부 정보와 단계별 콘텐츠 준비 정도, 단계마다 '체험하기' */
@@ -170,6 +167,14 @@ public class PageController {
         model.addAttribute("preview", true);
         model.addAttribute("caseId", caseId);
         return "mystery";
+    }
+
+    /** 관리자 퍼즐 체험: 플레이 화면(puzzle.html) 그대로, JS 가 /api/admin/preview/puzzles/** 로 부른다 (내 진행과 분리, PLAN.md 6-7) */
+    @GetMapping("/admin/themes/puzzle-preview/{setId}")
+    public String adminPuzzlePreview(@PathVariable Long setId, Model model) {
+        model.addAttribute("preview", true);
+        model.addAttribute("setId", setId);
+        return "puzzle";
     }
 
     /** 내 정보. 로그인 여부는 화면의 JS 가 판단한다 */

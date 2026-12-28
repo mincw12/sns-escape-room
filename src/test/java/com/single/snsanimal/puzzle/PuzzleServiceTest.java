@@ -45,6 +45,7 @@ class PuzzleServiceTest {
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 18, 12, 0);
 
     @Mock PuzzleSetRepository setRepository;
+    @Mock com.single.snsanimal.escape.ThemeAccess themeAccess;
     @Mock PuzzlePlayRepository playRepository;
     @Mock EquationRoundRepository roundRepository;
     @Mock EquationGuessRepository guessRepository;
@@ -67,7 +68,8 @@ class PuzzleServiceTest {
     @BeforeEach
     void setUp() {
         service = new PuzzleService(setRepository, playRepository, roundRepository, guessRepository, memberRepository,
-                contentReader, problemPicker, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), achievements);
+                contentReader, problemPicker, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), themeAccess, achievements);
+        lenient().when(themeAccess.canSee(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
         set = id(PuzzleSet.of(5L, "예시 퍼즐", "{}", true), 1L);
         play = id(PuzzlePlay.start(1L, 7L), 100L);
         lenient().when(setRepository.findById(1L)).thenReturn(Optional.of(set));

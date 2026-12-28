@@ -57,4 +57,13 @@ public class MysteryStage {
         s.solvedLine = solvedLine;
         return s;
     }
+
+    /** 관리자가 내용을 다시 넣을 때 (같은 단계 번호) */
+    public void update(String title, String question, boolean multiple, int evidenceCount, String solvedLine) {
+        this.title = title;
+        this.question = question;
+        this.multiple = multiple;
+        this.evidenceCount = evidenceCount;
+        this.solvedLine = solvedLine;
+    }
 }

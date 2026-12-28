@@ -156,5 +156,5 @@ const ImageViewer = (() => {
         dialog.showModal();
         display(0);
     }
-    return { button, clear };
+    return { button, clear, show };
 })();

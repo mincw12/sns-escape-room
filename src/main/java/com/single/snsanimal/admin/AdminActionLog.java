@@ -32,10 +32,14 @@ public class AdminActionLog extends BaseCreatedEntity {
         UPDATE_THEME, UPDATE_THEME_PART, CREATE_THEME,
         // 머더 미스터리 사건 (내용 값은 남기지 않고 개수만)
         UPDATE_MYSTERY_CONTENT, RELEASE_MYSTERY, UPDATE_PUZZLE_CONTENT, RELEASE_PUZZLE,
+        // 채팅방 (V26, 관리자 방 만들기 · 바꾸기 · 숨기기 · 지우기)
+        CREATE_CHAT_ROOM, UPDATE_CHAT_ROOM, DELETE_CHAT_ROOM,
+        // 콘텐츠 관리 (V27: 넣기 · 되돌리기 · 내려받기, 내용 값은 남기지 않는다)
+        UPDATE_CONTENT, RESTORE_CONTENT, EXPORT_CONTENT, UPDATE_THEME_COVER,
         DELETE_WITHDRAWN
     }
 
-    public enum TargetType { MEMBER, SANCTION, POST, COMMENT, STAGE, WITHDRAWN_MEMBER, THEME, MYSTERY_CASE, PUZZLE_SET }
+    public enum TargetType { MEMBER, SANCTION, POST, COMMENT, STAGE, WITHDRAWN_MEMBER, THEME, MYSTERY_CASE, PUZZLE_SET, CHAT_ROOM }
 
     public static final int DETAIL_MAX_LENGTH = 500;
 

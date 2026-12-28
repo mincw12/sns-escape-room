@@ -64,7 +64,7 @@ public class BoardService {
         } else if (board.isStage()) {
             found = postRepository.findStageFeed(board.room().getId(), board.stageId(), memberId, hideSpoilers, cursor, limit);
         } else {
-            found = postRepository.findReviewFeed(board.room().getId(), cursor, limit);
+            found = postRepository.findRoomFeed(board.room().getId(), hideSpoilers, cursor, limit);
         }
 
         boolean hasNext = found.size() > pageSize;
@@ -126,7 +126,7 @@ public class BoardService {
             }
             post = Post.writeToRoom(board.room(), author, text, spoiler);
         } else {
-            post = Post.writeToRoom(board.room(), author, text, board.isMysteryReview()); // 후기 방: 필터 없음, 미스터리는 늘 스포
+            post = Post.writeToRoom(board.room(), author, text, accessPolicy.writesSpoiler(memberId, board.room())); // 단계 방이 아니면 필터 없음
         }
         Post saved = postRepository.save(post);
         events.publishEvent(new PostWrittenEvent(memberId, now()));

@@ -32,6 +32,8 @@
 | `V22__create_puzzle.sql` | 퍼즐 테마 (PLAN.md 6-6): `theme.kind` 에 PUZZLE. `puzzle_set`(테마 하나에 하나, content = 문양 · 판 · 정답 · 수식 JSON — 서버만 읽음, 공개 여부), `puzzle_play`(회원 · 묶음마다 지금 단계 · 다 깬 때), `puzzle_equation_round`(4단계 문제 한 판: 문제 번호 · 남은 기회 · PLAYING/CLEARED/FAILED), `puzzle_equation_guess`(추측 한 줄: 칸마다 문양 키 · 기호, 신호 G/Y/X). 실제 내용은 시드에 넣지 않는다 |
 | `V23__puzzle_hidden_ending.sql` | 퍼즐 히든 엔딩: `puzzle_play` 에 시도 날짜(서울) · 그날 시도 횟수 · 연 때 (`ending_day` · `ending_attempts` · `ending_opened_at`). 기존 클리어 기록은 그대로 |
 | `V24__create_chat_room.sql` | 채팅방 테마별로 (PLAN.md 6-2): `chat_room`(테마 · STAGE/REVIEW · 단계 · 부, UNIQUE(stage_id) · UNIQUE(테마, 후기 부 — 생성 칸 `review_part_no`)), 지금 있는 방을 채움 (방탈출 단계 · 부 후기, 사건 · 퍼즐 묶음 후기). `post.room_id`(NULL = 전체 게시판)로 옮기고 `stage_id` · `review_part_no` · `review_case_id` 와 그 FK · CHECK · 인덱스를 지움 (작성자 진행 복합 FK 도 없어짐 — 숨김 계산은 조인으로 그대로). 새 방탈출 단계를 넣는 마이그레이션은 단계 방 행도 넣는다 |
+| `V25__hide_tutorial_chat_posts.sql` | V24 뒷정리: 튜토리얼 단계에 남아 있던 채팅 글(튜토리얼엔 방이 없어 room_id = NULL 로 남음 → 제목 없는 전체 게시판 글이 되어 목록이 500)을 삭제 표시. 방도 제목도 없는 글 = 갈 곳 없는 채팅 글 |
+| `V26__chat_room_playing_custom.sql` | 채팅방 종류 더하기: `kind` 에 PLAYING(함께 푸는 방 — 머더 미스터리 · 퍼즐 테마에 하나, 시작한 사람) · CUSTOM(관리자 방), `name`(관리자 방 이름 30자) · `access`(관리자 방 입장 조건 STARTED / FINISHED / ANYONE) · `hidden`(숨긴 방). 후기 · 함께 푸는 방은 테마(부)에 하나 — 생성 칸 `slot` 에 UNIQUE(theme_id, slot) (전 `review_part_no` 대신, 테마 FK 용 `idx_chat_room_theme` 를 먼저 둔다). CHECK 로 종류마다 칸 조합을 막는다. 지금 있는 사건 · 퍼즐 묶음에 함께 푸는 방을 넣는다 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

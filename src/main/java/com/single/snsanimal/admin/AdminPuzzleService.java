@@ -25,25 +25,22 @@ import java.util.Map;
 
 /**
  * 퍼즐 테마 내용 · 공개 (PLAN.md 6-6 ③). 내용은 JSON 한 덩어리 — 검사(PuzzleContentValidator)를 통과해야 넣는다.
- * 바꾸면 그 묶음의 진행(4단계 기록 포함)을 지운다 (판 · 정답이 바뀌므로). 공개 중에는 바꿀 수 없다
+ * 바꾸면 묶음은 저절로 '준비 중'(비공개)이 되고, 진행은 그대로 두되 4단계의 지금 문제만 지운다 (문제 목록이 바뀔 수 있으므로, PLAN.md 6-7)
  */
 @Service
 @RequiredArgsConstructor
-public class AdminPuzzleService {
+public class AdminPuzzleService implements ContentHandler {
 
     private final EscapeThemeRepository themeRepository;
     private final PuzzleSetRepository setRepository;
     private final PuzzleContentReader contentReader;
     private final JdbcTemplate jdbc;
     private final ChatRoomService chatRoomService;
+    private final ContentJson contentJson;
 
     @Transactional
     public AdminPuzzleContentResponse replace(Long themeId, PuzzleContent content) {
-        EscapeTheme theme = themeRepository.findById(themeId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.THEME_NOT_FOUND));
-        if (theme.getKind() != ThemeKind.PUZZLE) {
-            throw new BusinessException(ErrorCode.INVALID_THEME, "퍼즐 테마가 아닙니다.");
-        }
+        themeId(themeId);
         PuzzleContentValidator.validate(content);
         String json = contentReader.write(content);
         String title = content.getTitle().strip();
@@ -52,12 +49,10 @@ public class AdminPuzzleService {
         int deletedPlays = 0;
         if (set == null) {
             set = setRepository.save(PuzzleSet.of(themeId, title, json, false));
-            chatRoomService.ensureThemeReviewRoom(themeId); // 퍼즐 후기 방 (V24)
+            chatRoomService.ensureThemeRooms(themeId); // 함께 푸는 방 · 후기 방 (V24 · V26)
         } else {
-            if (set.isReleased()) {
-                throw new BusinessException(ErrorCode.PUZZLE_RELEASED);
-            }
-            deletedPlays = clearPlays(set.getId());
+            set.setReleased(false);
+            deletedPlays = clearCurrentRounds(set.getId());
             set.replaceContent(title, json);
         }
         setRepository.flush();
@@ -73,13 +68,48 @@ public class AdminPuzzleService {
         return readiness(List.of(set.getThemeId())).get(set.getThemeId());
     }
 
-    /** 진행 · 4단계 기록을 지운다 (외래 키 순서대로). 지운 진행 수 */
-    private int clearPlays(Long setId) {
+    /**
+     * 4단계에서 풀고 있던 문제(PLAYING)만 지운다 (추측 → 문제 순서). 진행 · 깬 단계 · 끝난 문제 기록은 그대로.
+     * 다음에 4단계를 열면 새 목록에서 문제를 다시 고른다. 지운 문제 수
+     */
+    private int clearCurrentRounds(Long setId) {
         jdbc.update("""
                 DELETE g FROM puzzle_equation_guess g JOIN puzzle_equation_round r ON r.id = g.round_id
-                JOIN puzzle_play p ON p.id = r.play_id WHERE p.set_id = ?""", setId);
-        jdbc.update("DELETE r FROM puzzle_equation_round r JOIN puzzle_play p ON p.id = r.play_id WHERE p.set_id = ?", setId);
-        return jdbc.update("DELETE FROM puzzle_play WHERE set_id = ?", setId);
+                JOIN puzzle_play p ON p.id = r.play_id WHERE p.set_id = ? AND r.status = 'PLAYING'""", setId);
+        return jdbc.update("""
+                DELETE r FROM puzzle_equation_round r JOIN puzzle_play p ON p.id = r.play_id
+                WHERE p.set_id = ? AND r.status = 'PLAYING'""", setId);
+    }
+
+    // ---------- 콘텐츠 처리기 (PLAN.md 6-7) ----------
+
+    @Override
+    public ContentTarget target() {
+        return ContentTarget.PUZZLE;
+    }
+
+    /** 퍼즐 테마인지 확인하고 그 id (콘텐츠의 대상 = 테마) */
+    @Override
+    @Transactional(readOnly = true)
+    public Long themeId(Long themeId) {
+        EscapeTheme theme = themeRepository.findById(themeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.THEME_NOT_FOUND));
+        if (theme.getKind() != ThemeKind.PUZZLE) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, "퍼즐 테마가 아닙니다.");
+        }
+        return themeId;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String export(Long themeId) {
+        return setRepository.findByThemeId(themeId).map(set -> contentJson.write(contentReader.read(set))).orElse(null);
+    }
+
+    @Override
+    public Result apply(Long themeId, String json) {
+        AdminPuzzleContentResponse result = replace(themeId, contentJson.read(json, PuzzleContent.class));
+        return new Result("수식 문제 " + result.getPuzzle().getProblems(), result.getDeletedPlays());
     }
 
     /** 테마 id → 묶음 상태 (개수만). 묶음이 없는 테마는 빠진다 */

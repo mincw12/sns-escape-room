@@ -49,9 +49,9 @@ public class BoardController {
     // ---------- 채팅방 ----------
 
     @Operation(summary = "내 채팅방 목록", description = """
-            들어갈 수 있는 채팅방을 테마별로 (방탈출 목록 순서). 방탈출: 튜토리얼을 깬 뒤 들어간 적 있는 단계 방
+            채팅방이 있는 테마마다 그 안에서 들어갈 수 있는 채팅방 (방탈출 목록 순서, rooms 가 비면 잠긴 테마, released = false 면 준비 중). 방탈출: 튜토리얼을 깬 뒤 들어간 적 있는 단계 방
             (STAGE, cleared = 내가 깼는지) + 다 깬 부의 후기 방. 머더 미스터리: 사건을 끝냈으면 후기 방 (revealed = 진실 엔딩을 봤는지).
-            퍼즐: 다 깼으면 후기 방. 들어갈 방이 없으면 빈 목록""")
+            퍼즐: 다 깼으면 후기 방""")
     @GetMapping("/chat-rooms")
     public List<ChatThemeResponse> myRooms(@AuthenticationPrincipal AuthMember me) {
         return chatRoomService.myRooms(me.memberId());

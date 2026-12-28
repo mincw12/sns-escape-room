@@ -53,6 +53,7 @@ public class PuzzleService {
     private final PuzzleContentReader contentReader;
     private final ProblemPicker problemPicker;
     private final Clock clock;
+    private final com.single.snsanimal.escape.ThemeAccess themeAccess;
     private final AchievementService achievements;
 
     private LocalDateTime seoulNow() {
@@ -176,7 +177,7 @@ public class PuzzleService {
     }
 
     private void assertCanPlay(Long memberId, PuzzleSet set) {
-        if (set.isReleased()) {
+        if (set.isReleased() && themeAccess.canSee(memberId, set.getThemeId())) { // 숨긴 테마(V27)는 관리자 · 테스트 계정만
             return;
         }
         Member member = memberRepository.findById(memberId).orElse(null);

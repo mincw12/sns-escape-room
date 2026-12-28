@@ -15,8 +15,8 @@
     const $ = (id) => document.getElementById(id);
     const NS = 'http://www.w3.org/2000/svg';
     const setId = Number(document.body.dataset.setId);
-    const API = `/api/puzzles/${setId}`;
-    const STORE = `puzzle-${setId}`;
+    const API = document.body.dataset.puzzleApi || `/api/puzzles/${setId}`; // 관리자 체험이면 그림자 계정 API
+    const STORE = `${document.body.dataset.puzzleApi ? 'preview-' : ''}puzzle-${setId}`; // 체험 기억은 내 판과 따로
 
     let v = null;      // 지금 판 (PuzzleView)
     let busy = false;

@@ -26,10 +26,6 @@ public record BoardRef(ChatRoom room) {
         return room != null && room.isStage();
     }
 
-    public boolean isMysteryReview() {
-        return room != null && room.isMysteryReview();
-    }
-
     /** 단계 방의 단계 id. 아니면 null */
     public Long stageId() {
         return isStage() ? room.getStageId() : null;

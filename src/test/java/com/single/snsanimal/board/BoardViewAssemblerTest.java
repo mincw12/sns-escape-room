@@ -204,8 +204,8 @@ class BoardViewAssemblerTest {
         Post post = Post.writeToRoom(ChatRooms.mysteryReview(), author, "범인은…", true);
         ReflectionTestUtils.setField(post, "id", 20L);
         ReflectionTestUtils.setField(post, "createdAt", NOW);
-        given(accessPolicy.hasSeenTruth(2L, ChatRooms.mysteryReview())).willReturn(false); // 증거 부족만 본 사람
-        given(accessPolicy.hasSeenTruth(3L, ChatRooms.mysteryReview())).willReturn(true);  // 진실을 본 사람
+        given(accessPolicy.knowsAnswer(2L, ChatRooms.mysteryReview())).willReturn(false); // 증거 부족만 본 사람
+        given(accessPolicy.knowsAnswer(3L, ChatRooms.mysteryReview())).willReturn(true);  // 진실을 본 사람
 
         assertThat(assembler().post(post, 2L).getMasked()).isTrue();
         assertThat(assembler().post(post, 3L).getMasked()).isFalse();

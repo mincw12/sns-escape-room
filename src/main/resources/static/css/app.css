@@ -2337,6 +2337,12 @@ textarea:focus {
     object-position: 84% 35%;
 }
 
+@media (max-width: 960px) {
+    .esc-hero:has(.esc-art .nameless-cover)::after {
+        background: linear-gradient(0deg, var(--color-bg), transparent 15%);
+    }
+}
+
 .esc-art svg {
     display: block;
     width: 100%;

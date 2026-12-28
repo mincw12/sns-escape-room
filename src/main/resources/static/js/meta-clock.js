@@ -232,7 +232,7 @@ const MetaClock = (() => {
                     ? `rotate(${w.angle - 90}) translate(${WORD_RING}, 0)`
                     : `rotate(${w.angle + 90}) translate(${-WORD_RING}, 0)`,
             });
-            text.textContent = w.word; // 글자로만 넣는다 (XSS 방지)
+            text.textContent = w.word.charAt(0).toUpperCase() + w.word.slice(1).toLowerCase();
             wordLayer.append(text);
         });
         // 바늘보다 아래에 (바늘을 잡는 데 방해되지 않게)

@@ -39,6 +39,7 @@ public class MysteryService {
     private final EndingCollection endingCollection;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final com.single.snsanimal.escape.ThemeAccess themeAccess;
 
     /**
      * 이어 하기: 진행 중인 판이 있으면 그 판. 없어도 마지막 판이 증거 부족이라 재도전할 수 있으면 그 판 (엔딩 화면 그대로 —
@@ -188,7 +189,7 @@ public class MysteryService {
     }
 
     private void assertCanPlay(Long memberId, MysteryCase mysteryCase) {
-        if (mysteryCase.isReleased()) {
+        if (mysteryCase.isReleased() && themeAccess.canSee(memberId, mysteryCase.getThemeId())) {
             return;
         }
         Member member = memberRepository.findById(memberId).orElse(null);
