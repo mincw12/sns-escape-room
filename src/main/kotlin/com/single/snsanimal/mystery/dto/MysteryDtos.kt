@@ -59,6 +59,8 @@ data class MysterySessionResponse(
     val accusation: MysteryAccusationResponse? = null,
     /** 히든 문제 (엔딩을 본 판에서만, 사건에 없으면 null) */
     val hidden: MysteryHiddenResponse? = null,
+    /** 지금 볼 수 있는 사건 그림 (V30) */
+    val images: List<MysteryImageResponse> = emptyList(),
 )
 
 /** 모두에게 보낸 질문 하나와 답들 */
@@ -271,4 +273,37 @@ data class MysteryElapsedRequest(
     @field:NotNull
     @field:Min(0)
     val elapsedMs: Long?,
+)
+
+/**
+ * 그림 위에 사이트가 겹치는 것 (V30, 좌표는 그림 크기 대비 0~1). 그림에는 글자 · 시각을 그리지 않는다.
+ * - TEXT: (x, y) 를 가운데로 text 를 쓴다. size = 그림 너비 대비 글자 크기 (없으면 화면 기본)
+ * - HOTSPOT: (x, y) 왼쪽 위 · w × h 영역을 누르면 히든 문제를 연다 (진실 엔딩 뒤 그림에만). 화면에 표시하지 않는다
+ */
+data class MysteryImageOverlay @JvmOverloads constructor(
+    @field:jakarta.validation.constraints.NotBlank
+    @field:jakarta.validation.constraints.Pattern(regexp = "TEXT|HOTSPOT")
+    val kind: String?,
+    @field:jakarta.validation.constraints.NotNull @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
+    val x: Double?,
+    @field:jakarta.validation.constraints.NotNull @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
+    val y: Double?,
+    @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
+    val w: Double? = null,
+    @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
+    val h: Double? = null,
+    @field:Size(max = 50)
+    val text: String? = null,
+    @field:jakarta.validation.constraints.DecimalMin("0.01") @field:jakarta.validation.constraints.DecimalMax("0.5")
+    val size: Double? = null,
+)
+
+/** 지금 볼 수 있는 사건 그림 (V30). 그림 주소는 화면이 판 API 로 만든다: .../sessions/{sessionId}/images/{id} */
+data class MysteryImageResponse(
+    val id: Long,
+    val key: String,
+    /** 단서 그림이면 그 단서 id (수첩에서 단서 옆에 보인다) */
+    val clueId: Long?,
+    val alt: String,
+    val overlays: List<MysteryImageOverlay>,
 )

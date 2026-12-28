@@ -41,6 +41,7 @@ public class MysteryService {
     private final ApplicationEventPublisher events;
     private final com.single.snsanimal.escape.ThemeAccess themeAccess;
     private final com.single.snsanimal.escape.PartProgress partProgress;
+    private final MysteryImageRepository imageRepository;
 
     /**
      * 이어 하기: 진행 중인 판이 있으면 그 판. 없어도 마지막 판이 증거 부족이라 재도전할 수 있으면 그 판 (엔딩 화면 그대로 —
@@ -181,6 +182,16 @@ public class MysteryService {
     /** 히든 문제의 답 (V28) */
     public MysteryActionResponse solveHidden(Long memberId, Long sessionId, String answer) {
         return act(memberId, sessionId, play -> play.solveHidden(answer));
+    }
+
+    /** 사건 그림 하나 (V30): 이 판에서 지금 볼 수 있는 그림만. 아니면 MYSTERY_005 (있는지도 알리지 않는다) */
+    @Transactional(readOnly = true)
+    public MysteryImage image(Long memberId, Long sessionId, Long imageId) {
+        MysteryPlay play = load(memberId, sessionId);
+        boolean visible = play.visibleImages().stream().anyMatch(i -> i.id().equals(imageId));
+        PlaySession session = sessionRepository.findByIdAndMemberId(sessionId, memberId).orElseThrow();
+        return (visible ? imageRepository.findByIdAndCaseId(imageId, session.getCaseId()) : java.util.Optional.<MysteryImage>empty())
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
     }
 
     private LocalDateTime seoulNow() {

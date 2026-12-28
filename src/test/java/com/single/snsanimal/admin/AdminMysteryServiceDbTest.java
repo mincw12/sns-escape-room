@@ -283,4 +283,56 @@ class AdminMysteryServiceDbTest {
         assertThat(openPart.getPlaying()).isTrue();
         assertThat(openPart.getStages()).isEmpty();
     }
+
+    // ---------------------------------------------------------------- 사건 그림 (V30)
+
+    @Autowired AdminMysteryImageService imageService;
+
+    private static byte[] png() throws IOException {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(4, 3, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+        return out.toByteArray();
+    }
+
+    private static com.single.snsanimal.admin.dto.AdminMysteryImageRequest meta(String key, com.single.snsanimal.mystery.ImageReveal reveal,
+                                                                             String clue, java.util.List<com.single.snsanimal.mystery.dto.MysteryImageOverlay> overlays) {
+        return new com.single.snsanimal.admin.dto.AdminMysteryImageRequest(key, reveal, clue, "설명", overlays);
+    }
+
+    @Test
+    void 사건_그림을_올리면_단서를_얻은_판에만_보이고_바꾸면_주소가_바뀐다() throws IOException {
+        Long themeId = newMysteryTheme();
+        Long caseId = mysteryAdmin.replace(themeId, chatExample()).getMystery().getCaseId();
+        var still = imageService.upload(caseId, meta("still", com.single.snsanimal.mystery.ImageReveal.CLUE, "video",
+                java.util.List.of(new com.single.snsanimal.mystery.dto.MysteryImageOverlay("TEXT", 0.9, 0.1, null, null, "05:11", null))), png());
+        imageService.upload(caseId, meta("map", com.single.snsanimal.mystery.ImageReveal.ALWAYS, null, null), png());
+        assertThat(imageService.images(caseId)).extracting("key").containsExactly("map", "still");
+        assertThat(imageService.images(caseId).get(1).getSize()).isPositive();
+
+        Long sandbox = previewService.mysterySandbox(member("admimg"));
+        MysterySessionResponse s = mysteryService.start(sandbox, caseId, false);
+        assertThat(s.getImages()).extracting("key").containsExactly("map");
+        assertThatThrownBy(() -> mysteryService.image(sandbox, s.getSessionId(), still.getId()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+
+        var asked = mysteryService.ask(sandbox, s.getSessionId(), idOf(s.getNpcs(), "name", "배달원"),
+                idOf(s.getQuestions(), "text", "그날 뭘 봤어요?")).getSession();
+        assertThat(asked.getImages()).extracting("key").containsExactly("map", "still");
+        assertThat(asked.getImages().get(1).getOverlays()).extracting("text").containsExactly("05:11");
+        assertThat(mysteryService.image(sandbox, s.getSessionId(), still.getId()).getContentType()).isEqualTo("image/png");
+
+        var replaced = imageService.upload(caseId, meta("still", com.single.snsanimal.mystery.ImageReveal.CLUE, "video", null), png());
+        assertThat(replaced.getId()).isNotEqualTo(still.getId());
+        assertThat(imageService.delete(caseId, "map")).isEqualTo(1);
+
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.CLUE, "nope", null), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.ALWAYS, null,
+                java.util.List.of(new com.single.snsanimal.mystery.dto.MysteryImageOverlay("HOTSPOT", 0.1, 0.1, 0.2, 0.2, null, null))), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.ALWAYS, null, null),
+                "not an image".getBytes()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_IMAGE);
+    }
 }

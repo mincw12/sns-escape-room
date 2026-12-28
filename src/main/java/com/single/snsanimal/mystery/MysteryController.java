@@ -167,6 +167,23 @@ public class MysteryController {
         return mysteryService.solveHidden(me.memberId(), sessionId, request.getAnswer());
     }
 
+    @Operation(summary = "사건 그림 (V30)", description = """
+            session.images 에 있는 그림만 (지금 볼 수 있는 것). 주소의 그림 id 는 다시 올리면 바뀌므로 오래 캐시해도 된다.
+            MYSTERY_005 볼 수 없는 그림""")
+    @GetMapping("/sessions/{sessionId}/images/{imageId}")
+    public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @PathVariable Long imageId) {
+        return imageResponse(mysteryService.image(me.memberId(), sessionId, imageId));
+    }
+
+    /** 그림 응답 (본인 판에서만 보이는 그림이라 private 캐시) */
+    public static ResponseEntity<byte[]> imageResponse(MysteryImage image) {
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(image.getContentType()))
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePrivate())
+                .body(image.getData());
+    }
+
     @Operation(summary = "걸린 시간 저장", description = "화면이 잰 시간 (다른 탭 · 설계도를 보는 동안 멈춤). 줄어들지 않고, 시작부터 지금까지를 넘지 않는다")
     @PutMapping("/sessions/{sessionId}/elapsed")
     public ResponseEntity<Void> elapsed(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,

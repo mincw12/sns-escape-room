@@ -29,6 +29,7 @@ public class AdminMysteryController {
 
     private final AdminMysteryService mysteryService;
     private final AdminAuditService audit;
+    private final AdminMysteryImageService imageService;
 
     @Operation(summary = "사건 공개 · 비공개", description = """
             공개 전(준비 중)에는 관리자 · 테스트 계정만 플레이한다. 내용을 넣으면 저절로 준비 중이 된다.
@@ -52,5 +53,50 @@ public class AdminMysteryController {
         audit.record(me.memberId(), AdminActionLog.Action.UPDATE_THEME, AdminActionLog.TargetType.THEME, themeId,
                 partNo + "부를 사건으로 (사건 " + result.getCaseId() + ")");
         return result;
+    }
+
+    // ---------------------------------------------------------------- 사건 그림 (V30)
+
+    @Operation(summary = "사건 그림 목록 (V30)", description = "데이터 없이 key · 보이는 때 · 단서 · 설명 · 겹치는 것 · 크기")
+    @org.springframework.web.bind.annotation.GetMapping("/cases/{caseId}/images")
+    public java.util.List<com.single.snsanimal.admin.dto.AdminMysteryImageResponse> images(@PathVariable Long caseId) {
+        return imageService.images(caseId);
+    }
+
+    @Operation(summary = "사건 그림 올리기 · 바꾸기 (V30)", description = """
+            multipart: file(PNG · JPEG · WebP, 2MB) + meta(JSON AdminMysteryImageRequest). 같은 key 면 바꾼다.
+            시각 · 이름표 같은 글자는 그림에 그리지 말고 meta.overlays 의 TEXT 로. 누르면 히든 문제가 열리는 자리는 ENDING 그림의 HOTSPOT.
+            ADMIN_009 그림 형식 · 크기 · ADMIN_020 단서 key 없음 · 겹치는 것 형식""")
+    @PostMapping(value = "/cases/{caseId}/images", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public com.single.snsanimal.admin.dto.AdminMysteryImageResponse uploadImage(
+            @AuthenticationPrincipal AuthMember me, @PathVariable Long caseId,
+            @org.springframework.web.bind.annotation.RequestPart("file") org.springframework.web.multipart.MultipartFile file,
+            @Valid @org.springframework.web.bind.annotation.RequestPart("meta") com.single.snsanimal.admin.dto.AdminMysteryImageRequest meta)
+            throws java.io.IOException {
+        var result = imageService.upload(caseId, meta, file.getBytes());
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_MYSTERY_IMAGES, AdminActionLog.TargetType.MYSTERY_CASE, caseId,
+                "그림 " + result.getKey() + " 올림 (" + result.getReveal() + ")");
+        return result;
+    }
+
+    @Operation(summary = "사건 그림 보기 (관리자)", description = "보이는 때와 상관없이. 캐시하지 않는다")
+    @org.springframework.web.bind.annotation.GetMapping("/cases/{caseId}/images/{imageId}")
+    public org.springframework.http.ResponseEntity<byte[]> image(@PathVariable Long caseId, @PathVariable Long imageId) {
+        var image = imageService.image(caseId, imageId);
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(image.getContentType()))
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(image.getData());
+    }
+
+    @Operation(summary = "사건 그림 지우기 (V30)")
+    @org.springframework.web.bind.annotation.DeleteMapping("/cases/{caseId}/images/{key}")
+    public org.springframework.http.ResponseEntity<Void> deleteImage(@AuthenticationPrincipal AuthMember me,
+                                                                     @PathVariable Long caseId, @PathVariable String key) {
+        if (imageService.delete(caseId, key) > 0) {
+            audit.record(me.memberId(), AdminActionLog.Action.UPDATE_MYSTERY_IMAGES, AdminActionLog.TargetType.MYSTERY_CASE,
+                    caseId, "그림 " + key + " 지움");
+        }
+        return org.springframework.http.ResponseEntity.noContent().build();
     }
 }

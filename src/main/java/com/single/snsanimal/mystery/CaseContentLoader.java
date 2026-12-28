@@ -22,6 +22,8 @@ public class CaseContentLoader {
     private final MysteryEndingRepository endingRepository;
     private final MysteryCaseRepository caseRepository;
     private final MysteryCombinationRepository combinationRepository;
+    private final MysteryImageRepository imageRepository;
+    private final tools.jackson.databind.json.JsonMapper jsonMapper;
 
     public CaseContent load(MysteryCase mysteryCase) {
         Long caseId = mysteryCase.getId();
@@ -38,6 +40,21 @@ public class CaseContentLoader {
                 npcIds.isEmpty() ? List.of() : dialogueRepository.findByNpcIdIn(npcIds),
                 endingRepository.findByCaseId(caseId),
                 mysteryCase.getThemeId() == null ? null : caseRepository.findThemeSlug(mysteryCase.getThemeId()).orElse(null),
-                combinationRepository.findByCaseId(caseId));
+                combinationRepository.findByCaseId(caseId))
+                .withImages(imageRepository.findMetaByCaseId(caseId).stream()
+                        .map(m -> new CaseImage(m.id(), m.imageKey(), m.reveal(), m.clueKey(), m.alt(), overlays(m.overlays())))
+                        .toList());
+    }
+
+    /** 그림 위에 겹치는 것 (JSON). 읽을 수 없으면 겹치지 않는다 (관리자가 올릴 때 검사하므로 생기지 않는다) */
+    private java.util.List<com.single.snsanimal.mystery.dto.MysteryImageOverlay> overlays(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return List.of(jsonMapper.readValue(json, com.single.snsanimal.mystery.dto.MysteryImageOverlay[].class));
+        } catch (tools.jackson.core.JacksonException e) {
+            return List.of();
+        }
     }
 }

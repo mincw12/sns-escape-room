@@ -36,6 +36,8 @@ public class AdminActionLog extends BaseCreatedEntity {
         CREATE_CHAT_ROOM, UPDATE_CHAT_ROOM, DELETE_CHAT_ROOM,
         // 콘텐츠 관리 (V27: 넣기 · 되돌리기 · 내려받기, 내용 값은 남기지 않는다)
         UPDATE_CONTENT, RESTORE_CONTENT, EXPORT_CONTENT, UPDATE_THEME_COVER,
+        // 사건 그림 (V30: 올리기 · 지우기)
+        UPDATE_MYSTERY_IMAGES,
         DELETE_WITHDRAWN
     }
 

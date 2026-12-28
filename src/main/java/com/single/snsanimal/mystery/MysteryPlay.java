@@ -512,7 +512,36 @@ public final class MysteryPlay {
         return new MysterySessionResponse(session.getId(), c.getId(), c.getTitle(), c.introLines(), c.getReporterName(),
                 session.getStatus(), stage(), session.getElapsedMs(), stages(), npcs, questions, openLocations(),
                 places(visible), clues, notes, log, ending(), session.isRetried(), content.themeSlug(),
-                session.getStartStage(), chat, broadcasts(visible), memoView(), accusationView(visible), hiddenView());
+                session.getStartStage(), chat, broadcasts(visible), memoView(), accusationView(visible), hiddenView(),
+                visibleImages(visible).stream().map(i -> new com.single.snsanimal.mystery.dto.MysteryImageResponse(i.id(), i.key(),
+                        clueIdOf(i.clueKey()), i.alt(), i.overlays())).toList());
+    }
+
+    /**
+     * 지금 볼 수 있는 사건 그림 (V30): 처음부터 / 그 단서를 가짐 / 진실 엔딩 뒤 / 히든 문제를 연 뒤 / 히든을 푼 뒤.
+     * 누르는 자리(HOTSPOT)는 히든 문제가 있는 사건에서 진실 엔딩 뒤 그림에만 의미가 있다
+     */
+    public List<CaseImage> visibleImages() {
+        return visibleImages(visibleClueIds());
+    }
+
+    private List<CaseImage> visibleImages(Set<Long> held) {
+        boolean truth = session.getEndingKind() == EndingKind.TRUE;
+        return content.images().stream().filter(i -> switch (i.reveal()) {
+            case ALWAYS -> true;
+            case CLUE -> {
+                Long clueId = clueIdOf(i.clueKey());
+                yield clueId != null && held.contains(clueId);
+            }
+            case ENDING -> truth;
+            case HIDDEN -> truth && hiddenOpened();
+            case SOLVED -> truth && hiddenSolved();
+        }).toList();
+    }
+
+    private Long clueIdOf(String clueKey) {
+        return clueKey == null ? null : content.clues().stream().filter(c -> clueKey.equals(c.getContentKey()))
+                .map(MysteryClue::getId).findFirst().orElse(null);
     }
 
     private List<com.single.snsanimal.mystery.dto.MysteryBroadcastResponse> broadcasts(Set<Long> held) {

@@ -118,4 +118,48 @@ public class AdminMysteryPreviewController {
         mysteryService.recordElapsed(sandbox(me), sessionId, request.getElapsedMs());
         return ResponseEntity.noContent().build();
     }
+
+    // ---------------------------------------------------------------- 1대1 대화 방식 · 그림 (V28 · V30)
+
+    @Operation(summary = "체험: 맞대 보기")
+    @PostMapping("/sessions/{sessionId}/comparisons")
+    public MysteryActionResponse compare(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                         @Valid @RequestBody com.single.snsanimal.mystery.dto.MysteryCompareRequest request) {
+        return mysteryService.compare(sandbox(me), sessionId, request.getClueA(), request.getClueB());
+    }
+
+    @Operation(summary = "체험: 의심 메모")
+    @PostMapping("/sessions/{sessionId}/memo")
+    public MysteryActionResponse memo(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                      @RequestBody com.single.snsanimal.mystery.dto.MysteryMemoRequest request) {
+        return mysteryService.memo(sandbox(me), sessionId, request.getNpcId());
+    }
+
+    @Operation(summary = "체험: 칸 나눈 최종 지목")
+    @PostMapping("/sessions/{sessionId}/accusations")
+    public MysteryActionResponse accuse(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @Valid @RequestBody com.single.snsanimal.mystery.dto.MysteryAccusationRequest request) {
+        return mysteryService.accuse(sandbox(me), sessionId, request.getSlots().stream()
+                .map(s -> new com.single.snsanimal.mystery.MysteryPlay.SlotAnswer(s.getOptionIds(), s.getClueIds())).toList());
+    }
+
+    @Operation(summary = "체험: 히든 문제 열기")
+    @PostMapping("/sessions/{sessionId}/hidden")
+    public MysteryActionResponse openHidden(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId) {
+        return mysteryService.openHidden(sandbox(me), sessionId);
+    }
+
+    @Operation(summary = "체험: 히든 문제의 답")
+    @PostMapping("/sessions/{sessionId}/hidden/answers")
+    public MysteryActionResponse solveHidden(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                             @Valid @RequestBody com.single.snsanimal.mystery.dto.MysteryHiddenAnswerRequest request) {
+        return mysteryService.solveHidden(sandbox(me), sessionId, request.getAnswer());
+    }
+
+    @Operation(summary = "체험: 사건 그림")
+    @GetMapping("/sessions/{sessionId}/images/{imageId}")
+    public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @PathVariable Long imageId) {
+        return com.single.snsanimal.mystery.MysteryController.imageResponse(mysteryService.image(sandbox(me), sessionId, imageId));
+    }
 }

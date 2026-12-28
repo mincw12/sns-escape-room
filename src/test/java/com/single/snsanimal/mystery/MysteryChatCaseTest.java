@@ -284,4 +284,38 @@ class MysteryChatCaseTest {
         assertThat(play.view().getHidden().getSolved()).isTrue();
         assertThat(play.view().getHidden().getEndingTitle()).isEqualTo("이름표");
     }
+
+    // ---------------------------------------------------------------- 그림 (V30)
+
+    private List<String> imageKeys() {
+        return play.view().getImages().stream().map(i -> i.getKey()).toList();
+    }
+
+    @Test
+    void 그림은_보이는_때가_되어야_판에_실린다() {
+        content.clues().stream().filter(c -> c.getId() == 3L).findFirst().orElseThrow().withKey("video");
+        content.withImages(List.of(
+                new CaseImage(901L, "map", ImageReveal.ALWAYS, null, "약도", List.of()),
+                new CaseImage(902L, "video-still", ImageReveal.CLUE, "video", "영상 한 장면",
+                        List.of(new com.single.snsanimal.mystery.dto.MysteryImageOverlay("TEXT", 0.9, 0.1, null, null, "05:11", null))),
+                new CaseImage(903L, "drawer", ImageReveal.ENDING, null, "서랍장", List.of()),
+                new CaseImage(904L, "slate", ImageReveal.HIDDEN, null, "석판 한 줄", List.of()),
+                new CaseImage(905L, "desk", ImageReveal.SOLVED, null, "책상", List.of())));
+
+        assertThat(imageKeys()).containsExactly("map");
+        saved(play.ask(42L, 50L)); // 영상(3)
+        assertThat(imageKeys()).containsExactly("map", "video-still");
+        assertThat(play.view().getImages().get(1).getClueId()).isEqualTo(3L);
+        assertThat(play.view().getImages().get(1).getOverlays().get(0).getText()).isEqualTo("05:11");
+
+        saved(play.show(41L, 3L, null));
+        saved(play.compare(3L, 4L));
+        saved(play.show(40L, 2L, null));
+        saved(play.accuse(RIGHT, NOW));
+        assertThat(imageKeys()).containsExactly("map", "video-still", "drawer");
+        saved(play.openHidden());
+        assertThat(imageKeys()).containsExactly("map", "video-still", "drawer", "slate");
+        saved(play.solveHidden("초록이"));
+        assertThat(imageKeys()).containsExactly("map", "video-still", "drawer", "slate", "desk");
+    }
 }

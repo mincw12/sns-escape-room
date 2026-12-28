@@ -214,3 +214,26 @@ data class AdminThemeCreateRequest(
     @field:NotBlank @field:Size(max = 300)
     val description: String?,
 )
+
+/**
+ * 사건 그림 올리기의 정보 (V30, multipart 의 meta 부분 — JSON). key: 사건 안에서 하나 (같은 key 로 올리면 바꾼다).
+ * reveal: ALWAYS · CLUE(clue = 단서 key 필수) · ENDING · HIDDEN · SOLVED. overlays: 그림 위에 사이트가 겹치는 글자 · 누르는 자리
+ */
+data class AdminMysteryImageRequest(
+    @field:NotBlank @field:Size(max = 30) @field:Pattern(regexp = AdminMysteryContentRequest.KEY) val key: String?,
+    @field:NotNull val reveal: com.single.snsanimal.mystery.ImageReveal?,
+    @field:Size(max = 30) val clue: String? = null,
+    @field:NotBlank @field:Size(max = 200) val alt: String?,
+    @field:Size(max = 30) @field:Valid val overlays: List<com.single.snsanimal.mystery.dto.MysteryImageOverlay>? = null,
+)
+
+/** 사건 그림 하나 (관리자 목록, 데이터 없이). size = 바이트 */
+data class AdminMysteryImageResponse(
+    val id: Long,
+    val key: String,
+    val reveal: com.single.snsanimal.mystery.ImageReveal,
+    val clue: String?,
+    val alt: String,
+    val overlays: List<com.single.snsanimal.mystery.dto.MysteryImageOverlay>,
+    val size: Long,
+)

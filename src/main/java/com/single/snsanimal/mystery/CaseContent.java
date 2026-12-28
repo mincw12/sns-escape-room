@@ -105,6 +105,18 @@ public final class CaseContent {
         return combinations;
     }
 
+    /** 사건 그림 (V30, 데이터 없이). 로더가 채운다 */
+    private List<CaseImage> images = List.of();
+
+    public CaseContent withImages(List<CaseImage> images) {
+        this.images = images;
+        return this;
+    }
+
+    public List<CaseImage> images() {
+        return images;
+    }
+
     /** 1대1 대화 방식 사건인지 (V28) */
     public boolean isChatMode() {
         return mysteryCase.isChatMode();

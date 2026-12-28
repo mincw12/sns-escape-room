@@ -84,7 +84,7 @@
         SANCTION: '제재', LIFT_SANCTION: '제재 해제', FORCE_WITHDRAW: '강제 탈퇴',
         DELETE_POST: '글 삭제', DELETE_COMMENT: '댓글 삭제',
         UPDATE_STAGE_CONTENT: '방 내용', ADD_STAGE_ANSWER: '정답 추가', UPDATE_TURTLE_SOUP: '바다거북 스프',
-        UPDATE_DIALOGUE: '대본', UPDATE_STAGE_IMAGES: '방 이미지', DELETE_WITHDRAWN: '탈퇴 보관 삭제',
+        UPDATE_DIALOGUE: '대본', UPDATE_STAGE_IMAGES: '방 이미지', UPDATE_MYSTERY_IMAGES: '사건 그림', DELETE_WITHDRAWN: '탈퇴 보관 삭제',
         UPDATE_STAGE_REWARD: '방 보상', UPDATE_ANSWER_BLANKS: '빈칸 정답', UPDATE_STAGE_WORDS: '7단계 단어',
         CREATE_CHAT_ROOM: '채팅방 만들기', UPDATE_CHAT_ROOM: '채팅방 바꾸기', DELETE_CHAT_ROOM: '채팅방 지우기',
     };
