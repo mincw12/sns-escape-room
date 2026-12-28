@@ -37,12 +37,14 @@ data class AdminThemeResponse @JvmOverloads constructor(
 }
 
 /** 부 하나. 아직 theme_part 행이 없는 부는 subtitle · description = null, released = false */
-data class AdminThemePartResponse(
+data class AdminThemePartResponse @JvmOverloads constructor(
     val partNo: Int,
     val subtitle: String?,
     val description: String?,
     val released: Boolean,
     val stages: List<AdminStageReadinessResponse>,
+    /** 이 부에 붙은 머더 미스터리 사건 (V29, 열세 시 2부). 방 묶음 부면 null */
+    val mystery: AdminMysteryCaseResponse? = null,
 )
 
 /**

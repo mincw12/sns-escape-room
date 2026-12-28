@@ -84,7 +84,12 @@ public class ChatRoom extends BaseCreatedEntity {
 
     /** 함께 푸는 방 (머더 미스터리 · 퍼즐, 테마에 하나) */
     public static ChatRoom playing(EscapeTheme theme) {
-        return new ChatRoom(theme, ChatRoomKind.PLAYING, null, 1);
+        return playing(theme, 1);
+    }
+
+    /** 함께 푸는 방 — 방탈출 테마의 사건이 붙은 부(V29)마다 하나 */
+    public static ChatRoom playing(EscapeTheme theme, int partNo) {
+        return new ChatRoom(theme, ChatRoomKind.PLAYING, null, partNo);
     }
 
     /** 관리자 방 */
@@ -123,7 +128,7 @@ public class ChatRoom extends BaseCreatedEntity {
     public String displayName() {
         return switch (kind) {
             case STAGE -> stage.getStageNo() + "단계";
-            case PLAYING -> "함께 푸는 방";
+            case PLAYING -> themeKind() == ThemeKind.ESCAPE ? partNo + "부 함께 푸는 방" : "함께 푸는 방";
             case CUSTOM -> name;
             case REVIEW -> themeKind() == ThemeKind.ESCAPE ? partNo + "부 후기" : "후기";
         };

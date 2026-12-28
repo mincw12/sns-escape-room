@@ -91,7 +91,7 @@ class BoardServiceTest {
         lenient().when(postRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         com.single.snsanimal.mystery.MysteryCase mysteryCase = BeanUtils.instantiateClass(com.single.snsanimal.mystery.MysteryCase.class);
         ReflectionTestUtils.setField(mysteryCase, "id", 9L);
-        lenient().when(mysteryCaseRepository.findByThemeId(ChatRooms.MYSTERY_THEME)).thenReturn(Optional.of(mysteryCase));
+        lenient().when(mysteryCaseRepository.findByThemeIdAndPartNoIsNull(ChatRooms.MYSTERY_THEME)).thenReturn(Optional.of(mysteryCase));
     }
 
     private void givenICleared(long stageId) {

@@ -231,4 +231,56 @@ class AdminMysteryServiceDbTest {
                 "\"GIVEN\"", "\"HIDDEN\"");
         assertThat(mysteryService.session(sandbox, s.getSessionId()).getClues()).extracting("name").contains("영상");
     }
+
+    // ---------------------------------------------------------------- 방탈출 테마의 부에 붙은 사건 (V29, 열세 시 2부)
+
+    @Autowired com.single.snsanimal.stage.StageProgressMover progressMover;
+    @Autowired AdminContentService contentService;
+    @Autowired com.single.snsanimal.escape.EscapeThemeService escapeThemeService;
+    @Autowired com.single.snsanimal.mystery.MysteryCaseRepository caseRepository;
+
+    @Test
+    void 방탈출_테마의_부를_사건으로_만들고_앞_부를_깬_사람에게만_열린다() throws IOException {
+        Long themeId = jdbc.queryForObject("SELECT id FROM theme WHERE kind = 'ESCAPE' ORDER BY id LIMIT 1", Long.class);
+        int partNo = jdbc.queryForObject("SELECT MAX(part_no) + 1 FROM stage", Integer.class); // 방이 없는 다음 부 (보통 2부)
+        jdbc.update("UPDATE theme SET planned_parts = GREATEST(planned_parts, ?) WHERE id = ?", partNo, themeId);
+
+        AdminMysteryCaseResponse created = mysteryAdmin.createPartCase(themeId, partNo);
+        Long caseId = created.getCaseId();
+        assertThat(created.getReleased()).isFalse();
+        assertThatThrownBy(() -> mysteryAdmin.createPartCase(themeId, partNo))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_THEME); // 이미 사건이 있음
+        assertThatThrownBy(() -> mysteryAdmin.createPartCase(themeId, partNo - 1))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_THEME); // 방이 있는 부
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_room WHERE theme_id = ? AND part_no = ? AND kind IN ('PLAYING', 'REVIEW')",
+                Integer.class, themeId, partNo)).isEqualTo(2);
+        assertThat(caseRepository.findByThemeIdAndPartNoIsNull(themeId)).isEmpty(); // 테마의 사건 조회에 섞이지 않는다
+
+        // 콘텐츠 관리: 대상 case = 사건 id
+        Long admin = member("admprt");
+        String json = Files.readString(Path.of("docs/mystery-chat-content-example.json"));
+        assertThat(contentService.save(ContentTarget.CASE, caseId, json, admin).getSummary()).contains("인물 3");
+        assertThat(mysteryAdmin.exportCase(caseId)).contains("\"chatMode\" : true");
+        assertThat(mysteryAdmin.release(caseId, true).getReleased()).isTrue();
+
+        // 부가 공개 전이거나 앞 부를 안 깼으면 일반 회원에게는 없는 사건
+        Long player = member("plyprt");
+        assertThatThrownBy(() -> mysteryService.start(player, caseId, false))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_CASE_NOT_FOUND);
+        themeService.updatePart(themeId, partNo, new com.single.snsanimal.admin.dto.AdminThemePartRequest("사건", "소개", true));
+        assertThatThrownBy(() -> mysteryService.start(player, caseId, false))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_CASE_NOT_FOUND);
+        var lockedPart = escapeThemeService.themes(player).getThemes().stream().filter(t -> t.getId() == themeId.longValue())
+                .findFirst().orElseThrow().getParts().get(partNo - 1);
+        assertThat(lockedPart.getStatus()).isEqualTo(com.single.snsanimal.escape.dto.PartStatus.NEED_PREVIOUS);
+
+        progressMover.moveTo(player, partNo - 1, progressMover.stageIds(partNo - 1).lastKey() + 1); // 앞 부 클리어
+        assertThat(mysteryService.start(player, caseId, false).getChatMode()).isTrue();
+        var openPart = escapeThemeService.themes(player).getThemes().stream().filter(t -> t.getId() == themeId.longValue())
+                .findFirst().orElseThrow().getParts().get(partNo - 1);
+        assertThat(openPart.getStatus()).isEqualTo(com.single.snsanimal.escape.dto.PartStatus.OPEN);
+        assertThat(openPart.getMysteryCaseId()).isEqualTo(caseId);
+        assertThat(openPart.getPlaying()).isTrue();
+        assertThat(openPart.getStages()).isEmpty();
+    }
 }

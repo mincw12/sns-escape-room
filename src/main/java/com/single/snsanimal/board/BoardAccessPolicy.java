@@ -70,7 +70,9 @@ public class BoardAccessPolicy {
     /** 그 방의 테마를 시작했는지 (방탈출은 튜토리얼을 깼는지) */
     public boolean hasStarted(Long memberId, ChatRoom room) {
         return switch (room.themeKind()) {
-            case ESCAPE -> stageProgressRepository.hasClearedTutorial(memberId);
+            case ESCAPE -> partCaseId(room) instanceof Long caseId // 사건이 붙은 부(V29)의 방: 그 사건을 시작했는지
+                    ? playSessionRepository.existsByMemberIdAndCaseId(memberId, caseId)
+                    : stageProgressRepository.hasClearedTutorial(memberId);
             case MYSTERY -> chatRoomRepository.hasStartedMystery(memberId, room.getThemeId());
             case PUZZLE -> chatRoomRepository.hasStartedPuzzle(memberId, room.getThemeId());
         };
@@ -79,7 +81,9 @@ public class BoardAccessPolicy {
     /** 그 방의 테마를 끝냈는지 (방탈출은 방의 부를 다 깼는지, 머더 미스터리는 어떤 엔딩이든) */
     public boolean hasFinished(Long memberId, ChatRoom room) {
         return switch (room.themeKind()) {
-            case ESCAPE -> stageProgressRepository.hasClearedPart(memberId, room.getPartNo());
+            case ESCAPE -> partCaseId(room) instanceof Long caseId // 사건이 붙은 부(V29): 그 사건을 끝냈는지
+                    ? hasFinishedCase(memberId, caseId)
+                    : stageProgressRepository.hasClearedPart(memberId, room.getPartNo());
             case MYSTERY -> hasFinishedCase(memberId, caseIdOf(room));
             case PUZZLE -> chatRoomRepository.hasClearedPuzzle(memberId, room.getThemeId());
         };
@@ -87,7 +91,7 @@ public class BoardAccessPolicy {
 
     /** 답을 아는지 = 그 방의 스포글을 가리지 않아도 되는지. 머더 미스터리는 진실 엔딩을 봤을 때만 */
     public boolean knowsAnswer(Long memberId, ChatRoom room) {
-        return room.themeKind() == ThemeKind.MYSTERY ? hasSeenTruth(memberId, room) : hasFinished(memberId, room);
+        return caseIdOf(room) != null ? hasSeenTruth(memberId, room) : hasFinished(memberId, room);
     }
 
     /**
@@ -99,7 +103,7 @@ public class BoardAccessPolicy {
             return hasCleared(memberId, room.getStageId());
         }
         if (room.access() == ChatRoomAccess.FINISHED) {
-            return room.themeKind() == ThemeKind.MYSTERY;
+            return caseIdOf(room) != null; // 사건의 후기 방은 늘 스포 (진실을 본 사람에게만 바로 보인다)
         }
         return hasFinished(memberId, room);
     }
@@ -116,11 +120,24 @@ public class BoardAccessPolicy {
                 memberId, caseId, SessionStatus.FINISHED, EndingKind.TRUE);
     }
 
+    /** 방의 머더 미스터리 사건: 머더 미스터리 테마의 방, 또는 방탈출 테마의 사건이 붙은 부의 방 (V29). 아니면 null */
     private Long caseIdOf(ChatRoom room) {
+        if (room.themeKind() == ThemeKind.ESCAPE) {
+            return partCaseId(room);
+        }
         if (room.themeKind() != ThemeKind.MYSTERY) {
             return null;
         }
-        return mysteryCaseRepository.findByThemeId(room.getThemeId()).map(MysteryCase::getId).orElse(null);
+        return mysteryCaseRepository.findByThemeIdAndPartNoIsNull(room.getThemeId()).map(MysteryCase::getId).orElse(null);
+    }
+
+    /** 방탈출 테마에서 사건이 붙은 부(V29)의 함께 푸는 방 · 후기 방이면 그 사건 id (단계 방 · 관리자 방은 null) */
+    private Long partCaseId(ChatRoom room) {
+        if (room.themeKind() != ThemeKind.ESCAPE || room.isStage() || room.isCustom()) {
+            return null;
+        }
+        return mysteryCaseRepository.findByThemeIdAndPartNo(room.getThemeId(), room.getPartNo())
+                .map(MysteryCase::getId).orElse(null);
     }
 
     /** 1단계(튜토리얼)를 깨기 전에는 전체 게시판 · 방탈출 채팅방에 들어갈 수 없다 */

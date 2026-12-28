@@ -58,6 +58,8 @@ public class AdminThemeService {
                 .filter(t -> t.getKind() == ThemeKind.MYSTERY).map(EscapeTheme::getId).toList());
         Map<Long, AdminPuzzleSetResponse> sets = puzzleService.readiness(themes.stream()
                 .filter(t -> t.getKind() == ThemeKind.PUZZLE).map(EscapeTheme::getId).toList());
+        Map<Long, Map<Integer, AdminMysteryCaseResponse>> partCases = mysteryService.partReadiness(themes.stream()
+                .filter(t -> t.getKind() == ThemeKind.ESCAPE).map(EscapeTheme::getId).toList());
         Map<Long, java.time.LocalDateTime> covers = coverRepository.findStamps().stream().collect(Collectors.toMap(
                 com.single.snsanimal.escape.ThemeCoverRepository.CoverStamp::getThemeId,
                 com.single.snsanimal.escape.ThemeCoverRepository.CoverStamp::getUpdatedAt));
@@ -65,7 +67,7 @@ public class AdminThemeService {
             AdminThemeResponse r = t.getKind() == ThemeKind.MYSTERY
                     ? mysteryResponse(t, cases.get(t.getId()))
                     : t.getKind() == ThemeKind.PUZZLE ? puzzleResponse(t, sets.get(t.getId()))
-                    : response(t, parts, stagesByPart);
+                    : response(t, parts, stagesByPart, partCases.getOrDefault(t.getId(), Map.of()));
             r.setHidden(t.isHidden());
             java.time.LocalDateTime cover = covers.get(t.getId());
             if (cover != null) {
@@ -172,15 +174,17 @@ public class AdminThemeService {
     }
 
     private static AdminThemeResponse response(EscapeTheme t, Map<ThemePart.Key, ThemePart> parts,
-                                               Map<Integer, List<AdminStageReadinessResponse>> stagesByPart) {
+                                               Map<Integer, List<AdminStageReadinessResponse>> stagesByPart,
+                                               Map<Integer, AdminMysteryCaseResponse> partCases) {
         List<AdminThemePartResponse> partList = IntStream.rangeClosed(1, t.getPlannedParts())
                 .mapToObj(no -> {
                     ThemePart p = parts.get(ThemePart.key(t.getId(), no));
+                    AdminMysteryCaseResponse c = partCases.get(no); // 사건이 붙은 부(V29)에는 방이 없다
                     return new AdminThemePartResponse(no,
                             p == null ? null : p.getSubtitle(),
                             p == null ? null : p.getDescription(),
                             p != null && p.isReleased(),
-                            stagesByPart.getOrDefault(no, List.of()));
+                            c != null ? List.of() : stagesByPart.getOrDefault(no, List.of()), c);
                 })
                 .toList();
         return new AdminThemeResponse(t.getId(), t.getSlug(), t.getKind(), t.getTitle(), t.getGenre(), t.getDifficulty(),

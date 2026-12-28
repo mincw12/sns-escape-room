@@ -57,7 +57,7 @@ class ChatRoomServiceTest {
                 ChatRooms.mysteryReview(), ChatRooms.puzzleReview()));
         MysteryCase mysteryCase = BeanUtils.instantiateClass(MysteryCase.class);
         ReflectionTestUtils.setField(mysteryCase, "id", 9L);
-        lenient().when(mysteryCaseRepository.findByThemeId(ChatRooms.MYSTERY_THEME)).thenReturn(Optional.of(mysteryCase));
+        lenient().when(mysteryCaseRepository.findByThemeIdAndPartNoIsNull(ChatRooms.MYSTERY_THEME)).thenReturn(Optional.of(mysteryCase));
     }
 
     @Test

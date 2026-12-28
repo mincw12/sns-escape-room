@@ -64,7 +64,11 @@ public class PageController {
      */
     @GetMapping("/mystery/{caseId}/review")
     public String mysteryReview(@PathVariable Long caseId) {
-        return chatOfTheme(mysteryCaseRepository.findById(caseId).map(MysteryCase::getThemeId).orElse(null));
+        MysteryCase c = mysteryCaseRepository.findById(caseId).orElse(null);
+        if (c != null && c.isPartCase()) { // 방탈출 테마의 부에 붙은 사건(V29): 그 부의 후기 방
+            return "redirect:/chat?theme=" + c.getThemeId() + "&review=" + c.getPartNo();
+        }
+        return chatOfTheme(c == null ? null : c.getThemeId());
     }
 
     /**

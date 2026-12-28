@@ -28,6 +28,21 @@ public class MysteryCase extends BaseTimeEntity {
     @Column(nullable = false)
     private Long themeId;
 
+    /** 방탈출 테마의 몇 부인지 (V29, 열세 시 2부). 머더 미스터리 테마의 사건이면 null */
+    private Integer partNo;
+
+    /** 방탈출 테마의 부에 붙는 사건 (V29). 내용은 관리자가 넣고, 처음엔 비공개 · 1대1 대화 방식 */
+    public static MysteryCase ofPart(Long themeId, int partNo, String title, String intro) {
+        MysteryCase c = of(themeId, title, intro, "뮤즈", "별다른 게 없어요.", false);
+        c.partNo = partNo;
+        c.chatMode = true;
+        return c;
+    }
+
+    public boolean isPartCase() {
+        return partNo != null;
+    }
+
     @Column(nullable = false, length = 100)
     private String title;
 

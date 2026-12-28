@@ -40,6 +40,7 @@ public class MysteryService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final com.single.snsanimal.escape.ThemeAccess themeAccess;
+    private final com.single.snsanimal.escape.PartProgress partProgress;
 
     /**
      * 이어 하기: 진행 중인 판이 있으면 그 판. 없어도 마지막 판이 증거 부족이라 재도전할 수 있으면 그 판 (엔딩 화면 그대로 —
@@ -230,8 +231,13 @@ public class MysteryService {
                 eventRepository.findBySessionIdOrderByIdAsc(session.getId()), seoulNow().toLocalDate());
     }
 
+    /**
+     * 공개된 사건 + 보이는 테마. 방탈출 테마의 부에 붙은 사건(V29)은 부가 공개됐고 앞 부를 깼어야 한다.
+     * 아니면 관리자 · 테스트 계정만 (없는 사건처럼 MYSTERY_001)
+     */
     private void assertCanPlay(Long memberId, MysteryCase mysteryCase) {
-        if (mysteryCase.isReleased() && themeAccess.canSee(memberId, mysteryCase.getThemeId())) {
+        if (mysteryCase.isReleased() && themeAccess.canSee(memberId, mysteryCase.getThemeId())
+                && (!mysteryCase.isPartCase() || partProgress.canEnter(memberId, mysteryCase))) {
             return;
         }
         Member member = memberRepository.findById(memberId).orElse(null);

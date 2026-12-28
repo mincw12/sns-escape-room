@@ -26,7 +26,7 @@ import java.util.List;
 
 /**
  * 콘텐츠 관리 (PLAN.md 6-7): 방탈출 단계 · 머더 미스터리 · 퍼즐을 같은 API 로.
- * {target} = stage(단계 id) · mystery(테마 id) · puzzle(테마 id). 넣기 · 되돌리기는 비밀번호 재확인(10분),
+ * {target} = stage(단계 id) · mystery(테마 id) · puzzle(테마 id) · case(부에 붙은 사건 id, V29). 넣기 · 되돌리기는 비밀번호 재확인(10분),
  * 내려받기는 정답이 들어 있어서 요청마다 비밀번호를 본문으로 다시 받는다. 작업 기록에는 내용 값 없이 요약만 남긴다
  */
 @Tag(name = "Admin - Content", description = "관리자: 콘텐츠 넣기 · 검사 · 내려받기 · 버전")
@@ -93,11 +93,16 @@ public class AdminContentController {
             case "stage" -> ContentTarget.STAGE;
             case "mystery" -> ContentTarget.MYSTERY;
             case "puzzle" -> ContentTarget.PUZZLE;
-            default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "대상은 stage · mystery · puzzle 중 하나입니다.");
+            case "case" -> ContentTarget.CASE; // 방탈출 테마의 부에 붙은 사건 (V29, id = 사건 id)
+            default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "대상은 stage · mystery · puzzle · case 중 하나입니다.");
         };
     }
 
     private static AdminActionLog.TargetType logType(ContentTarget target) {
-        return target == ContentTarget.STAGE ? AdminActionLog.TargetType.STAGE : AdminActionLog.TargetType.THEME;
+        return switch (target) {
+            case STAGE -> AdminActionLog.TargetType.STAGE;
+            case CASE -> AdminActionLog.TargetType.MYSTERY_CASE;
+            default -> AdminActionLog.TargetType.THEME;
+        };
     }
 }

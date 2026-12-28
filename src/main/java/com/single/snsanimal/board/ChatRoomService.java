@@ -117,6 +117,15 @@ public class ChatRoomService {
         }
     }
 
+    /** 방탈출 테마의 사건이 붙은 부(V29)의 함께 푸는 방 · 후기 방 (사건을 만들 때) */
+    @Transactional
+    public void ensurePartCaseRooms(Long themeId, int partNo) {
+        if (chatRoomRepository.findByThemeIdAndKindAndPartNo(themeId, ChatRoomKind.PLAYING, partNo).isEmpty()) {
+            chatRoomRepository.save(ChatRoom.playing(themeRepository.getReferenceById(themeId), partNo));
+        }
+        ensureReviewRoom(themeId, partNo);
+    }
+
     /** 머더 미스터리 · 퍼즐 테마의 함께 푸는 방 · 후기 방 (테마에 하나씩, 사건 · 퍼즐 묶음을 만들 때) */
     @Transactional
     public void ensureThemeRooms(Long themeId) {

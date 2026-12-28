@@ -95,7 +95,7 @@ public class AdminMysteryService implements ContentHandler {
     @Override
     @Transactional(readOnly = true)
     public String export(Long themeId) {
-        MysteryCase c = caseRepository.findByThemeId(themeId).orElse(null);
+        MysteryCase c = caseRepository.findByThemeIdAndPartNoIsNull(themeId).orElse(null);
         return c == null ? null : contentJson.write(content(c));
     }
 
@@ -119,7 +119,7 @@ public class AdminMysteryService implements ContentHandler {
         theme(themeId);
         validate(request);
 
-        MysteryCase mysteryCase = caseRepository.findByThemeIdIn(List.of(themeId)).stream().findFirst().orElse(null);
+        MysteryCase mysteryCase = caseRepository.findByThemeIdInAndPartNoIsNull(List.of(themeId)).stream().findFirst().orElse(null);
         int resetPlays = 0;
         if (mysteryCase == null) {
             mysteryCase = caseRepository.save(MysteryCase.of(themeId, request.getTitle().strip(), request.getIntro().strip(),
@@ -132,6 +132,59 @@ public class AdminMysteryService implements ContentHandler {
         }
         resetPlays = sync(mysteryCase.getId(), request);
         return new AdminMysteryContentResponse(readiness(List.of(themeId)).get(themeId), resetPlays);
+    }
+
+    // ---------------------------------------------------------------- 방탈출 테마의 부에 붙은 사건 (V29, PLAN.md 6-8 ②)
+
+    /**
+     * 방탈출 테마의 부를 머더 미스터리 사건으로 만든다: 비어 있는 비공개 사건(1대1 대화 방식) + 그 부의 함께 푸는 방 · 후기 방.
+     * 내용은 콘텐츠 관리(대상 case = 사건 id)로 넣는다. 방탈출 테마가 아니거나 · 방이 있는 부 · 이미 사건이 있는 부는 ADMIN_019
+     */
+    @Transactional
+    public AdminMysteryCaseResponse createPartCase(Long themeId, int partNo) {
+        EscapeTheme theme = themeRepository.findById(themeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.THEME_NOT_FOUND));
+        if (theme.getKind() != ThemeKind.ESCAPE) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, "방탈출 테마의 부에만 사건을 붙일 수 있습니다.");
+        }
+        if (partNo < 1 || partNo > theme.getPlannedParts()) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, "부 번호는 1 ~ " + theme.getPlannedParts() + " 입니다.");
+        }
+        Integer rooms = jdbc.queryForObject("SELECT COUNT(*) FROM stage WHERE part_no = ?", Integer.class, partNo);
+        if (rooms != null && rooms > 0) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, partNo + "부에는 이미 방이 있습니다.");
+        }
+        if (caseRepository.findByThemeIdAndPartNo(themeId, partNo).isPresent()) {
+            throw new BusinessException(ErrorCode.INVALID_THEME, partNo + "부에는 이미 사건이 있습니다.");
+        }
+        MysteryCase c = caseRepository.saveAndFlush(MysteryCase.ofPart(themeId, partNo, partNo + "부 사건", "준비 중인 사건입니다."));
+        chatRoomService.ensurePartCaseRooms(themeId, partNo);
+        return caseReadiness(c.getId());
+    }
+
+    /** 부에 붙은 사건 (아니면 MYSTERY_001) */
+    @Transactional(readOnly = true)
+    public MysteryCase partCase(Long caseId) {
+        return caseRepository.findById(caseId).filter(MysteryCase::isPartCase)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
+    }
+
+    /** 부에 붙은 사건의 내용 (넣을 때의 JSON 모양) */
+    @Transactional(readOnly = true)
+    public String exportCase(Long caseId) {
+        return contentJson.write(content(partCase(caseId)));
+    }
+
+    /** 부에 붙은 사건의 내용을 넣는다 (replace 와 같은 규칙, 저절로 비공개) */
+    @Transactional
+    public AdminMysteryContentResponse replaceCase(Long caseId, AdminMysteryContentRequest request) {
+        MysteryCase c = partCase(caseId);
+        validate(request);
+        c.setReleased(false);
+        c.updateInfo(request.getTitle().strip(), request.getIntro().strip(),
+                request.getReporterName().strip(), request.getNothingLine().strip());
+        int resetPlays = sync(c.getId(), request);
+        return new AdminMysteryContentResponse(caseReadiness(caseId), resetPlays);
     }
 
     private EscapeTheme theme(Long themeId) {
@@ -153,7 +206,7 @@ public class AdminMysteryService implements ContentHandler {
         }
         mysteryCase.setReleased(released);
         caseRepository.flush();
-        return readiness(List.of(mysteryCase.getThemeId())).get(mysteryCase.getThemeId());
+        return caseReadiness(caseId);
     }
 
     /**
@@ -741,16 +794,43 @@ public class AdminMysteryService implements ContentHandler {
 
     // ---------------------------------------------------------------- 준비 정도
 
-    /** 테마 id → 사건 준비 정도 (사건이 없는 테마는 빠진다). 개수만 읽는다 */
+    /** 테마 id → 머더 미스터리 테마의 사건 준비 정도 (사건이 없는 테마 · 부에 붙은 사건은 빠진다). 개수만 읽는다 */
     @Transactional(readOnly = true)
     public Map<Long, AdminMysteryCaseResponse> readiness(List<Long> themeIds) {
         Map<Long, AdminMysteryCaseResponse> result = new HashMap<>();
-        if (themeIds.isEmpty()) {
-            return result;
+        caseRows("c.part_no IS NULL AND c.theme_id IN", themeIds, (themeId, partNo, r) -> result.put(themeId, r));
+        return result;
+    }
+
+    /** 방탈출 테마 id → 부 → 그 부에 붙은 사건(V29)의 준비 정도 */
+    @Transactional(readOnly = true)
+    public Map<Long, Map<Integer, AdminMysteryCaseResponse>> partReadiness(List<Long> themeIds) {
+        Map<Long, Map<Integer, AdminMysteryCaseResponse>> result = new HashMap<>();
+        caseRows("c.part_no IS NOT NULL AND c.theme_id IN", themeIds,
+                (themeId, partNo, r) -> result.computeIfAbsent(themeId, k -> new HashMap<>()).put(partNo, r));
+        return result;
+    }
+
+    /** 사건 하나의 준비 정도 */
+    @Transactional(readOnly = true)
+    public AdminMysteryCaseResponse caseReadiness(Long caseId) {
+        List<AdminMysteryCaseResponse> one = new ArrayList<>();
+        caseRows("c.id IN", List.of(caseId), (themeId, partNo, r) -> one.add(r));
+        return one.isEmpty() ? null : one.get(0);
+    }
+
+    private interface CaseRow {
+        void accept(Long themeId, Integer partNo, AdminMysteryCaseResponse readiness);
+    }
+
+    /** 사건마다 개수 (where 는 'IN' 으로 끝나는 조건, ids 가 그 목록) */
+    private void caseRows(String where, List<Long> ids, CaseRow row) {
+        if (ids.isEmpty()) {
+            return;
         }
-        String in = String.join(",", themeIds.stream().map(id -> "?").toList());
+        String in = String.join(",", ids.stream().map(id -> "?").toList());
         jdbc.query("""
-                SELECT c.id, c.theme_id, c.title, c.released,
+                SELECT c.id, c.theme_id, c.part_no, c.title, c.released,
                        (SELECT COUNT(*) FROM mystery_stage s WHERE s.case_id = c.id) AS stages,
                        (SELECT COUNT(*) FROM mystery_npc n WHERE n.case_id = c.id) AS npcs,
                        (SELECT COUNT(*) FROM mystery_clue l WHERE l.case_id = c.id) AS clues,
@@ -758,13 +838,13 @@ public class AdminMysteryService implements ContentHandler {
                        (SELECT COUNT(*) FROM mystery_dialogue d JOIN mystery_npc n ON n.id = d.npc_id WHERE n.case_id = c.id) AS dialogues,
                        (SELECT COUNT(*) FROM mystery_ending e WHERE e.case_id = c.id) AS endings,
                        (SELECT COUNT(*) FROM play_session p WHERE p.case_id = c.id) AS plays
-                FROM mystery_case c WHERE c.theme_id IN (%s)
-                """.formatted(in), rs -> {
-            result.put(rs.getLong("theme_id"), new AdminMysteryCaseResponse(rs.getLong("id"), rs.getString("title"),
-                    rs.getBoolean("released"), rs.getInt("stages"), rs.getInt("npcs"), rs.getInt("clues"),
-                    rs.getInt("questions"), rs.getInt("dialogues"), rs.getInt("endings"), rs.getInt("plays")));
-        }, themeIds.toArray());
-        return result;
+                FROM mystery_case c WHERE %s (%s)
+                """.formatted(where, in), rs -> {
+            row.accept(rs.getLong("theme_id"), (Integer) rs.getObject("part_no", Integer.class),
+                    new AdminMysteryCaseResponse(rs.getLong("id"), rs.getString("title"),
+                            rs.getBoolean("released"), rs.getInt("stages"), rs.getInt("npcs"), rs.getInt("clues"),
+                            rs.getInt("questions"), rs.getInt("dialogues"), rs.getInt("endings"), rs.getInt("plays")));
+        }, ids.toArray());
     }
 
     private static <T> List<T> list(List<T> values) {

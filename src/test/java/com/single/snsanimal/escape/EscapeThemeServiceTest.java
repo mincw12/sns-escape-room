@@ -226,7 +226,7 @@ class EscapeThemeServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.ofNullable(viewer));
         MysteryCase c = MysteryCase.of(1L, "예시 사건", "소개", "보고자", "없음", released);
         ReflectionTestUtils.setField(c, "id", 9L);
-        given(mysteryCaseRepository.findByThemeIdIn(List.of(1L))).willReturn(List.of(c));
+        given(mysteryCaseRepository.findByThemeIdInAndPartNoIsNull(List.of(1L))).willReturn(List.of(c));
         return themesWith().getThemes().get(0);
     }
 
@@ -284,7 +284,7 @@ class EscapeThemeServiceTest {
         ReflectionTestUtils.setField(t, "kind", ThemeKind.MYSTERY);
         given(themeRepository.findAllByOrderByDisplayOrderAscIdAsc()).willReturn(List.of(t));
         givenParts();
-        given(mysteryCaseRepository.findByThemeIdIn(List.of(1L))).willReturn(List.of());
+        given(mysteryCaseRepository.findByThemeIdInAndPartNoIsNull(List.of(1L))).willReturn(List.of());
 
         assertThat(themesWith().getThemes().get(0).getMysteryCaseId()).isNull();
     }

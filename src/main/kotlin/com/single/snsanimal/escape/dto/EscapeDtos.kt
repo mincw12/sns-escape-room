@@ -39,7 +39,7 @@ data class EscapeThemeResponse @JvmOverloads constructor(
  * - status: OPEN 들어갈 수 있음 / COMING_SOON 준비 중 / NEED_PREVIOUS 공개됐지만 앞 부를 깨야 열림
  * - action: CONTINUE 지금 방으로 (/room) / REVIEW 다 깸 → 후기 채팅방 / NONE 할 수 있는 것 없음
  */
-data class EscapePartResponse(
+data class EscapePartResponse @JvmOverloads constructor(
     val partNo: Int,
     val subtitle: String?,
     val description: String?,
@@ -49,6 +49,10 @@ data class EscapePartResponse(
     /** 지금 있는 방 번호 (그 부에 진행 중인 방이 없으면 null) */
     val currentStageNo: Int?,
     val action: PartAction,
+    /** 머더 미스터리 사건이 붙은 부 (V29, 열세 시 2부): 사건 id — 화면이 /mystery/{id} 로. 방 묶음 부는 null */
+    val mysteryCaseId: Long? = null,
+    /** 사건이 붙은 부에서 진행 중인 판이 있는지 ('이어서 하기' / '시작하기') */
+    val playing: Boolean = false,
 )
 
 /**

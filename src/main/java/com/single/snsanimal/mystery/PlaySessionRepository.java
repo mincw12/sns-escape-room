@@ -13,6 +13,9 @@ public interface PlaySessionRepository extends JpaRepository<PlaySession, Long> 
     /** 머더 미스터리 후기 방: 이 사건을 끝냈는지 · 진실 엔딩을 봤는지 */
     boolean existsByMemberIdAndCaseIdAndStatus(Long memberId, Long caseId, SessionStatus status);
 
+    /** 그 사건을 시작한 적이 있는지 (어떤 상태든, V29 사건이 붙은 부의 함께 푸는 방) */
+    boolean existsByMemberIdAndCaseId(Long memberId, Long caseId);
+
     boolean existsByMemberIdAndCaseIdAndStatusAndEndingKind(Long memberId, Long caseId, SessionStatus status,
                                                             EndingKind endingKind);
 

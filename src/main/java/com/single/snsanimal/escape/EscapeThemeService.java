@@ -55,6 +55,8 @@ public class EscapeThemeService {
     private final EndingCollection endingCollection;
     private final PuzzleSetRepository puzzleSetRepository;
     private final ThemeCoverRepository coverRepository;
+    private final PartProgress partProgress;
+    private final com.single.snsanimal.mystery.PlaySessionRepository playSessionRepository;
 
     public EscapeThemesResponse themes(Long memberId) {
         Member viewer = memberRepository.findById(memberId).orElse(null);
@@ -82,11 +84,12 @@ public class EscapeThemeService {
         Map<Long, MysteryEndingsResponse> endings = caseByTheme.isEmpty() ? Map.of()
                 : endingCollection.cards(memberId, caseByTheme.values());
         Map<Long, Long> setByTheme = puzzleSets(themes, member);
+        PartCases partCases = partCases(themes, memberId);
         List<EscapeThemeResponse> list = themes.stream()
                 .map(t -> t.getKind() == ThemeKind.MYSTERY
                         ? mystery(t, caseByTheme.get(t.getId()), endings)
                         : t.getKind() == ThemeKind.PUZZLE ? puzzle(t, setByTheme.get(t.getId()))
-                        : theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress))
+                        : theme(t, partsByTheme.getOrDefault(t.getId(), List.of()), progress, partCases))
                 .toList();
         Map<Long, String> covers = coverRepository.coverUrls();
         list.forEach(t -> t.setCoverUrl(covers.get(t.getId())));
@@ -103,7 +106,7 @@ public class EscapeThemeService {
             return Map.of();
         }
         boolean tester = member != null && RoomGate.canTest(member);
-        return mysteryCaseRepository.findByThemeIdIn(ids).stream()
+        return mysteryCaseRepository.findByThemeIdInAndPartNoIsNull(ids).stream()
                 .filter(c -> c.isReleased() || tester)
                 .collect(Collectors.toMap(MysteryCase::getThemeId, MysteryCase::getId, (a, b) -> a));
     }
@@ -137,24 +140,80 @@ public class EscapeThemeService {
                 e == null ? null : e.getCollected(), e == null ? null : e.getTotal());
     }
 
-    private EscapeThemeResponse theme(EscapeTheme t, List<ThemePart> rows, Progress progress) {
+    /**
+     * 방탈출 테마의 부에 붙은 머더 미스터리 사건 (V29): 테마 → 부 → 사건, 이 회원이 진실을 본 사건 · 진행 중인 사건.
+     * 부에 사건이 없으면 읽지 않는다
+     */
+    private record PartCases(Map<Long, Map<Integer, MysteryCase>> byTheme, java.util.Set<Long> truth,
+                             java.util.Set<Long> playing, boolean tester) {
+        Map<Integer, MysteryCase> of(Long themeId) {
+            return byTheme.getOrDefault(themeId, Map.of());
+        }
+    }
+
+    private PartCases partCases(List<EscapeTheme> themes, Long memberId) {
+        List<Long> ids = themes.stream().filter(t -> t.getKind() == ThemeKind.ESCAPE).map(EscapeTheme::getId).toList();
+        Member member = memberRepository.findById(memberId).orElse(null);
+        boolean tester = member != null && RoomGate.canTest(member);
+        List<MysteryCase> cases = ids.isEmpty() ? List.of() : mysteryCaseRepository.findByThemeIdInAndPartNoIsNotNull(ids);
+        Map<Long, Map<Integer, MysteryCase>> byTheme = new java.util.HashMap<>();
+        java.util.Set<Long> truth = new java.util.HashSet<>();
+        java.util.Set<Long> playing = new java.util.HashSet<>();
+        for (MysteryCase c : cases) {
+            byTheme.computeIfAbsent(c.getThemeId(), k -> new java.util.HashMap<>()).put(c.getPartNo(), c);
+            if (partProgress.seenTruth(memberId, c.getId())) {
+                truth.add(c.getId());
+            }
+            if (playSessionRepository.existsByMemberIdAndCaseIdAndStatus(memberId, c.getId(),
+                    com.single.snsanimal.mystery.SessionStatus.PLAYING)) {
+                playing.add(c.getId());
+            }
+        }
+        return new PartCases(byTheme, truth, playing, tester);
+    }
+
+    private EscapeThemeResponse theme(EscapeTheme t, List<ThemePart> rows, Progress progress, PartCases partCases) {
         Map<Integer, ThemePart> byNo = rows.stream().collect(Collectors.toMap(ThemePart::getPartNo, Function.identity()));
         int last = Math.max(t.getPlannedParts(), rows.stream().mapToInt(ThemePart::getPartNo).max().orElse(0));
+        Map<Integer, MysteryCase> cases = partCases.of(t.getId());
+        // 부를 깼는지: 사건이 붙은 부는 진실 엔딩, 아니면 마지막 방 탈출
+        java.util.function.IntPredicate cleared = no -> cases.containsKey(no)
+                ? partCases.truth().contains(cases.get(no).getId()) : progress.cleared(no);
         List<EscapePartResponse> parts = new ArrayList<>();
         for (int no = 1; no <= last; no++) {
-            parts.add(part(no, byNo.get(no), progress)); // 이름표가 없는 계획된 부도 '준비 중' 으로
+            MysteryCase c = cases.get(no);
+            parts.add(c != null ? casePart(no, byNo.get(no), c, partCases, cleared)
+                    : part(no, byNo.get(no), progress, cleared)); // 이름표가 없는 계획된 부도 '준비 중' 으로
         }
         return new EscapeThemeResponse(t.getId(), t.getSlug(), t.getKind(), null, t.getTitle(), t.getGenre(), t.getDifficulty(),
                 t.getDescription(), t.getPlannedParts(), parts);
     }
 
-    private EscapePartResponse part(int partNo, ThemePart row, Progress progress) {
+    /**
+     * 사건이 붙은 부 (V29): 부와 사건이 모두 공개여야 (사건은 관리자 · 테스트 계정이면 공개 전도) 열리고, 앞 부를 깨야 들어간다.
+     * 진실을 봤으면 REVIEW(후기 방), 아니면 CONTINUE(사건 화면). 단계 칸은 없다
+     */
+    private static EscapePartResponse casePart(int partNo, ThemePart row, MysteryCase c, PartCases partCases,
+                                               java.util.function.IntPredicate cleared) {
+        boolean released = row != null && row.isReleased() && (c.isReleased() || partCases.tester());
+        if (!released) {
+            return closed(partNo, PartStatus.COMING_SOON);
+        }
+        if (partNo > 1 && !cleared.test(partNo - 1)) {
+            return closed(partNo, PartStatus.NEED_PREVIOUS);
+        }
+        PartAction action = partCases.truth().contains(c.getId()) ? PartAction.REVIEW : PartAction.CONTINUE;
+        return new EscapePartResponse(partNo, row.getSubtitle(), row.getDescription(), PartStatus.OPEN,
+                List.of(), 0, null, action, c.getId(), partCases.playing().contains(c.getId()));
+    }
+
+    private EscapePartResponse part(int partNo, ThemePart row, Progress progress, java.util.function.IntPredicate cleared) {
         List<Stage> stages = progress.stages(partNo);
         boolean released = row != null && row.isReleased() && !stages.isEmpty();
         if (!released) {
             return closed(partNo, PartStatus.COMING_SOON);
         }
-        if (partNo > 1 && !progress.cleared(partNo - 1)) {
+        if (partNo > 1 && !cleared.test(partNo - 1)) {
             return closed(partNo, PartStatus.NEED_PREVIOUS);
         }
         List<EscapeStageResponse> cells = new ArrayList<>();

@@ -119,7 +119,7 @@
             : mystery
             ? [...new Set([theme.genre, '머더 미스터리'].filter(Boolean)), `난이도 ${stars(theme.difficulty)}`]
             : [theme.genre, `난이도 ${stars(theme.difficulty)}`, `${theme.plannedParts}부작`];
-        if (open) meta.splice(1, 0, `${open.partNo}부 ${open.stages.length}단계`);
+        if (open) meta.splice(1, 0, open.mysteryCaseId ? `${open.partNo}부 머더 미스터리` : `${open.partNo}부 ${open.stages.length}단계`);
         if (mystery && theme.mysteryEndingsTotal) meta.push(`엔딩 ${theme.mysteryEndingsCollected} / ${theme.mysteryEndingsTotal}`);
         $('esc-meta').replaceChildren(...meta.flatMap((m, i) => (i ? [el('span', 'esc-sep', '·'), el('span', '', m)] : [el('span', '', m)])));
         $('esc-desc').textContent = theme.description;
@@ -206,6 +206,11 @@
         if (part.description) txt.append(el('p', '', part.description));
         top.append(txt, actionButton(part));
         box.append(top);
+        if (part.mysteryCaseId) { // 사건이 붙은 부 (V29, 열세 시 2부): 단계 칸 없이 사건으로
+            $('esc-part').replaceChildren(box);
+            if (!quiet) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            return;
+        }
 
         const list = el('ol', 'esc-stages');
         part.stages.forEach((s) => {
@@ -229,6 +234,11 @@
     }
 
     function actionButton(part) {
+        if (part.mysteryCaseId && part.action === 'CONTINUE') { // 사건이 붙은 부 (V29)
+            const a = el('a', 'btn btn-primary esc-enter', part.playing ? '사건 이어서 하기' : '사건 시작하기');
+            a.href = `/mystery/${part.mysteryCaseId}`;
+            return a;
+        }
         if (part.action === 'CONTINUE') {
             // 지금 방이 준비 중이라 들어가도 막히면 (일반 회원) 시작 버튼 대신 '준비 중' (CLAUDE_REVIEW P0-2)
             const now = part.stages.find((s) => s.state === 'NOW');

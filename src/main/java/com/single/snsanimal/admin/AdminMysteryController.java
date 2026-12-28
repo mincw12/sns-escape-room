@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,6 +39,18 @@ public class AdminMysteryController {
         AdminMysteryCaseResponse result = mysteryService.release(caseId, request.getReleased());
         audit.record(me.memberId(), AdminActionLog.Action.RELEASE_MYSTERY, AdminActionLog.TargetType.MYSTERY_CASE, caseId,
                 Boolean.TRUE.equals(request.getReleased()) ? "공개" : "비공개");
+        return result;
+    }
+
+    @Operation(summary = "방탈출 테마의 부를 사건으로 (V29, 열세 시 2부)", description = """
+            비어 있는 비공개 사건(1대1 대화 방식)과 그 부의 함께 푸는 방 · 후기 방을 만든다. 내용은 콘텐츠 관리 대상 case(사건 id)로 넣는다.
+            방탈출 목록에서는 부가 공개됐고 앞 부를 깬 사람에게 열린다. ADMIN_019 방탈출 테마가 아님 · 방이 있는 부 · 이미 사건이 있음""")
+    @PostMapping("/themes/{themeId}/parts/{partNo}/case")
+    public AdminMysteryCaseResponse createPartCase(@AuthenticationPrincipal AuthMember me, @PathVariable Long themeId,
+                                                   @PathVariable int partNo) {
+        AdminMysteryCaseResponse result = mysteryService.createPartCase(themeId, partNo);
+        audit.record(me.memberId(), AdminActionLog.Action.UPDATE_THEME, AdminActionLog.TargetType.THEME, themeId,
+                partNo + "부를 사건으로 (사건 " + result.getCaseId() + ")");
         return result;
     }
 }
