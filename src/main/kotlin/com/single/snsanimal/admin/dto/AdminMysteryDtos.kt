@@ -54,11 +54,19 @@ data class AdminMysteryContentRequest(
     @field:Schema(description = "맞대 보기: 수첩의 두 단서 → 새 단서")
     @field:Size(max = 100) @field:Valid
     val combinations: List<CombinationInput>? = null,
+    @field:Schema(description = "이 사건에서 더 쓰는 뮤즈어 그림 (V31) — 저장소 /img/muse-icons.svg 에 없는 것. svg = 64×64 선화 도형만 (path · circle · ellipse · line · polyline · polygon · rect)")
+    @field:Size(max = 20) @field:Valid
+    val icons: List<IconInput>? = null,
 ) {
     data class HiddenInput(
         @field:NotBlank @field:Size(max = 500) val question: String?,
         @field:Schema(description = "허용 답 (띄어쓰기 · 끝 문장부호는 무시하고 비교)")
         @field:NotEmpty @field:Size(max = 20) val answers: List<String>?,
+    )
+
+    data class IconInput(
+        @field:NotBlank @field:Pattern(regexp = "^[a-z_]{1,20}$") val id: String?,
+        @field:NotBlank @field:Size(max = 4000) val svg: String?,
     )
 
     data class CombinationInput(

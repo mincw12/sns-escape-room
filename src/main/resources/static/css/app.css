@@ -5007,3 +5007,13 @@ body.puzzle-page {
 .mc-zoom-close { display: block; margin-left: auto; }
 .mc-compare-item .mc-gained { text-align: left; }
 .theme-section { margin-top: 24px; }
+
+/* 그림 위 뮤즈어 한 줄 (V31): 1부 석판처럼 금빛 선화, 크기는 그림 너비 기준 */
+.mc-muse {
+    position: absolute; transform: translate(-50%, -50%); display: flex; gap: calc(var(--size, 0.08) * 30cqw);
+    color: #e8c27a; pointer-events: none;
+}
+.mc-muse .tile {
+    flex: none; width: calc(var(--size, 0.08) * 100cqw); height: calc(var(--size, 0.08) * 100cqw); overflow: visible;
+    filter: drop-shadow(0 -2px 1px #070b10) drop-shadow(0 1px 0 #ffdf9c55);
+}

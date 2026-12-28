@@ -414,6 +414,10 @@ public class AdminMysteryService implements ContentHandler {
                 r.getMemoClue() == null ? null : clueIds.get(r.getMemoClue()),
                 hidden == null ? null : hidden.getQuestion().strip(),
                 hidden == null ? List.of() : hidden.getAnswers().stream().map(String::strip).distinct().toList()));
+        // 사건의 뮤즈어 그림 (V31): 저장소에 없는 그림만 DB 에
+        List<AdminMysteryContentRequest.IconInput> icons = list(r.getIcons());
+        caseRepository.findById(caseId).ifPresent(c -> c.updateIcons(icons.isEmpty() ? null : contentJson.write(icons.stream()
+                .map(i -> new AdminMysteryContentRequest.IconInput(i.getId().strip(), i.getSvg().strip())).toList())));
         stageRepository.flush(); // 같은 트랜잭션에서 이어 읽는 준비 정도(JDBC) 전에 DB 로
         return resetPlays;
     }
@@ -584,7 +588,8 @@ public class AdminMysteryService implements ContentHandler {
                 c.hasHidden() ? new HiddenInput(c.getHiddenQuestion(), List.copyOf(c.getHiddenAnswers())) : null,
                 combinationRepository.findByCaseId(caseId).stream().sorted(java.util.Comparator.comparing(MysteryCombination::getId))
                         .map(m -> new CombinationInput(clueKey.get(m.getClueA()), clueKey.get(m.getClueB()),
-                                clueKey.get(m.getResultClueId()), m.getLine())).toList());
+                                clueKey.get(m.getResultClueId()), m.getLine())).toList(),
+                c.getIcons() == null ? null : List.of(contentJson.read(c.getIcons(), AdminMysteryContentRequest.IconInput[].class)));
     }
 
     /** 표에는 종류 칸이 없어서 되살린다: 수첩에 적어 생기는 단서는 STATEMENT, 1대1 대화 방식의 나머지는 GIVEN */
@@ -638,6 +643,16 @@ public class AdminMysteryService implements ContentHandler {
             }
         }
         clueExists.accept("의심 메모(memoClue)", r.getMemoClue());
+        Set<String> iconIds = new HashSet<>();
+        for (AdminMysteryContentRequest.IconInput i : list(r.getIcons())) {
+            if (!iconIds.add(i.getId())) {
+                throw invalid("뮤즈어 그림 id '" + i.getId() + "' 가 겹칩니다.");
+            }
+            if (!com.single.snsanimal.mystery.MuseTokens.isSafeSvg(i.getSvg().strip())) {
+                throw invalid("뮤즈어 그림 '" + i.getId() + "' 의 SVG 에 허용하지 않은 내용이 있습니다 "
+                        + "(path · circle · ellipse · line · polyline · polygon · rect 와 숫자 속성만, '/>' 로 닫기).");
+            }
+        }
 
         Set<String> questions = keys("질문", list(r.getQuestions()).stream().map(QuestionInput::getKey).toList());
         for (QuestionInput q : list(r.getQuestions())) {

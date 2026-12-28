@@ -40,10 +40,11 @@ const InscriptionTablet = (() => {
         return null;
     }
 
-    function tile(cell, number) {
+    /** 그림 한 칸. href 가 있으면 그 symbol (2부 사건 아이콘처럼 저장소 밖의 그림), 없으면 저장소 그림 */
+    function tile(cell, number, href) {
         const svg = el('svg', { viewBox: '0 0 64 64', class: 'tile', role: 'img', 'aria-label': `그림 ${number}` });
         if (/^[a-z_]+$/.test(cell.icon)) {
-            svg.append(el('use', { href: `${SPRITE}#muse-${cell.icon}` }));
+            svg.append(el('use', { href: href || `${SPRITE}#muse-${cell.icon}` }));
         }
         const mark = badge(cell.mark);
         if (mark) {
@@ -75,5 +76,5 @@ const InscriptionTablet = (() => {
         container.hidden = false;
     }
 
-    return { render };
+    return { render, tile };
 })();

@@ -514,7 +514,8 @@ public final class MysteryPlay {
                 places(visible), clues, notes, log, ending(), session.isRetried(), content.themeSlug(),
                 session.getStartStage(), chat, broadcasts(visible), memoView(), accusationView(visible), hiddenView(),
                 visibleImages(visible).stream().map(i -> new com.single.snsanimal.mystery.dto.MysteryImageResponse(i.id(), i.key(), i.reveal(),
-                        clueIdOf(i.clueKey()), i.alt(), i.overlays())).toList());
+                        clueIdOf(i.clueKey()), i.alt(), i.overlays())).toList(),
+                content.icons());
     }
 
     /**

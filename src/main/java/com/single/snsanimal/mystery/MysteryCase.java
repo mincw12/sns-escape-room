@@ -72,6 +72,14 @@ public class MysteryCase extends BaseTimeEntity {
     @Column(length = 500)
     private String hiddenQuestion;
 
+    /** 이 사건에서 더 쓰는 뮤즈어 그림 JSON [{id, svg}] (V31). 없으면 저장소 그림만 */
+    @Column(columnDefinition = "TEXT")
+    private String icons;
+
+    public void updateIcons(String iconsJson) {
+        this.icons = iconsJson;
+    }
+
     /** 히든 문제의 허용 답 (비교는 AnswerNormalizer 로 정규화해서) */
     @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
     @jakarta.persistence.CollectionTable(name = "mystery_hidden_answer",

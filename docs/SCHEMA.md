@@ -1,6 +1,6 @@
 # B안 스키마
 
-> 2026-11-24 작성, 2026-12-29 갱신 (V30 까지). 파일은 `src/main/resources/db/migration` 에 있다.
+> 2026-11-24 작성, 2026-12-29 갱신 (V31 까지). 파일은 `src/main/resources/db/migration` 에 있다.
 > 배포 전이라 V1~V4 는 그 자리에서 고쳐 왔다. 2026-12-01 부터는 로컬 테스트 계정을 살리려고 새 표 · 칸은 V5 부터 새 파일로 더한다 (이미 적용한 파일은 고치지 않는다).
 > 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
 
@@ -38,6 +38,7 @@
 | `V28__mystery_chat_case.sql` | 머더 미스터리 엔진 넓히기 (PLAN.md 6-8, 열세 시 2부). 모두 내용에 있을 때만 켜져 이미 있는 사건은 그대로: `mystery_case.chat_mode`(1대1 대화 방식) · `memo_clue_id`(의심 메모를 여는 단서, 외래 키 없음 — 단서를 다시 넣을 때 순서 문제를 피하려고) · `hidden_question` + `mystery_hidden_answer`(히든 문제와 허용 답), `mystery_clue.hidden`(히든 문제를 열면 더해지는 자료), `mystery_question.broadcast_clue_id`(이 단서를 얻으면 모두에게 보내지는 질문), `mystery_dialogue.gives_clue_id`(들으면 바로 수첩에) + `mystery_dialogue_requirement`(말이 열리는 조건: 단서 묶음, 묶음 안은 모두 · 묶음끼리는 하나만, 말이 지워지면 같이), `mystery_combination`(맞대 보기 짝 → 새 단서, CHECK clue_a_id < clue_b_id), `mystery_stage.slot`(같은 단계 번호의 칸들 = 칸 나눈 지목, UNIQUE (사건, 단계, 칸) — 새 UNIQUE 를 먼저 만들고 옛 것을 지움) · `open_clue_id` · `daily_attempts`(서울 날짜로 하루 횟수, NULL = 옛 방식), `session_event.score`(맞은 칸 수) · `play_day`(지목한 날). 새 행동 COMPARE · MEMO · HIDDEN · SOLVE, 새 엔딩 HIDDEN (엔딩 모음에는 안 넣음) |
 | `V29__part_mystery_case.sql` | 방탈출 테마의 부에 사건 잇기 (PLAN.md 6-8 ②): `mystery_case.part_no`(머더 미스터리 테마의 사건은 NULL) + 생성 칸 `part_key = IFNULL(part_no, 0)` 에 UNIQUE(theme_id, part_key) (옛 UNIQUE(theme_id) 는 새 것을 만든 뒤 지움), `chat_room.slot` 을 함께 푸는 방 = -part_no 로 바꿔 부마다 하나 (이미 있는 함께 푸는 방은 -1), `content_version.target` 에 CASE(부에 붙은 사건 id) |
 | `V30__mystery_image.sql` | 사건 그림 (PLAN.md 6-8 ③): `mystery_image`(사건 · key UNIQUE, 보이는 때 `reveal` ALWAYS / CLUE / ENDING / HIDDEN / SOLVED, CLUE 면 단서 `clue_key` — 외래 키 대신 content_key 라 내용을 다시 넣어도 남음, CHECK 로 CLUE ↔ clue_key, 설명 `alt`, 그림 위 글자 · 누르는 자리 `overlays` JSON, MEDIUMBLOB). 다시 올리면 지우고 새 행 (id 가 주소의 ?v= 역할) |
+| `V31__mystery_case_icons.sql` | 사건의 뮤즈어 그림 (PLAN.md 6-8): `mystery_case.icons` JSON [{id, svg}] — 저장소 `/img/muse-icons.svg` 에 없는 그림(1부 반전이라 공개 저장소에 둘 수 없는 것). svg 는 64×64 선화 도형만 (path · circle · ellipse · line · polyline · polygon · rect 와 숫자 속성, 넣을 때 · 화면에서 거른다). 그림 위 뮤즈어 겹치기(overlays 의 MUSE)가 여기 그림을 먼저 쓴다 |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

@@ -66,6 +66,9 @@ public class AdminMysteryImageService {
             if ("TEXT".equals(o.getKind()) && (o.getText() == null || o.getText().isBlank())) {
                 throw invalid("글자 겹치기(TEXT)에는 text 가 필요합니다.");
             }
+            if ("MUSE".equals(o.getKind()) && !com.single.snsanimal.mystery.MuseTokens.isTokens(o.getText())) {
+                throw invalid("뮤즈어 겹치기(MUSE)의 text 는 'cat sleep:past' 처럼 그림 id(영문 소문자 · _) 또는 id:past|future|ban 을 공백으로 이은 한 줄입니다 (12개까지).");
+            }
             if ("HOTSPOT".equals(o.getKind())) {
                 if (reveal != ImageReveal.ENDING) {
                     throw invalid("누르는 자리(HOTSPOT)는 진실 엔딩 뒤 그림(ENDING)에만 둘 수 있습니다.");

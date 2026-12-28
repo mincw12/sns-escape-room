@@ -117,6 +117,18 @@ public final class CaseContent {
         return images;
     }
 
+    /** 사건의 뮤즈어 그림 (V31). 로더가 채운다 */
+    private List<com.single.snsanimal.mystery.dto.MysteryIconResponse> icons = List.of();
+
+    public CaseContent withIcons(List<com.single.snsanimal.mystery.dto.MysteryIconResponse> icons) {
+        this.icons = icons;
+        return this;
+    }
+
+    public List<com.single.snsanimal.mystery.dto.MysteryIconResponse> icons() {
+        return icons;
+    }
+
     /** 1대1 대화 방식 사건인지 (V28) */
     public boolean isChatMode() {
         return mysteryCase.isChatMode();

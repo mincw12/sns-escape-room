@@ -212,4 +212,21 @@ class AdminMysteryServiceTest {
         assertChatInvalid(n -> ((tools.jackson.databind.node.ArrayNode) n.get("endings")).add(at(n, "endings", 1).deepCopy()),
                 "HIDDEN 엔딩은 히든 문제(hidden)가 있을 때 하나만");
     }
+
+    @Test
+    void 사건의_뮤즈어_그림은_허용한_도형만_id_는_겹치지_않게() throws IOException {
+        assertChatInvalid(n -> ((ObjectNode) n.get("icons").get(0)).put("svg", "<script>alert(1)</script>"), "허용하지 않은 내용");
+        assertChatInvalid(n -> ((ObjectNode) n.get("icons").get(0)).put("svg", "<path d=\"M0 0\" onload=\"x()\"/>"), "허용하지 않은 내용");
+        assertChatInvalid(n -> ((ObjectNode) n.get("icons").get(0)).put("svg", "<image href=\"http://x\"/>"), "허용하지 않은 내용");
+        assertChatInvalid(n -> ((tools.jackson.databind.node.ArrayNode) n.get("icons")).add(n.get("icons").get(0).deepCopy()), "겹칩니다");
+    }
+
+    @Test
+    void 뮤즈어_토큰은_그림_id_와_시제_표시만() {
+        org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("cat sleep:past")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("person water gift:past")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("cat:soon")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("Cat")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("<b>")).isFalse();
+    }
 }

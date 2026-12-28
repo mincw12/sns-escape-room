@@ -61,6 +61,8 @@ data class MysterySessionResponse(
     val hidden: MysteryHiddenResponse? = null,
     /** 지금 볼 수 있는 사건 그림 (V30) */
     val images: List<MysteryImageResponse> = emptyList(),
+    /** 이 사건에서 더 쓰는 뮤즈어 그림 (V31) — 그림 위 MUSE 겹치기에서 저장소 그림보다 먼저 */
+    val icons: List<MysteryIconResponse> = emptyList(),
 )
 
 /** 모두에게 보낸 질문 하나와 답들 */
@@ -279,10 +281,11 @@ data class MysteryElapsedRequest(
  * 그림 위에 사이트가 겹치는 것 (V30, 좌표는 그림 크기 대비 0~1). 그림에는 글자 · 시각을 그리지 않는다.
  * - TEXT: (x, y) 를 가운데로 text 를 쓴다. size = 그림 너비 대비 글자 크기 (없으면 화면 기본)
  * - HOTSPOT: (x, y) 왼쪽 위 · w × h 영역을 누르면 히든 문제를 연다 (진실 엔딩 뒤 그림에만). 화면에 표시하지 않는다
+ * - MUSE (V31): (x, y) 를 가운데로 뮤즈어 한 줄 — text = "cat sleep:past" 처럼 그림 id 또는 id:past|future|ban 을 공백으로. size = 그림 너비 대비 타일 한 칸 크기
  */
 data class MysteryImageOverlay @JvmOverloads constructor(
     @field:jakarta.validation.constraints.NotBlank
-    @field:jakarta.validation.constraints.Pattern(regexp = "TEXT|HOTSPOT")
+    @field:jakarta.validation.constraints.Pattern(regexp = "TEXT|HOTSPOT|MUSE")
     val kind: String?,
     @field:jakarta.validation.constraints.NotNull @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
     val x: Double?,
@@ -292,7 +295,7 @@ data class MysteryImageOverlay @JvmOverloads constructor(
     val w: Double? = null,
     @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
     val h: Double? = null,
-    @field:Size(max = 50)
+    @field:Size(max = 200)
     val text: String? = null,
     @field:jakarta.validation.constraints.DecimalMin("0.01") @field:jakarta.validation.constraints.DecimalMax("0.5")
     val size: Double? = null,
@@ -309,3 +312,6 @@ data class MysteryImageResponse(
     val alt: String,
     val overlays: List<MysteryImageOverlay>,
 )
+
+/** 사건의 뮤즈어 그림 하나 (V31): id 와 64×64 선화 도형 (서버가 허용한 도형만, 화면도 한 번 더 거른다) */
+data class MysteryIconResponse(val id: String, val svg: String)

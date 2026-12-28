@@ -234,7 +234,8 @@ class AdminMysteryServiceDbTest {
         assertThat(again.getDeletedPlays()).isZero();
         assertThat(mysteryAdmin.export(themeId)).isEqualTo(exported);
         assertThat(exported).contains("\"chatMode\"", "\"slots\"", "\"requires\"", "\"broadcastClue\"", "\"combinations\"",
-                "\"GIVEN\"", "\"HIDDEN\"");
+                "\"GIVEN\"", "\"HIDDEN\"", "\"icons\"");
+        assertThat(mysteryService.session(sandbox, s.getSessionId()).getIcons()).extracting("id").containsExactly("pot");
         assertThat(mysteryService.session(sandbox, s.getSessionId()).getClues()).extracting("name").contains("영상");
     }
 
@@ -345,5 +346,13 @@ class AdminMysteryServiceDbTest {
         assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.ALWAYS, null, null),
                 "not an image".getBytes()))
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_IMAGE);
+
+        // 뮤즈어 겹치기 (V31): 그림 id 와 시제 표시만
+        var muse = imageService.upload(caseId, meta("slate", com.single.snsanimal.mystery.ImageReveal.ALWAYS, null,
+                java.util.List.of(new com.single.snsanimal.mystery.dto.MysteryImageOverlay("MUSE", 0.5, 0.5, null, null, "pot water:past", 0.1))), png());
+        assertThat(muse.getOverlays()).extracting("text").containsExactly("pot water:past");
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.ALWAYS, null,
+                java.util.List.of(new com.single.snsanimal.mystery.dto.MysteryImageOverlay("MUSE", 0.5, 0.5, null, null, "<b>고양이</b>", null))), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
     }
 }

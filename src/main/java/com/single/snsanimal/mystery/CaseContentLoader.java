@@ -43,7 +43,22 @@ public class CaseContentLoader {
                 combinationRepository.findByCaseId(caseId))
                 .withImages(imageRepository.findMetaByCaseId(caseId).stream()
                         .map(m -> new CaseImage(m.id(), m.imageKey(), m.reveal(), m.clueKey(), m.alt(), overlays(m.overlays())))
-                        .toList());
+                        .toList())
+                .withIcons(icons(mysteryCase.getIcons()));
+    }
+
+    /** 사건의 뮤즈어 그림 (JSON [{id, svg}]). 허용한 도형이 아닌 그림은 뺀다 (넣을 때 검사하므로 생기지 않는다) */
+    private java.util.List<com.single.snsanimal.mystery.dto.MysteryIconResponse> icons(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return java.util.Arrays.stream(jsonMapper.readValue(json, com.single.snsanimal.mystery.dto.MysteryIconResponse[].class))
+                    .filter(i -> MuseTokens.ICON_ID.matcher(i.getId()).matches() && MuseTokens.isSafeSvg(i.getSvg()))
+                    .toList();
+        } catch (tools.jackson.core.JacksonException e) {
+            return List.of();
+        }
     }
 
     /** 그림 위에 겹치는 것 (JSON). 읽을 수 없으면 겹치지 않는다 (관리자가 올릴 때 검사하므로 생기지 않는다) */

@@ -4,6 +4,9 @@
   "reporterName": "뮤즈",
   "nothingLine": "별다른 게 없어요.",
   "chatMode": true,
+  "icons": [
+    { "id": "pot", "svg": "<path d=\"M18 30H46L42 56H22Z\"/><path d=\"M32 30V14M32 20Q24 12 20 16M32 22Q40 14 44 18\"/>" }
+  ],
   "memoClue": "record",
   "hidden": { "question": "화분의 이름은?", "answers": ["초록이", "초록"] },
   "npcs": [

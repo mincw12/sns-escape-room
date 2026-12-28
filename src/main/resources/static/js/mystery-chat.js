@@ -96,6 +96,8 @@ const MysteryChat = (() => {
                 t.style.top = `${o.y * 100}%`;
                 if (o.size) t.style.setProperty('--size', String(o.size));
                 fig.append(t);
+            } else if (o.kind === 'MUSE') {
+                fig.append(museRow(o));
             } else if (o.kind === 'HOTSPOT' && hotspot) {
                 const b = el('button', 'mc-hotspot');
                 b.type = 'button';
@@ -137,7 +139,72 @@ const MysteryChat = (() => {
 
     // ---------------------------------------------------------------- 그리기
 
+    // ---------------------------------------------------------------- 뮤즈어 (V31)
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const SHAPES = {
+        path: ['d'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'], line: ['x1', 'y1', 'x2', 'y2'],
+        polyline: ['points'], polygon: ['points'], rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
+    };
+    const SAFE_VALUE = /^[0-9a-zA-Z\s.,-]*$/;
+
+    /** 서버가 허용한 도형만 다시 골라 만든다 (퍼즐 문양과 같은 방식) */
+    function shapes(svgText) {
+        const doc = new DOMParser().parseFromString(`<svg xmlns="${NS}">${svgText || ''}</svg>`, 'image/svg+xml');
+        if (doc.getElementsByTagName('parsererror').length) return [];
+        return [...doc.documentElement.children].flatMap((node) => {
+            const allowed = SHAPES[node.localName];
+            if (!allowed) return [];
+            const shape = document.createElementNS(NS, node.localName);
+            [...allowed, 'stroke-width'].forEach((a) => {
+                const v = node.getAttribute(a);
+                if (v != null && SAFE_VALUE.test(v)) shape.setAttribute(a, v);
+            });
+            return [shape];
+        });
+    }
+
+    /** 사건 아이콘 모음 (<symbol id="mc-icon-ID">, 저장소 아이콘과 같은 금빛 선화) */
+    function buildIcons() {
+        let sprite = $('mc-icons');
+        if (!sprite) {
+            sprite = document.createElementNS(NS, 'svg');
+            sprite.id = 'mc-icons';
+            sprite.setAttribute('aria-hidden', 'true');
+            sprite.setAttribute('width', '0');
+            sprite.setAttribute('height', '0');
+            sprite.style.position = 'absolute';
+            document.body.prepend(sprite);
+        }
+        sprite.replaceChildren(...(s.icons || []).filter((i) => /^[a-z_]{1,20}$/.test(i.id)).map((i) => {
+            const symbol = document.createElementNS(NS, 'symbol');
+            symbol.id = `mc-icon-${i.id}`;
+            symbol.setAttribute('viewBox', '0 0 64 64');
+            const g = document.createElementNS(NS, 'g');
+            [['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '3.6'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]
+                .forEach(([k, v]) => g.setAttribute(k, v));
+            g.append(...shapes(i.svg));
+            symbol.append(g);
+            return symbol;
+        }));
+    }
+
+    /** 그림 위 뮤즈어 한 줄: 'cat sleep:past' → 타일 (1부 석판과 같은 모서리 표시). 사건 아이콘이 있으면 그것 */
+    function museRow(o) {
+        const row = el('div', 'mc-muse');
+        row.style.left = `${o.x * 100}%`;
+        row.style.top = `${o.y * 100}%`;
+        if (o.size) row.style.setProperty('--size', String(o.size));
+        const own = new Set((s.icons || []).map((i) => i.id));
+        (o.text || '').trim().split(/\s+/).forEach((token, i) => {
+            const [icon, mark] = token.split(':');
+            row.append(InscriptionTablet.tile({ icon, mark }, i + 1, own.has(icon) ? `#mc-icon-${icon}` : undefined));
+        });
+        return row;
+    }
+
     function render() {
+        buildIcons();
         $('mc-title').textContent = s.title;
         document.title = `${s.title} · 머더 미스터리`;
         renderIntro();
