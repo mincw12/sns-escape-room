@@ -1130,6 +1130,12 @@
     async function load(restartGame) {
         try {
             s = await Api.post(`${API}/cases/${caseId}/sessions${restartGame ? '?restart=true' : ''}`);
+            if (s.chatMode && typeof MysteryChat !== 'undefined') { // 1대1 대화 방식 (V28, 열세 시 2부)
+                $('mys').hidden = true;
+                $('mys-error').hidden = true;
+                MysteryChat.start(s, { api: API, caseId });
+                return;
+            }
             npcId = null;
             $('deduce-form').dataset.stage = ''; // 지난 판에서 고르던 것을 남기지 않게
             $('mys-notice').hidden = true;       // 단계 알림은 맞힌 그때만 (다시 열면 반복하지 않는다)

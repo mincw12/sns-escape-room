@@ -221,6 +221,115 @@
             <button type="button" class="btn btn-primary mys-nb-open" id="mys-nb-open"
                     aria-controls="mys-notebook" aria-expanded="false">📓 수첩</button>
         </section>
+
+        <!--
+            1대1 대화 방식 사건 (V28, PLAN.md 6-8 — 열세 시 2부). mystery-chat.js 가 그린다.
+            - 왼쪽: 대화 상대 (인물마다 1대1, '모두에게 보낸 질문' 은 단서를 얻으면 생긴다)
+            - 가운데: 고른 사람과의 대화 + 지금 물을 수 있는 질문 · 수첩의 단서 보여 주기
+            - 오른쪽: 수첩 (단서 · 그림 · 맞대 보기) · 최종 지목 (칸마다, 틀리면 맞은 칸 수만, 하루 횟수)
+            엔딩 · 히든 문제는 가운데에 이어서. 그림 위 글자 · 누르는 자리는 서버가 준 좌표로 겹친다
+        -->
+        <section class="mc" id="mc" hidden>
+            <div class="mys-bar mys-hero">
+                <div class="mys-hero-art" id="mc-hero-art" aria-hidden="true"></div>
+                <div>
+                    <p class="room-stage" id="mc-kicker">머더 미스터리</p>
+                    <h1 class="board-title" id="mc-title"></h1>
+                </div>
+                <div class="mys-bar-side">
+                    <button type="button" class="btn-text" id="mc-intro-toggle" aria-controls="mc-intro" aria-expanded="false">사건 개요</button>
+                    <button type="button" class="btn-text" id="mc-restart">처음부터</button>
+                </div>
+            </div>
+            <div class="mys-intro" id="mc-intro" hidden></div>
+            <div class="mc-files" id="mc-files" hidden></div>
+
+            <div class="mc-grid">
+                <nav class="mys-panel mc-people" aria-labelledby="mc-people-title">
+                    <h2 class="section-title" id="mc-people-title">대화</h2>
+                    <ul class="mc-people-list" id="mc-people"></ul>
+                </nav>
+
+                <section class="mys-panel mc-talk" aria-labelledby="mc-talk-title">
+                    <h2 class="section-title" id="mc-talk-title">대화 상대를 고르세요</h2>
+                    <ol class="mc-messages" id="mc-messages" aria-live="polite"></ol>
+                    <div class="mc-ask" id="mc-ask" hidden>
+                        <h3 class="mys-sub">물어볼 것</h3>
+                        <div class="mc-questions" id="mc-questions"></div>
+                        <p class="hint" id="mc-questions-empty" hidden>지금 이 사람에게 물어볼 것이 없어요. 단서를 보여 주거나 다른 사람과 이야기해 보세요.</p>
+                        <h3 class="mys-sub">수첩의 단서 보여 주기</h3>
+                        <div class="mc-show">
+                            <label for="mc-show-clue" class="sr-only">보여 줄 단서</label>
+                            <select id="mc-show-clue"></select>
+                            <button type="button" class="btn btn-secondary btn-sm" id="mc-show-btn">보여 주기</button>
+                        </div>
+                    </div>
+                    <section class="mc-ending" id="mc-ending" hidden aria-labelledby="mc-ending-title">
+                        <p class="room-stage">엔딩</p>
+                        <h2 class="board-title" id="mc-ending-title" tabindex="-1"></h2>
+                        <div class="mc-ending-body" id="mc-ending-body"></div>
+                        <div class="mc-scene" id="mc-ending-images"></div>
+                        <p class="mc-ending-links">
+                            <a class="btn btn-secondary btn-sm" id="mc-review" hidden>후기 방</a>
+                            <a class="btn-text" href="/escape">방탈출 목록으로</a>
+                        </p>
+                    </section>
+                    <section class="mc-hidden" id="mc-hidden" hidden aria-labelledby="mc-hidden-title">
+                        <h2 class="section-title" id="mc-hidden-title">아직 남은 것</h2>
+                        <div class="mc-scene" id="mc-hidden-images"></div>
+                        <p class="mc-hidden-question" id="mc-hidden-question"></p>
+                        <form class="mc-hidden-form" id="mc-hidden-form">
+                            <label for="mc-hidden-input" class="sr-only">답</label>
+                            <input id="mc-hidden-input" maxlength="100" autocomplete="off">
+                            <button type="submit" class="btn btn-primary btn-sm">제안하기</button>
+                        </form>
+                        <p class="message" id="mc-hidden-result" role="status"></p>
+                        <div id="mc-hidden-ending" hidden>
+                            <h3 class="board-title" id="mc-hidden-ending-title" tabindex="-1"></h3>
+                            <div class="mc-ending-body" id="mc-hidden-ending-body"></div>
+                            <div class="mc-scene" id="mc-solved-images"></div>
+                        </div>
+                    </section>
+                    <p class="message" id="mc-message" role="status"></p>
+                </section>
+
+                <aside class="mys-panel mc-side" aria-labelledby="mc-nb-title">
+                    <h2 class="section-title" id="mc-nb-title">수첩</h2>
+                    <ul class="mc-clues" id="mc-clues"></ul>
+                    <div class="mc-compare" id="mc-compare">
+                        <h3 class="mys-sub">맞대 보기</h3>
+                        <p class="hint">수첩의 단서 두 개를 맞대 보면 새로 보이는 것이 있을지도 몰라요.</p>
+                        <div class="mc-compare-row">
+                            <label for="mc-compare-a" class="sr-only">첫 번째 단서</label>
+                            <select id="mc-compare-a"></select>
+                            <span aria-hidden="true">↔</span>
+                            <label for="mc-compare-b" class="sr-only">두 번째 단서</label>
+                            <select id="mc-compare-b"></select>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="mc-compare-btn">맞대 보기</button>
+                        <ul class="mc-compare-log" id="mc-compare-log"></ul>
+                    </div>
+                    <section class="mc-accuse" id="mc-accuse" aria-labelledby="mc-accuse-title" hidden>
+                        <h3 class="mys-sub" id="mc-accuse-title">최종 지목</h3>
+                        <p class="hint" id="mc-accuse-state"></p>
+                        <p class="hint" id="mc-accuse-memo" hidden></p>
+                        <form id="mc-accuse-form" hidden>
+                            <ol class="mc-slots" id="mc-slots"></ol>
+                            <button type="submit" class="btn btn-primary btn-sm" id="mc-accuse-btn">지목하기</button>
+                        </form>
+                    </section>
+                </aside>
+            </div>
+
+            <dialog class="mc-memo" id="mc-memo" aria-labelledby="mc-memo-title">
+                <form method="dialog" id="mc-memo-form">
+                    <h2 class="section-title" id="mc-memo-title">지금 가장 마음에 걸리는 사람은?</h2>
+                    <p class="hint">적어만 둬요. 맞는지 틀리는지는 알려 주지 않아요.</p>
+                    <div class="mc-memo-people" id="mc-memo-people"></div>
+                    <button type="button" class="btn-text" id="mc-memo-skip">건너뛰기</button>
+                </form>
+            </dialog>
+        </section>
     </div>
 </main>
 
@@ -230,6 +339,7 @@
 <script th:src="@{/js/achievements.js}"></script>
 <script th:src="@{/js/keywords.js}"></script>
 <script th:src="@{/js/image-viewer.js}"></script>
+<script th:src="@{/js/mystery-chat.js}"></script>
 <script th:src="@{/js/mystery.js}"></script>
 </body>
 </html>

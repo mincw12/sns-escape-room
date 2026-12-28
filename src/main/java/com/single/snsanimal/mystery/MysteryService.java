@@ -67,6 +67,14 @@ public class MysteryService {
             if (retryable != null) {
                 return new MysteryPlay(content, retryable, eventRepository.findBySessionIdOrderByIdAsc(retryable.getId()), seoulNow().toLocalDate()).view();
             }
+            // 1대1 대화 방식(V28)은 엔딩 뒤에도 그 판으로 돌아온다 (엔딩 · 히든 문제를 이어서). 새로 하려면 restart
+            PlaySession finished = mysteryCase.isChatMode()
+                    ? sessionRepository.findFirstByMemberIdAndCaseIdOrderByIdDesc(memberId, caseId)
+                            .filter(p -> p.getStatus() == SessionStatus.FINISHED).orElse(null)
+                    : null;
+            if (finished != null) {
+                return new MysteryPlay(content, finished, eventRepository.findBySessionIdOrderByIdAsc(finished.getId()), seoulNow().toLocalDate()).view();
+            }
         }
         if (playing != null) {
             playing.abandon();

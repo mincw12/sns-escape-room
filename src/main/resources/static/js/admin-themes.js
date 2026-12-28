@@ -360,10 +360,134 @@
                 cell(s.preparing ? '🛠 준비 중' : '✅ 공개'), cell(readiness(s)), cell(actions));
             return tr;
         });
-        const body = part.stages.length
-            ? table(['단계', '종류', '상태', '준비 정도', '편집'], rows)
-            : el('p', '아직 방이 없는 부예요 (방은 마이그레이션으로 만들어요).', 'hint');
+        let body;
+        if (part.mystery) { // 사건이 붙은 부 (V29, 열세 시 2부)
+            const m = part.mystery;
+            const edit = button('사건 JSON 편집', () => {
+                editorBox.replaceChildren(editor('case', m.caseId, `${part.partNo}부 사건 내용 (JSON)`,
+                    '형식은 docs/mystery-chat-content-example.json (가짜 예시) — 1대1 대화 방식 · 맞대 보기 · 칸 나눈 지목 · 히든 문제. '
+                    + '같은 key 는 고쳐서 판 기록을 살려요.'));
+                editorBox.scrollIntoView({ behavior: 'smooth' });
+            });
+            const pics = button('사건 그림', () => {
+                editorBox.replaceChildren(caseImages(m.caseId, `${part.partNo}부 사건 그림`));
+                editorBox.scrollIntoView({ behavior: 'smooth' });
+            });
+            const actions = el('p', null, 'admin-actions');
+            actions.append(edit, pics);
+            body = el('div');
+            body.append(el('p', `🕵️ 머더 미스터리 사건 · ${mysteryStatus(m)}`), actions);
+        } else if (part.stages.length) {
+            body = table(['단계', '종류', '상태', '준비 정도', '편집'], rows);
+        } else {
+            body = el('div');
+            const make = button('이 부를 머더 미스터리 사건으로', async () => {
+                if (!confirm(`${part.partNo}부를 머더 미스터리 사건으로 만들까요? 비어 있는 비공개 사건과 함께 푸는 방 · 후기 방이 생겨요.`)) return;
+                try {
+                    await AdminReauth.write(() => Api.post(`/api/admin/mystery/themes/${t.id}/parts/${part.partNo}/case`));
+                    message(`${part.partNo}부를 사건으로 만들었어요. 사건 JSON 을 넣으세요.`);
+                    await load();
+                } catch (e) {
+                    message(e.message, 'error');
+                }
+            });
+            body.append(el('p', '아직 방이 없는 부예요 (방은 마이그레이션으로 만들어요). 또는 이 부를 머더 미스터리 사건으로 만들 수 있어요.', 'hint'), make);
+        }
         return section(`${part.partNo}부${part.subtitle ? ` · ${part.subtitle}` : ''}`, form, body);
+    }
+
+    /**
+     * 사건 그림 (V30): 목록 · 올리기 · 지우기. 시각 · 이름표 같은 글자는 그림에 그리지 말고 overlays 의 TEXT 로,
+     * 히든 문제를 여는 자리는 ENDING 그림의 HOTSPOT 으로 (좌표는 그림 크기 대비 0~1)
+     */
+    function caseImages(caseId, title) {
+        const box = el('section', null, 'theme-section');
+        box.append(el('h2', title, 'section-title'));
+        const list = el('div');
+        const base = `/api/admin/mystery/cases/${caseId}/images`;
+        async function refresh() {
+            try {
+                const images = await Api.get(base);
+                const rows = images.map((i) => {
+                    const tr = el('tr');
+                    const view = button('보기', async () => {
+                        const blob = await Api.blob(`${base}/${i.id}`);
+                        const u = URL.createObjectURL(blob);
+                        window.open(u, '_blank', 'noopener');
+                        setTimeout(() => URL.revokeObjectURL(u), 60_000);
+                    });
+                    const del = button('지우기', async () => {
+                        if (!confirm(`그림 ${i.key} 를 지울까요?`)) return;
+                        await AdminReauth.write(() => Api.request('DELETE', `${base}/${encodeURIComponent(i.key)}`));
+                        message(`그림 ${i.key} 를 지웠어요.`);
+                        refresh();
+                    });
+                    const actions = el('div', null, 'admin-actions');
+                    actions.append(view, del);
+                    tr.append(cell(i.key), cell(i.reveal + (i.clue ? ` (${i.clue})` : '')), cell(i.alt),
+                        cell(`${i.overlays.length}개`), cell(`${Math.round(i.size / 1024)}KB`), cell(actions));
+                    return tr;
+                });
+                list.replaceChildren(rows.length ? table(['key', '보이는 때', '설명', '겹치는 것', '크기', ''], rows)
+                    : el('p', '아직 올린 그림이 없어요.', 'hint'));
+            } catch (e) {
+                list.replaceChildren(el('p', e.message, 'form-error'));
+            }
+        }
+        const form = el('form', null, 'theme-part-form');
+        form.noValidate = true;
+        const file = input('file', '', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+        const key = input('key', '', { maxlength: 30, placeholder: '예: G-04' });
+        const reveal = el('select');
+        ['ALWAYS', 'CLUE', 'ENDING', 'HIDDEN', 'SOLVED'].forEach((v) => {
+            const o = el('option', { ALWAYS: '처음부터', CLUE: '단서를 얻으면', ENDING: '진실 엔딩 뒤', HIDDEN: '히든 문제를 연 뒤', SOLVED: '히든을 푼 뒤' }[v]);
+            o.value = v;
+            reveal.append(o);
+        });
+        const clue = input('clue', '', { maxlength: 30, placeholder: '단서 key (단서를 얻으면일 때)' });
+        const alt = input('alt', '', { maxlength: 200, placeholder: '그림 설명 (화면 읽기용, 정답을 쓰지 않기)' });
+        const overlays = input('overlays', '', { textarea: true, rows: 3,
+            placeholder: '[{"kind":"TEXT","x":0.9,"y":0.06,"text":"05:11","size":0.04}, {"kind":"HOTSPOT","x":0.4,"y":0.5,"w":0.1,"h":0.1}]' });
+        const grid = el('div', null, 'theme-grid');
+        grid.append(field('그림 (PNG · JPEG · WebP, 2MB)', file), field('key (같은 key 면 바꾸기)', key), field('보이는 때', reveal),
+            field('단서 key', clue), field('설명', alt, true), field('겹치는 것 (JSON, 비워도 됨)', overlays, true));
+        const send = el('button', '올리기', 'btn btn-primary');
+        send.type = 'submit';
+        form.append(grid, send);
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!file.files[0]) {
+                message('그림 파일을 고르세요.', 'error');
+                return;
+            }
+            let parsed = null;
+            if (overlays.value.trim()) {
+                try {
+                    parsed = JSON.parse(overlays.value);
+                } catch {
+                    message('겹치는 것 JSON 을 읽을 수 없어요.', 'error');
+                    return;
+                }
+            }
+            const body = new FormData();
+            body.append('file', file.files[0]);
+            body.append('meta', new Blob([JSON.stringify({ key: key.value.trim(), reveal: reveal.value,
+                clue: clue.value.trim() || null, alt: alt.value.trim(), overlays: parsed })], { type: 'application/json' }));
+            send.disabled = true;
+            try {
+                await AdminReauth.write(() => Api.post(base, body));
+                message(`그림 ${key.value.trim()} 를 올렸어요.`);
+                form.reset();
+                refresh();
+            } catch (e) {
+                message(e.message, 'error');
+            } finally {
+                send.disabled = false;
+            }
+        });
+        box.append(list, form);
+        refresh();
+        return box;
     }
 
     /** 콘텐츠 JSON 편집기 (단계 · 사건 · 퍼즐 공통) */
@@ -513,8 +637,19 @@
                         cell(s.preparing ? '🛠 준비 중' : '✅ 공개'), cell(b));
                     return tr;
                 });
-                wrap.append(section(`${part.partNo}부 · ${part.released ? '✅ 공개' : '🔒 비공개 (목록에 \'준비 중\')'}`, toggle,
-                    part.stages.length ? table(['단계', '종류', '상태', '바꾸기'], rows) : el('p', '방이 없는 부예요.', 'hint')));
+                let body = part.stages.length ? table(['단계', '종류', '상태', '바꾸기'], rows) : el('p', '방이 없는 부예요.', 'hint');
+                if (part.mystery) { // 사건이 붙은 부 (V29): 부 공개 + 사건 공개 둘 다 있어야 열린다
+                    const m = part.mystery;
+                    const caseToggle = button(m.released ? '사건 준비 중으로' : '사건 공개하기', async () => {
+                        if (!confirm(m.released ? '사건을 준비 중으로 돌릴까요?' : '사건을 공개할까요? (부도 공개돼 있어야 열려요)')) return;
+                        await AdminReauth.write(() => Api.request('PUT', `/api/admin/mystery/cases/${m.caseId}/release`, { released: !m.released }));
+                        message(m.released ? '사건을 준비 중으로 돌렸어요.' : '사건을 공개했어요.');
+                        await load();
+                    }, m.released ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm');
+                    body = el('div');
+                    body.append(el('p', `🕵️ 사건 · ${mysteryStatus(m)}`), caseToggle);
+                }
+                wrap.append(section(`${part.partNo}부 · ${part.released ? '✅ 공개' : '🔒 비공개 (목록에 \'준비 중\')'}`, toggle, body));
             });
             return wrap;
         }
@@ -635,6 +770,20 @@
         wrap.append(el('p', '체험은 관리자마다 하나 있는 그림자 계정으로 실제와 똑같이 풀어요. 내 진행에는 기록되지 않고, 준비 중인 콘텐츠도 풀 수 있어요.', 'hint'));
         if (t.kind === 'ESCAPE') {
             t.parts.forEach((part) => {
+                if (part.mystery) { // 사건이 붙은 부 (V29): 머더 미스터리 체험 그대로
+                    const page = `/admin/themes/mystery-preview/${part.mystery.caseId}`;
+                    const play = el('a', '사건 체험하기 (이어서)', 'btn btn-primary');
+                    play.href = page;
+                    const restart = button('처음부터 체험', async () => {
+                        if (!confirm('그림자 계정의 체험 기록을 지우고 처음부터 시작할까요?')) return;
+                        await Api.post(`/api/admin/preview/mystery/cases/${part.mystery.caseId}/sessions?restart=true`);
+                        location.href = page;
+                    }, 'btn btn-secondary');
+                    const actions = el('p', null, 'theme-form-actions');
+                    actions.append(play, restart);
+                    wrap.append(section(`${part.partNo}부 · 사건`, el('p', mysteryStatus(part.mystery)), actions));
+                    return;
+                }
                 if (!part.stages.length) return;
                 const rows = part.stages.map((s) => {
                     const tr = el('tr');

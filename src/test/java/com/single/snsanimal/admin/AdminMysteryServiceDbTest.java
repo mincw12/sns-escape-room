@@ -211,6 +211,12 @@ class AdminMysteryServiceDbTest {
 
         assertThat(mysteryService.openHidden(sandbox, sid).getSession().getHidden().getQuestion()).isEqualTo("화분의 이름은?");
         assertThat(mysteryService.solveHidden(sandbox, sid, "초록 이").getSession().getHidden().getEndingTitle()).isEqualTo("이름표");
+
+        // 대화 방식은 엔딩 뒤 다시 열어도 그 판 (엔딩 · 히든을 이어서), 처음부터는 restart
+        MysterySessionResponse again = mysteryService.start(sandbox, caseId, false);
+        assertThat(again.getSessionId()).isEqualTo(sid);
+        assertThat(again.getHidden().getSolved()).isTrue();
+        assertThat(mysteryService.start(sandbox, caseId, true).getSessionId()).isNotEqualTo(sid);
     }
 
     @Test
@@ -238,12 +244,17 @@ class AdminMysteryServiceDbTest {
     @Autowired AdminContentService contentService;
     @Autowired com.single.snsanimal.escape.EscapeThemeService escapeThemeService;
     @Autowired com.single.snsanimal.mystery.MysteryCaseRepository caseRepository;
+    @Autowired jakarta.persistence.EntityManager em;
 
     @Test
     void 방탈출_테마의_부를_사건으로_만들고_앞_부를_깬_사람에게만_열린다() throws IOException {
-        Long themeId = jdbc.queryForObject("SELECT id FROM theme WHERE kind = 'ESCAPE' ORDER BY id LIMIT 1", Long.class);
+        // 새 방탈출 테마 (개발 DB 의 열세 시에 이미 사건이 붙어 있어도 상관없게). 방은 부 번호로 붙으므로 1부 방을 같이 쓴다
+        Long themeId = themeService.create(new AdminThemeCreateRequest("sample-escape", ThemeKind.ESCAPE,
+                "예시 방탈출", "추리", 2, "예시 소개")).getId();
         int partNo = jdbc.queryForObject("SELECT MAX(part_no) + 1 FROM stage", Integer.class); // 방이 없는 다음 부 (보통 2부)
         jdbc.update("UPDATE theme SET planned_parts = GREATEST(planned_parts, ?) WHERE id = ?", partNo, themeId);
+        em.flush();
+        em.clear(); // JDBC 로 바꾼 몇 부작을 다시 읽게
 
         AdminMysteryCaseResponse created = mysteryAdmin.createPartCase(themeId, partNo);
         Long caseId = created.getCaseId();

@@ -302,6 +302,8 @@ data class MysteryImageOverlay @JvmOverloads constructor(
 data class MysteryImageResponse(
     val id: Long,
     val key: String,
+    /** 보이는 때 — 화면이 놓을 자리를 정한다 (처음부터 = 사건 자료, 단서 = 수첩, 엔딩 · 히든 = 엔딩 장면) */
+    val reveal: com.single.snsanimal.mystery.ImageReveal,
     /** 단서 그림이면 그 단서 id (수첩에서 단서 옆에 보인다) */
     val clueId: Long?,
     val alt: String,

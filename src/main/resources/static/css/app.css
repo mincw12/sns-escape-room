@@ -4909,3 +4909,101 @@ body.puzzle-page {
 .pz-reset {
     margin-left: auto;
 }
+
+/* ===================================================================
+   머더 미스터리 1대1 대화 방식 (V28 · V30, PLAN.md 6-8 — 열세 시 2부). mystery-chat.js
+   =================================================================== */
+.mc-grid {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) 320px;
+    gap: 16px;
+    align-items: start;
+    margin-top: 16px;
+}
+@media (max-width: 1080px) {
+    .mc-grid { grid-template-columns: 200px minmax(0, 1fr); }
+    .mc-side { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+    .mc-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.mc-people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+@media (max-width: 720px) {
+    .mc-people-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+}
+.mc-person {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px;
+    background: none; border: 1px solid transparent; border-radius: var(--radius); color: inherit;
+    text-align: left; cursor: pointer; font: inherit;
+}
+.mc-person:hover { background: var(--color-primary-soft); }
+.mc-person.is-active { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.mc-person-text { display: grid; min-width: 0; }
+.mc-person-text small { color: var(--color-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-all { font-size: 14px; }
+.mc-badge {
+    margin-left: auto; padding: 1px 6px; border-radius: 999px; font-size: 11px;
+    background: var(--color-primary); color: #fff; white-space: nowrap;
+}
+.mc-messages { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; max-height: 60vh; overflow-y: auto; }
+.mc-story { max-height: none; overflow: visible; }
+.mc-msg { display: flex; gap: 8px; align-items: flex-start; }
+.mc-msg.is-mine { justify-content: flex-end; }
+.mc-msg-box {
+    max-width: min(560px, 85%); padding: 8px 12px; border-radius: 14px;
+    background: var(--color-bg); border: 1px solid var(--color-border);
+}
+.mc-msg.is-mine .mc-msg-box { background: var(--color-primary-soft); border-color: transparent; }
+.mc-msg.is-plain .mc-msg-box { opacity: 0.75; }
+.mc-msg-who { display: block; font-size: 12px; color: var(--color-muted); margin-bottom: 2px; }
+.mc-msg-line { margin: 0; line-height: 1.6; white-space: pre-line; }
+.mc-narration { color: var(--color-muted); font-size: 14px; line-height: 1.7; text-align: center; }
+.mc-story .mc-narration { text-align: left; color: var(--color-text); }
+.mc-gained { font-size: 13px; color: var(--color-primary-hover); text-align: center; }
+.mc-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.mc-question { text-align: left; white-space: normal; }
+.mc-show, .mc-compare-row, .mc-hidden-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mc-show select, .mc-compare-row select, .mc-evidence { min-width: 0; max-width: 100%; flex: 1 1 140px; }
+.mc-clues { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.mc-clue { padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius); }
+.mc-clue b { display: block; }
+.mc-clue p { margin: 4px 0 0; font-size: 14px; line-height: 1.6; }
+.mc-clue-pics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mc-compare { margin-bottom: 16px; }
+.mc-compare-log { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.mc-compare-item { padding: 6px 8px; border-radius: var(--radius); background: var(--color-bg); }
+.mc-compare-item.is-hit { border-left: 3px solid var(--color-primary); }
+.mc-compare-item p { margin: 2px 0 0; }
+.mc-slots { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 10px; }
+.mc-slot fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mc-slot legend { font-weight: 600; margin-bottom: 4px; }
+.mc-choice { display: flex; gap: 6px; align-items: center; min-height: 32px; }
+.mc-ending, .mc-hidden { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.mc-ending-links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.mc-hidden-question { font-weight: 600; }
+.mc-files { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.mc-file { width: 180px; }
+.mc-file-name { margin: 4px 0 0; font-size: 13px; color: var(--color-muted); }
+.mc-scene { display: grid; gap: 12px; margin: 12px 0; }
+.mc-memo { max-width: min(420px, calc(100vw - 32px)); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.mc-memo-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+
+/* 그림: 글자는 그림 너비 기준(container query)으로 커지고 줄어든다 */
+.mc-figure {
+    position: relative; margin: 0; container-type: inline-size;
+    border-radius: var(--radius); overflow: hidden; background: #111; cursor: zoom-in;
+}
+.mc-figure img { display: block; width: 100%; height: auto; }
+.mc-figure.is-small { width: 120px; }
+.mc-overlay {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: calc(var(--size, 0.04) * 100cqw); line-height: 1.1; font-variant-numeric: tabular-nums;
+    color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none;
+}
+.mc-hotspot { position: absolute; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.mc-hotspot:focus-visible { outline: 2px solid var(--color-primary); }
+.mc-zoom { width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 12px; border: 0; border-radius: var(--radius); }
+.mc-zoom .mc-figure { cursor: default; }
+.mc-zoom-close { display: block; margin-left: auto; }
+.mc-compare-item .mc-gained { text-align: left; }
+.theme-section { margin-top: 24px; }

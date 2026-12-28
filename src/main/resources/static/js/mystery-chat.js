@@ -1,0 +1,551 @@
+/**
+ * 1대1 대화 방식 머더 미스터리 (V28, PLAN.md 6-8 — 열세 시 2부). mystery.js 가 판을 받아 chatMode 면 여기로 넘긴다.
+ * - 대화: 인물마다 1대1. 지금 물을 수 있는 질문(npc.questionIds)만 버튼으로, 수첩의 단서를 보여 줄 수 있다. 질문 횟수 제한 없음
+ * - 말을 들으면 단서가 바로 수첩에 들어간다 (entry.gained). '모두에게 보낸 질문' 은 단서를 얻으면 생기는 대화방
+ * - 수첩: 단서 · 그 단서의 그림, 맞대 보기 (두 단서 → 새 단서), 최종 지목 (칸마다, 틀리면 맞은 칸 수만 · 하루 횟수)
+ * - 의심 메모: 열리면 한 번 묻는다. 엔딩 뒤 그림의 숨은 자리(HOTSPOT)를 누르면 히든 문제
+ * 그림은 로그인한 판 API 로만 받는다 (Api.blob). 그림 위 글자 · 누르는 자리는 서버가 준 좌표(0~1)로 겹친다.
+ * 서버 글은 모두 textContent 로만 넣는다
+ */
+const MysteryChat = (() => {
+    const $ = (id) => document.getElementById(id);
+    let s = null;          // 지금 판 (MysterySessionResponse)
+    let API = '/api/mystery';
+    let caseId = null;
+    let current = null;    // 대화 상대: 인물 id 또는 'all' (모두에게 보낸 질문)
+    let busy = false;
+    let bound = false;
+    const seen = new Map(); // 대화 상대 → 본 대화 수 (새 대화 표시)
+
+    function el(tag, cls, text) {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+    }
+
+    const playing = () => s && s.status === 'PLAYING';
+    const url = (path = '') => `${API}/sessions/${s.sessionId}${path}`;
+    const npcById = (id) => s.npcs.find((n) => n.id === id);
+    const clueName = (id) => (s.clues.find((c) => c.id === id) || {}).name || '';
+
+    function message(text, error = false) {
+        const m = $('mc-message');
+        m.textContent = text || '';
+        m.classList.toggle('message-error', !!error);
+    }
+
+    function avatar(name) {
+        const i = s.npcs.findIndex((n) => n.name === name);
+        const a = el('span', `mys-ava${i >= 0 ? ` is-c${i % 6}` : ''}`, (name || '?').trim().charAt(0));
+        a.setAttribute('aria-hidden', 'true');
+        return a;
+    }
+
+    /** 말풍선 한 줄 (speaker 가 없으면 내 말) */
+    function bubble(speaker, line, mine = false) {
+        const li = el('li', `mc-msg${mine ? ' is-mine' : ''}`);
+        if (!mine) li.append(avatar(speaker));
+        const box = el('div', 'mc-msg-box');
+        if (!mine && speaker) box.append(el('b', 'mc-msg-who', speaker));
+        box.append(el('p', 'mc-msg-line', line));
+        li.append(box);
+        return li;
+    }
+
+    function gainedNote(name) {
+        return el('li', 'mc-gained', `📓 수첩에 '${name}' 이(가) 들어왔어요`);
+    }
+
+    /** '이름: 말' 줄은 말풍선, 아니면 문단 (시작 글 · 엔딩 글) */
+    function storyLines(lines) {
+        const names = new Set(s.npcs.map((n) => n.name).concat(['뮤즈', s.reporterName]));
+        const list = el('ol', 'mc-messages mc-story');
+        lines.forEach((raw) => {
+            const line = raw.trim();
+            if (!line) return;
+            const m = /^\*{0,2}([^:：*]{1,12})\*{0,2}\s*[:：]\s*(.+)$/.exec(line);
+            if (m && names.has(m[1].trim())) list.append(bubble(m[1].trim(), m[2].replace(/^[“"]|[”"]$/g, '')));
+            else list.append(el('li', 'mc-narration', line.replace(/^>\s?/, '')));
+        });
+        return list;
+    }
+
+    // ---------------------------------------------------------------- 그림 (V30)
+
+    /**
+     * 그림 하나: 판 API 로 받아 그리고, 글자(TEXT)를 겹친다. hotspot = 숨은 자리를 누를 수 있게 할지 (엔딩 뒤 히든 입구).
+     * 그림을 누르면 크게 (겹친 글자 그대로)
+     */
+    function figure(image, { hotspot = false, small = false } = {}) {
+        const fig = el('figure', `mc-figure${small ? ' is-small' : ''}`);
+        const img = new Image();
+        img.alt = image.alt;
+        img.draggable = false;
+        fig.append(img);
+        Api.blob(url(`/images/${image.id}`)).then(async (blob) => {
+            const src = URL.createObjectURL(blob);
+            img.src = src;
+            try { await img.decode(); } catch { /* 그대로 둔다 */ }
+            URL.revokeObjectURL(src);
+        }).catch(() => fig.replaceChildren(el('p', 'hint', '그림을 불러오지 못했어요.')));
+        (image.overlays || []).forEach((o) => {
+            if (o.kind === 'TEXT') {
+                const t = el('span', 'mc-overlay', o.text);
+                t.style.left = `${o.x * 100}%`;
+                t.style.top = `${o.y * 100}%`;
+                if (o.size) t.style.setProperty('--size', String(o.size));
+                fig.append(t);
+            } else if (o.kind === 'HOTSPOT' && hotspot) {
+                const b = el('button', 'mc-hotspot');
+                b.type = 'button';
+                b.setAttribute('aria-label', '자세히 보기');
+                Object.assign(b.style, { left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: `${o.w * 100}%`, height: `${o.h * 100}%` });
+                b.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openHidden();
+                });
+                fig.append(b);
+            }
+        });
+        if (!hotspot) {
+            fig.tabIndex = 0;
+            fig.setAttribute('role', 'button');
+            fig.setAttribute('aria-label', `${image.alt} 크게 보기`);
+            const zoom = () => {
+                const d = el('dialog', 'mc-zoom');
+                const close = el('button', 'btn-text mc-zoom-close', '닫기');
+                close.type = 'button';
+                close.addEventListener('click', () => d.close());
+                d.append(close, figure(image, { hotspot: false }), el('p', 'hint', image.alt));
+                d.addEventListener('close', () => d.remove());
+                document.body.append(d);
+                d.showModal();
+            };
+            fig.addEventListener('click', zoom);
+            fig.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    zoom();
+                }
+            });
+        }
+        return fig;
+    }
+
+    const images = (reveal) => (s.images || []).filter((i) => i.reveal === reveal);
+
+    // ---------------------------------------------------------------- 그리기
+
+    function render() {
+        $('mc-title').textContent = s.title;
+        document.title = `${s.title} · 머더 미스터리`;
+        renderIntro();
+        renderFiles();
+        renderPeople();
+        renderTalk();
+        renderNotebook();
+        renderCompare();
+        renderAccusation();
+        renderEnding();
+        renderHidden();
+        $('mc-restart').hidden = false; // 엔딩 뒤에도 그 판으로 돌아오므로 (V28) 새로 하려면 여기서
+        if (s.memo && s.memo.open && playing() && !$('mc-memo').open) openMemo();
+    }
+
+    function renderIntro() {
+        $('mc-intro').replaceChildren(storyLines(s.intro));
+    }
+
+    /** 처음부터 보이는 사건 자료 (약도 같은 것) */
+    function renderFiles() {
+        const files = images('ALWAYS');
+        $('mc-files').hidden = files.length === 0;
+        $('mc-files').replaceChildren(...files.map((i) => {
+            const box = el('div', 'mc-file');
+            box.append(figure(i, { small: true }), el('p', 'mc-file-name', i.alt));
+            return box;
+        }));
+    }
+
+    /** 대화 상대: 인물마다 대화 수 · 새 대화 표시, 모두에게 보낸 질문은 생겼을 때만 */
+    function renderPeople() {
+        const list = $('mc-people');
+        const items = s.npcs.map((n) => person(n.id, n.name, n.role, talks(n.id).length));
+        if (s.broadcasts && s.broadcasts.length) {
+            items.unshift(person('all', '모두에게 보낸 질문', '관계자 전원', s.broadcasts.length));
+        }
+        list.replaceChildren(...items);
+    }
+
+    function person(id, name, role, count) {
+        const li = el('li');
+        const b = el('button', `mc-person${current === id ? ' is-active' : ''}`);
+        b.type = 'button';
+        b.dataset.person = String(id);
+        if (current === id) b.setAttribute('aria-current', 'true');
+        b.append(id === 'all' ? el('span', 'mys-ava mc-all', '✉') : avatar(name));
+        const txt = el('span', 'mc-person-text');
+        txt.append(el('b', '', name));
+        if (role) txt.append(el('small', '', role));
+        b.append(txt);
+        const unseen = count - (seen.get(id) || 0);
+        if (unseen > 0 && current !== id) b.append(el('span', 'mc-badge', '새 말'));
+        li.append(b);
+        return li;
+    }
+
+    /** 이 인물과 나눈 대화 (질문 · 단서 보여 주기) */
+    function talks(id) {
+        const npc = npcById(id);
+        return npc ? s.log.filter((e) => (e.kind === 'QUESTION' || e.kind === 'EVIDENCE') && e.speaker === npc.name) : [];
+    }
+
+    function renderTalk() {
+        const box = $('mc-messages');
+        const ask = $('mc-ask');
+        if (current === 'all') {
+            $('mc-talk-title').textContent = '모두에게 보낸 질문';
+            const items = [];
+            (s.broadcasts || []).forEach((b) => {
+                items.push(bubble('뮤즈', b.question));
+                b.replies.forEach((r) => items.push(bubble(r.speaker, r.line)));
+            });
+            box.replaceChildren(...items);
+            ask.hidden = true;
+            seen.set('all', (s.broadcasts || []).length);
+            return;
+        }
+        const npc = current == null ? null : npcById(current);
+        if (!npc) {
+            $('mc-talk-title').textContent = s.status === 'PLAYING' ? '대화 상대를 고르세요' : '대화 기록';
+            box.replaceChildren(el('li', 'mc-narration', '이야기를 들을 사람을 고르세요. 질문 횟수에는 제한이 없어요.'));
+            ask.hidden = true;
+            return;
+        }
+        $('mc-talk-title').textContent = `${npc.name}${npc.role ? ` · ${npc.role}` : ''}`;
+        const items = [];
+        talks(npc.id).forEach((e) => {
+            items.push(bubble(null, e.kind === 'EVIDENCE' ? `📎 ${e.prompt} 을(를) 보여 줬다` : e.prompt, true));
+            const reply = bubble(npc.name, e.line);
+            if (e.plain) reply.classList.add('is-plain');
+            items.push(reply);
+            if (e.gained) items.push(gainedNote(e.gained));
+        });
+        if (!items.length) items.push(el('li', 'mc-narration', `${npc.name} 씨와 연결됐어요.`));
+        box.replaceChildren(...items);
+        box.lastElementChild?.scrollIntoView({ block: 'nearest' });
+        seen.set(npc.id, talks(npc.id).length);
+
+        ask.hidden = !playing();
+        if (!playing()) return;
+        const qs = (npc.questionIds || []).map((id) => s.questions.find((q) => q.id === id)).filter(Boolean);
+        $('mc-questions').replaceChildren(...qs.map((q) => {
+            const b = el('button', 'btn btn-secondary btn-sm mc-question', q.text);
+            b.type = 'button';
+            b.dataset.question = String(q.id);
+            return b;
+        }));
+        $('mc-questions-empty').hidden = qs.length > 0;
+        const sel = $('mc-show-clue');
+        const keep = sel.value;
+        sel.replaceChildren(...s.clues.map((c) => option(c.id, c.name)));
+        if (keep && s.clues.some((c) => String(c.id) === keep)) sel.value = keep;
+        $('mc-show-btn').disabled = s.clues.length === 0;
+    }
+
+    function option(value, text) {
+        const o = el('option', '', text);
+        o.value = String(value);
+        return o;
+    }
+
+    function renderNotebook() {
+        $('mc-clues').replaceChildren(...s.clues.map((c) => {
+            const li = el('li', 'mc-clue');
+            li.append(el('b', '', c.name), el('p', '', c.body));
+            const pics = (s.images || []).filter((i) => i.reveal === 'CLUE' && i.clueId === c.id);
+            if (pics.length) {
+                const row = el('div', 'mc-clue-pics');
+                pics.forEach((p) => row.append(figure(p, { small: true })));
+                li.append(row);
+            }
+            return li;
+        }));
+    }
+
+    function renderCompare() {
+        $('mc-compare').hidden = !playing() && !s.log.some((e) => e.kind === 'COMPARE');
+        ['mc-compare-a', 'mc-compare-b'].forEach((id, i) => {
+            const sel = $(id);
+            const keep = sel.value;
+            sel.replaceChildren(...s.clues.map((c) => option(c.id, c.name)));
+            if (keep && s.clues.some((c) => String(c.id) === keep)) sel.value = keep;
+            else if (s.clues[i]) sel.value = String(s.clues[i].id);
+            sel.disabled = !playing();
+        });
+        $('mc-compare-btn').disabled = !playing() || s.clues.length < 2;
+        $('mc-compare-log').replaceChildren(...s.log.filter((e) => e.kind === 'COMPARE').slice(-5).reverse().map((e) => {
+            const li = el('li', `mc-compare-item${e.correct ? ' is-hit' : ''}`);
+            li.append(el('b', '', e.prompt), el('p', '', e.line));
+            if (e.gained) li.append(el('p', 'mc-gained', `📓 '${e.gained}'`));
+            return li;
+        }));
+    }
+
+    function renderAccusation() {
+        const a = s.accusation;
+        $('mc-accuse').hidden = !a || (!playing() && !s.ending);
+        if (!a) return;
+        const last = [...s.log].reverse().find((e) => e.kind === 'DEDUCTION' && e.score != null);
+        const memo = s.memo && s.memo.done && s.memo.npcId ? npcById(s.memo.npcId) : null;
+        $('mc-accuse-memo').hidden = !memo || !a.open;
+        if (memo) $('mc-accuse-memo').textContent = `의심 메모: ${memo.name} 씨를 적어 두었어요. 지금도 같은 생각인가요?`;
+        if (!playing()) {
+            $('mc-accuse-state').textContent = s.ending ? '지목을 마쳤어요.' : '';
+            $('mc-accuse-form').hidden = true;
+            return;
+        }
+        if (!a.open) {
+            $('mc-accuse-state').textContent = '아직 지목할 때가 아니에요. 이야기를 더 들어 보세요.';
+            $('mc-accuse-form').hidden = true;
+            return;
+        }
+        const parts = [`오늘 남은 지목 ${a.remainingToday}번 (하루 ${a.dailyAttempts}번)`];
+        if (last) parts.push(`지난 지목: ${last.total}칸 중 ${last.score}칸이 맞았어요`);
+        $('mc-accuse-state').textContent = parts.join(' · ');
+        $('mc-accuse-form').hidden = false;
+        $('mc-accuse-btn').disabled = a.remainingToday <= 0;
+        const form = $('mc-slots');
+        if (form.dataset.built !== slotSignature(a)) buildSlots(a);
+        else refreshEvidence();
+    }
+
+    const slotSignature = (a) => a.slots.map((x) => `${x.question}:${x.options.length}:${x.evidenceCount}`).join('|');
+
+    function buildSlots(a) {
+        const list = $('mc-slots');
+        list.dataset.built = slotSignature(a);
+        list.replaceChildren(...a.slots.map((slot, i) => {
+            const li = el('li', 'mc-slot');
+            const fs = el('fieldset');
+            fs.append(el('legend', '', slot.question));
+            slot.options.forEach((o) => {
+                const label = el('label', 'mc-choice');
+                const input = el('input');
+                input.type = slot.multiple ? 'checkbox' : 'radio';
+                input.name = `slot-${i}`;
+                input.value = String(o.id);
+                label.append(input, el('span', '', o.label));
+                fs.append(label);
+            });
+            for (let k = 0; k < slot.evidenceCount; k++) {
+                const sel = el('select', 'mc-evidence');
+                sel.dataset.slot = String(i);
+                sel.setAttribute('aria-label', `${slot.question} — 수첩의 단서${slot.evidenceCount > 1 ? ` ${k + 1}` : ''}`);
+                fs.append(sel);
+            }
+            li.append(fs);
+            return li;
+        }));
+        refreshEvidence();
+    }
+
+    function refreshEvidence() {
+        document.querySelectorAll('#mc-slots .mc-evidence').forEach((sel) => {
+            const keep = sel.value;
+            sel.replaceChildren(option('', '— 단서 고르기 —'), ...s.clues.map((c) => option(c.id, c.name)));
+            if (keep && s.clues.some((c) => String(c.id) === keep)) sel.value = keep;
+        });
+    }
+
+    function renderEnding() {
+        const e = s.ending;
+        $('mc-ending').hidden = !e;
+        if (!e) return;
+        $('mc-ending-title').textContent = e.title || '사건을 마쳤어요';
+        $('mc-ending-body').replaceChildren(storyLines((e.body || '').split(/\r?\n/)));
+        const canOpen = !!(s.hidden && !s.hidden.opened);
+        $('mc-ending-images').replaceChildren(...images('ENDING').map((i) => figure(i, { hotspot: canOpen && hasHotspot(i) })));
+        const review = $('mc-review');
+        review.hidden = !!document.body.dataset.mysteryApi; // 관리자 체험에서는 후기 방을 감춘다
+        review.href = `/mystery/${caseId}/review`;
+    }
+
+    const hasHotspot = (i) => (i.overlays || []).some((o) => o.kind === 'HOTSPOT');
+
+    function renderHidden() {
+        const h = s.hidden;
+        $('mc-hidden').hidden = !h || !h.opened;
+        if (!h || !h.opened) return;
+        $('mc-hidden-images').replaceChildren(...images('HIDDEN').map((i) => figure(i)));
+        $('mc-hidden-question').textContent = h.question || '';
+        $('mc-hidden-form').hidden = h.solved;
+        $('mc-hidden-ending').hidden = !h.solved;
+        if (h.solved) {
+            $('mc-hidden-ending-title').textContent = h.endingTitle || '';
+            $('mc-hidden-ending-body').replaceChildren(storyLines((h.endingBody || '').split(/\r?\n/)));
+            $('mc-solved-images').replaceChildren(...images('SOLVED').map((i) => figure(i)));
+        }
+    }
+
+    // ---------------------------------------------------------------- 행동
+
+    async function act(fn, { finished = false } = {}) {
+        if (busy || (!playing() && !finished)) return null;
+        busy = true;
+        message('');
+        try {
+            const res = await fn();
+            s = res.session;
+            render();
+            return res;
+        } catch (e) {
+            message(e.message, true);
+            return null;
+        } finally {
+            busy = false;
+        }
+    }
+
+    function openMemo() {
+        $('mc-memo-people').replaceChildren(...s.npcs.map((n) => {
+            const b = el('button', 'btn btn-secondary btn-sm', n.name);
+            b.type = 'button';
+            b.dataset.memo = String(n.id);
+            return b;
+        }));
+        $('mc-memo').showModal();
+    }
+
+    async function memo(npcId) {
+        $('mc-memo').close();
+        await act(() => Api.post(url('/memo'), { npcId }));
+    }
+
+    async function openHidden() {
+        const res = await act(() => Api.post(url('/hidden')), { finished: true });
+        if (res) $('mc-hidden-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function bind() {
+        if (bound) return;
+        bound = true;
+        $('mc-people').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-person]');
+            if (!b) return;
+            current = b.dataset.person === 'all' ? 'all' : Number(b.dataset.person);
+            renderPeople();
+            renderTalk();
+        });
+        $('mc-questions').addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-question]');
+            if (!b) return;
+            const res = await act(() => Api.post(url('/questions'), { npcId: current, questionId: Number(b.dataset.question) }));
+            if (res && res.entry && res.entry.gained) Toast.show(`수첩에 '${res.entry.gained}' 이(가) 들어왔어요`);
+        });
+        $('mc-show-btn').addEventListener('click', async () => {
+            const clueId = Number($('mc-show-clue').value);
+            if (!clueId) return;
+            const res = await act(() => Api.post(url('/evidence'), { npcId: current, clueId }));
+            if (res && res.entry && res.entry.gained) Toast.show(`수첩에 '${res.entry.gained}' 이(가) 들어왔어요`);
+        });
+        $('mc-compare-btn').addEventListener('click', async () => {
+            const a = Number($('mc-compare-a').value);
+            const b = Number($('mc-compare-b').value);
+            if (!a || !b || a === b) {
+                message('서로 다른 단서 두 개를 고르세요.', true);
+                return;
+            }
+            const res = await act(() => Api.post(url('/comparisons'), { clueA: a, clueB: b }));
+            if (res && res.entry) Toast.show(res.entry.gained ? `수첩에 '${res.entry.gained}' 이(가) 들어왔어요` : res.entry.line);
+        });
+        $('mc-accuse-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const slots = s.accusation.slots.map((slot, i) => ({
+                optionIds: [...document.querySelectorAll(`#mc-slots input[name="slot-${i}"]:checked`)].map((x) => Number(x.value)),
+                clueIds: [...document.querySelectorAll(`#mc-slots .mc-evidence[data-slot="${i}"]`)].map((x) => Number(x.value)).filter(Boolean),
+            }));
+            const incomplete = s.accusation.slots.some((slot, i) =>
+                (slot.options.length && !slots[i].optionIds.length) || slots[i].clueIds.length !== slot.evidenceCount);
+            if (incomplete) {
+                message('모든 칸을 채워 주세요.', true);
+                return;
+            }
+            if (!confirm(`지목할까요? 오늘 남은 지목 ${s.accusation.remainingToday}번 중 한 번을 써요.`)) return;
+            const res = await act(() => Api.post(url('/accusations'), { slots }));
+            if (!res || !res.entry) return;
+            if (res.session.ending) {
+                $('mc-ending-title').focus();
+                $('mc-ending').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (typeof Achievements !== 'undefined' && !document.body.dataset.mysteryApi) Achievements.check();
+            } else {
+                message(`${res.entry.total}칸 중 ${res.entry.score}칸이 맞아요. 이대로 물으면 빠져나갈 구멍이 있어요.`);
+            }
+        });
+        $('mc-memo-people').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-memo]');
+            if (b) memo(Number(b.dataset.memo));
+        });
+        $('mc-memo-skip').addEventListener('click', () => memo(null));
+        $('mc-hidden-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const answer = $('mc-hidden-input').value.trim();
+            if (!answer) return;
+            const res = await act(() => Api.post(url('/hidden/answers'), { answer }), { finished: true });
+            if (!res) return;
+            $('mc-hidden-result').textContent = res.entry && res.entry.correct ? '' : '아직 아닌 것 같아요. 다시 생각해 보세요.';
+            if (res.session.hidden && res.session.hidden.solved) $('mc-hidden-ending-title').focus();
+        });
+        $('mc-intro-toggle').addEventListener('click', () => {
+            const open = $('mc-intro').hidden;
+            $('mc-intro').hidden = !open;
+            $('mc-intro-toggle').setAttribute('aria-expanded', String(open));
+        });
+        $('mc-restart').addEventListener('click', async () => {
+            if (busy || !confirm('처음부터 다시 할까요? 지금까지의 대화와 수첩이 사라져요.')) return;
+            busy = true;
+            try {
+                s = await Api.post(`${API}/cases/${caseId}/sessions?restart=true`);
+                current = null;
+                seen.clear();
+                $('mc-slots').dataset.built = '';
+                render();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                message(err.message, true);
+            } finally {
+                busy = false;
+            }
+        });
+    }
+
+    function cover(slug) {
+        const host = $('mc-hero-art');
+        host.replaceChildren();
+        if (!slug || !/^[a-z0-9-]+$/.test(slug)) return;
+        const img = new Image();
+        img.alt = '';
+        img.src = `/img/${slug}.webp`;
+        img.onerror = () => img.remove();
+        host.append(img);
+    }
+
+    /** mystery.js 가 판을 받은 뒤 부른다 */
+    function start(session, opts) {
+        s = session;
+        API = opts.api;
+        caseId = opts.caseId;
+        bind();
+        seen.clear(); // 지난 대화는 본 것으로 (새 말 표시는 이번에 생긴 대화만)
+        s.npcs.forEach((n) => seen.set(n.id, talks(n.id).length));
+        seen.set('all', (s.broadcasts || []).length);
+        $('mc').hidden = false;
+        cover(s.themeSlug);
+        $('mc-intro').hidden = s.log.length > 0;
+        $('mc-intro-toggle').setAttribute('aria-expanded', String(s.log.length === 0));
+        render();
+    }
+
+    return { start };
+})();
