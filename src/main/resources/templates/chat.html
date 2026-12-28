@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:with="communityPage=true" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('채팅방')}"></head>
-<body>
+<body class="community">
 <div th:replace="~{fragments/layout :: header('chat')}"></div>
 
 <!--
@@ -10,41 +10,30 @@
     - 후기 방: 그 테마(부)를 끝내면 열린다
     목록·규칙은 서버가 정한다 (/api/chat-rooms). 화면은 chat.js + feed.js
 -->
-<main class="page">
-    <div class="feed-wrap">
-        <section class="board-header">
-            <span class="board-emoji" aria-hidden="true">🗨️</span>
-            <div>
-                <h1 class="board-title">채팅방</h1>
-                <p class="board-desc">같은 테마를 지나는 사람들과 이야기해요.</p>
-            </div>
-        </section>
-
+<main class="community-layout">
+    <div class="community-main">
         <p class="muted" id="chat-loading">채팅방을 불러오는 중…</p>
         <p class="form-error" id="chat-error" role="alert" hidden></p>
-
         <div id="chat-body" hidden>
-            <nav class="chat-tabs" id="chat-themes" aria-label="테마" hidden></nav>
-            <h2 class="section-title" id="chat-theme-title"></h2>
-            <nav class="chat-tabs" id="chat-tabs" aria-label="채팅방"></nav>
-
-            <div class="chat-room-head">
-                <p class="board-desc" id="chat-room-desc"></p>
-                <label class="checkbox chat-spoiler-toggle" id="spoiler-toggle-wrap" hidden>
-                    <input type="checkbox" id="spoiler-toggle">
-                    <span>스포글 숨기기</span>
-                </label>
+            <section class="community-hero" id="chat-hero">
+                <span id="chat-theme-title"></span>
+                <h1 id="chat-room-name"></h1>
+                <p id="chat-room-desc"></p>
+                <button th:replace="~{fragments/community :: switch('채팅방 변경')}"></button>
+            </section>
+            <div id="chat-feed">
+                <div th:replace="~{fragments/feed :: feed('이 방 사람들에게 이야기해 보세요')}"></div>
             </div>
-
-            <div th:replace="~{fragments/feed :: feed('이 방 사람들에게 이야기해 보세요')}"></div>
         </div>
     </div>
+    <aside th:replace="~{fragments/community :: sidebar(true)}"></aside>
 </main>
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/achievements.js}"></script>
+<script th:src="@{/js/community.js}"></script>
 <script th:src="@{/js/comment-thread.js}"></script>
 <script th:src="@{/js/feed.js}"></script>
 <script th:src="@{/js/chat.js}"></script>

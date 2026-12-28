@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:with="communityPage=true" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('전체 게시판')}"></head>
-<body>
+<body class="community">
 <div th:replace="~{fragments/layout :: header('board')}"></div>
 
 <!--
@@ -9,31 +9,36 @@
     제목을 누르면 글 상세 (/board/{id}). 단계별 대화는 채팅방(피드 형식)에서 한다.
     내용은 board.js 가 /api 로 받아서 그린다. 제목·닉네임은 textContent 로만 넣는다 (XSS 방지)
 -->
-<main class="page">
-    <div class="feed-wrap">
-        <section class="board-header">
-            <span class="board-emoji" aria-hidden="true">💬</span>
-            <div>
-                <h1 class="board-title">전체 게시판</h1>
-                <p class="board-desc">모든 방 사람들이 함께 쓰는 게시판이에요.</p>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm board-write-toggle" id="write-toggle"
-                    aria-expanded="false" aria-controls="write-form">글쓰기</button>
+<main class="community-layout">
+    <div class="community-main">
+        <section class="community-hero board-hero">
+            <h1>전체 게시판</h1>
+            <p>모든 테마의 플레이어가 모이는 곳</p>
+            <button th:replace="~{fragments/community :: switch('테마 채팅방')}"></button>
         </section>
+        <div class="community-bar">
+            <h2>최신 글</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="write-toggle"
+                    aria-haspopup="dialog" aria-controls="write-dialog"><svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#edit"></use></svg> 글쓰기</button>
+        </div>
 
-        <form class="composer board-write" id="write-form" novalidate hidden>
-            <label for="write-title" class="sr-only">제목</label>
-            <input id="write-title" maxlength="50" placeholder="제목" autocomplete="off">
-            <label for="write-content" class="sr-only">내용</label>
-            <textarea id="write-content" maxlength="500" rows="6" placeholder="모든 방 사람들에게 이야기해 보세요. 정답은 쓰지 말아 주세요."></textarea>
-            <div class="composer-footer">
-                <span class="char-count" id="write-count">0 / 500</span>
-                <div class="board-write-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" id="write-cancel">취소</button>
-                    <button type="submit" class="btn btn-primary btn-sm" id="write-submit" disabled>올리기</button>
+        <dialog class="community-dialog" id="write-dialog" aria-labelledby="write-heading">
+            <form class="board-write" id="write-form" novalidate>
+                <h2 id="write-heading">새 글 쓰기</h2>
+                <p class="form-error" id="write-error" role="alert" hidden></p>
+                <label for="write-title" class="sr-only">제목</label>
+                <input id="write-title" maxlength="50" placeholder="제목" autocomplete="off">
+                <label for="write-content" class="sr-only">내용</label>
+                <textarea id="write-content" maxlength="500" rows="6" placeholder="모든 방 사람들에게 이야기해 보세요. 정답은 쓰지 말아 주세요."></textarea>
+                <div class="composer-footer">
+                    <span class="char-count" id="write-count">0 / 500</span>
+                    <div class="board-write-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" id="write-cancel">취소</button>
+                        <button type="submit" class="btn btn-primary btn-sm" id="write-submit" disabled>올리기</button>
+                    </div>
                 </div>
-            </div>
-        </form>
+            </form>
+        </dialog>
 
         <p class="form-error" id="form-error" role="alert" hidden></p>
 
@@ -53,12 +58,14 @@
 
         <nav class="pager" id="pager" aria-label="쪽 번호"></nav>
     </div>
+    <aside th:replace="~{fragments/community :: sidebar(false)}"></aside>
 </main>
 
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/achievements.js}"></script>
+<script th:src="@{/js/community.js}"></script>
 <script th:src="@{/js/board-format.js}"></script>
 <script th:src="@{/js/board.js}"></script>
 </body>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside th:fragment="sidebar(chat)" class="community-side">
+    <div id="room-dock">
+        <nav id="room-panel" class="community-panel" aria-labelledby="room-heading">
+            <div class="community-bar">
+                <h2 id="room-heading"><svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#chat"></use></svg> 테마 채팅방</h2>
+                <button type="button" class="btn-text" id="room-close" aria-label="채팅방 목록 닫기"><svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#x"></use></svg></button>
+            </div>
+            <div id="room-list"><p class="muted">채팅방을 불러오는 중…</p></div>
+        </nav>
+    </div>
+    <dialog class="community-dialog" id="room-dialog" aria-labelledby="room-heading"></dialog>
+    <section class="community-panel community-tip" th:if="${!chat}">
+        <h2><svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#shield"></use></svg> 정답은 비밀로 해주세요</h2>
+        <p>모든 단계의 플레이어가 함께 읽어요. 구체적인 단서는 테마 채팅방에서 이야기해 주세요.</p>
+    </section>
+    <section class="community-panel community-tip" th:if="${chat}" id="chat-tip" hidden>
+        <h2><svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#shield"></use></svg> 스포일러 안내</h2>
+        <p>가려진 글은 하나씩 열어볼 수 있어요. 스포글 숨기기를 켜면 해당 글과 댓글이 목록에서 빠져요.</p>
+    </section>
+</aside>
+<button th:fragment="switch(label)" type="button" id="room-switch" aria-haspopup="dialog"
+        aria-controls="room-dialog"><span th:text="${label}"></span> <svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#right"></use></svg></button>
+</body>
+</html>

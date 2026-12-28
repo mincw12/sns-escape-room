@@ -43,10 +43,5 @@ const BoardFormat = (() => {
         return span;
     }
 
-    /** 아바타 = 닉네임 첫 글자 (탈퇴한 회원은 👤). 동물은 쓰지 않는다 (PLAN.md 5-1) */
-    function avatar(author) {
-        return author.memberId ? Array.from(author.nickname)[0] : '👤';
-    }
-
-    return { listDate, fullDate, avatar, titleBadge };
+    return { listDate, fullDate, titleBadge };
 })();

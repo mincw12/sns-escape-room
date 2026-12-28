@@ -28,7 +28,7 @@
         viewCount = detail.viewCount;
         document.title = `${post.title ?? '글'} · 열세 시`;
         $('post-title').textContent = post.title ?? '';
-        $('post-avatar').textContent = BoardFormat.avatar(post.author);
+        Community.avatar($('post-avatar'), post.author);
         $('post-author').textContent = post.author.nickname;
         $('post-author-title').textContent = post.author.title || '';
         $('post-author-title').hidden = !post.author.title;
@@ -113,7 +113,7 @@
     function renderComment(comment) {
         const item = $('comment-template').content.firstElementChild.cloneNode(true);
         const role = (name) => item.querySelector(`[data-role="${name}"]`);
-        role('avatar').textContent = BoardFormat.avatar(comment.author);
+        Community.avatar(role('avatar'), comment.author);
         role('author').textContent = comment.author.nickname;
         role('author-title').textContent = comment.author.title || '';
         role('author-title').hidden = !comment.author.title;

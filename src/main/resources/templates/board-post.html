@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:with="communityPage=true" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('전체 게시판')}"></head>
-<body>
+<body class="community">
 <div th:replace="~{fragments/layout :: header('board')}"></div>
 
 <!--
@@ -9,9 +9,12 @@
     여는 순간 서버가 조회 기록을 남긴다 (한 사람당 한 번, 작성자 본인 제외).
     내용은 board-post.js 가 /api/posts/{id} 로 받아서 그린다. 글·댓글은 textContent 로만 넣는다 (XSS 방지)
 -->
-<main class="page">
-    <div class="feed-wrap">
-        <a class="btn-text board-back" id="back-link" href="/">← 목록</a>
+<main class="community-layout">
+    <div class="community-main">
+        <div class="community-bar detail-bar">
+            <a class="btn-text board-back" id="back-link" href="/"><svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#left"></use></svg> 전체 게시판</a>
+            <button th:replace="~{fragments/community :: switch('테마 채팅방')}"></button>
+        </div>
 
         <p class="form-error" id="form-error" role="alert" hidden></p>
         <p class="feed-empty muted" id="post-loading">불러오는 중…</p>
@@ -52,7 +55,7 @@
                     <span id="like-icon" aria-hidden="true">♡</span> <span id="like-count">0</span>
                 </button>
                 <span class="post-action board-comment-total">
-                    <span aria-hidden="true">💬</span> <span id="comment-count">0</span>
+                    <svg class="community-icon" aria-hidden="true"><use href="/img/community.svg#chat"></use></svg><span class="sr-only">댓글</span> <span id="comment-count">0</span>
                 </span>
             </footer>
 
@@ -66,6 +69,7 @@
             </section>
         </article>
     </div>
+    <aside th:replace="~{fragments/community :: sidebar(false)}"></aside>
 </main>
 
 <template id="comment-template">
@@ -85,6 +89,7 @@
 <script th:src="@{/js/nav.js}"></script>
 <script th:src="@{/js/toast.js}"></script>
 <script th:src="@{/js/achievements.js}"></script>
+<script th:src="@{/js/community.js}"></script>
 <script th:src="@{/js/board-format.js}"></script>
 <script th:src="@{/js/comment-thread.js}"></script>
 <script th:src="@{/js/board-post.js}"></script>

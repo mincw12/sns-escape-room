@@ -36,20 +36,25 @@
         if (post.commentCount > 0) {
             const count = document.createElement('span');
             count.className = 'board-comment-count';
-            count.textContent = `[${post.commentCount}]`;
+            count.append(Community.icon('chat'), String(post.commentCount));
             count.setAttribute('aria-label', `댓글 ${post.commentCount}개`);
             title.append(' ', count);
         }
 
         const author = document.createElement('td');
         author.className = 'col-author';
-        author.textContent = post.author.nickname;
+        const face = document.createElement('span');
+        face.className = 'post-avatar';
+        face.setAttribute('aria-hidden', 'true');
+        Community.avatar(face, post.author);
+        author.append(face, post.author.nickname);
         const badge = BoardFormat.titleBadge(post.author.title);
         if (badge) author.append(' ', badge);
 
         const date = document.createElement('td');
         date.className = 'col-date';
         date.textContent = BoardFormat.listDate(post.createdAt);
+        date.title = BoardFormat.fullDate(post.createdAt);
 
         const views = document.createElement('td');
         views.className = 'col-views';
@@ -129,15 +134,12 @@
         $('write-submit').disabled = !titleInput.value.trim() || !contentInput.value.trim();
     }
 
-    function toggleWrite(open) {
-        form.hidden = !open;
-        $('write-toggle').setAttribute('aria-expanded', String(open));
-        $('write-toggle').hidden = open;
-        if (open) titleInput.focus();
-    }
-
-    $('write-toggle').addEventListener('click', () => toggleWrite(true));
-    $('write-cancel').addEventListener('click', () => toggleWrite(false));
+    $('write-toggle').addEventListener('click', () => {
+        $('write-error').hidden = true;
+        $('write-dialog').showModal();
+        titleInput.focus();
+    });
+    $('write-cancel').addEventListener('click', () => $('write-dialog').close());
     titleInput.addEventListener('input', updateSubmit);
     contentInput.addEventListener('input', updateSubmit);
 
@@ -152,7 +154,8 @@
             location.href = `/board/${post.id}`;
         } catch (e) {
             // BOARD_006 정답이 들어 있음 / BOARD_007 제재 / BOARD_008 제목 없음
-            showError(e.message);
+            $('write-error').textContent = e.message;
+            $('write-error').hidden = false;
             $('write-submit').disabled = false;
         }
     });

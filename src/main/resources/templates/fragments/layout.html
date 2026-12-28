@@ -9,6 +9,7 @@
     <meta name="color-scheme" content="light dark">
     <title th:text="${title} + ' · 열세 시'">열세 시</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link th:if="${communityPage}" rel="stylesheet" th:href="@{/css/community.css}">
     <!-- 화면을 그리기 전에 다크/라이트를 정하려고 defer 없이 head 에서 부른다 -->
     <script th:src="@{/js/theme.js}"></script>
 </head>

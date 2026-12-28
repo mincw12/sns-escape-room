@@ -47,7 +47,7 @@ const Feed = (() => {
 
     function renderAuthor(root, author) {
         // 아바타 = 닉네임 첫 글자 (탈퇴한 회원은 👤). 동물은 쓰지 않는다 (PLAN.md 5-1)
-        role(root, 'avatar').textContent = author.memberId ? Array.from(author.nickname)[0] : '👤';
+        Community.avatar(role(root, 'avatar'), author);
         role(root, 'author').textContent = author.nickname;
         const stage = role(root, 'author-stage');
         stage.textContent = author.stageNo ? `${author.stageNo}단계` : '';
@@ -72,10 +72,14 @@ const Feed = (() => {
         mask.hidden = !item.masked;
         content.hidden = item.masked;
         if (item.masked) {
+            const label = [...mask.childNodes];
+            mask.setAttribute('aria-expanded', 'false');
             mask.addEventListener('click', () => {
-                mask.hidden = true;
-                content.hidden = false;
-            }, { once: true });
+                content.hidden = !content.hidden;
+                mask.setAttribute('aria-expanded', String(!content.hidden));
+                if (content.hidden) mask.replaceChildren(...label);
+                else mask.replaceChildren(Community.icon('eye'), '다시 가리기');
+            });
         }
     }
 
