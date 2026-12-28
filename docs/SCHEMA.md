@@ -1,7 +1,7 @@
 # B안 스키마
 
-> 2026-11-24 작성, 2026-11-26 갱신. 파일은 `src/main/resources/db/migration` 에 있다.
-> 배포 전이라 V1~V4 를 그 자리에서 고쳐 왔다. 2026-12-01 부터는 로컬 테스트 계정을 살리려고 새 표는 V5 처럼 새 파일로 더한다.
+> 2026-11-24 작성, 2026-12-28 갱신 (V27 까지). 파일은 `src/main/resources/db/migration` 에 있다.
+> 배포 전이라 V1~V4 는 그 자리에서 고쳐 왔다. 2026-12-01 부터는 로컬 테스트 계정을 살리려고 새 표 · 칸은 V5 부터 새 파일로 더한다 (이미 적용한 파일은 고치지 않는다).
 > 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
 
 ## 파일
@@ -34,6 +34,7 @@
 | `V24__create_chat_room.sql` | 채팅방 테마별로 (PLAN.md 6-2): `chat_room`(테마 · STAGE/REVIEW · 단계 · 부, UNIQUE(stage_id) · UNIQUE(테마, 후기 부 — 생성 칸 `review_part_no`)), 지금 있는 방을 채움 (방탈출 단계 · 부 후기, 사건 · 퍼즐 묶음 후기). `post.room_id`(NULL = 전체 게시판)로 옮기고 `stage_id` · `review_part_no` · `review_case_id` 와 그 FK · CHECK · 인덱스를 지움 (작성자 진행 복합 FK 도 없어짐 — 숨김 계산은 조인으로 그대로). 새 방탈출 단계를 넣는 마이그레이션은 단계 방 행도 넣는다 |
 | `V25__hide_tutorial_chat_posts.sql` | V24 뒷정리: 튜토리얼 단계에 남아 있던 채팅 글(튜토리얼엔 방이 없어 room_id = NULL 로 남음 → 제목 없는 전체 게시판 글이 되어 목록이 500)을 삭제 표시. 방도 제목도 없는 글 = 갈 곳 없는 채팅 글 |
 | `V26__chat_room_playing_custom.sql` | 채팅방 종류 더하기: `kind` 에 PLAYING(함께 푸는 방 — 머더 미스터리 · 퍼즐 테마에 하나, 시작한 사람) · CUSTOM(관리자 방), `name`(관리자 방 이름 30자) · `access`(관리자 방 입장 조건 STARTED / FINISHED / ANYONE) · `hidden`(숨긴 방). 후기 · 함께 푸는 방은 테마(부)에 하나 — 생성 칸 `slot` 에 UNIQUE(theme_id, slot) (전 `review_part_no` 대신, 테마 FK 용 `idx_chat_room_theme` 를 먼저 둔다). CHECK 로 종류마다 칸 조합을 막는다. 지금 있는 사건 · 퍼즐 묶음에 함께 푸는 방을 넣는다 |
+| `V27__content_management.sql` | 콘텐츠 관리 정리 (PLAN.md 6-7): `theme.hidden`(숨긴 테마 — 목록 · 채팅방에서 빠지고 플레이 · 입장이 막힘, 관리자 · 테스트 계정은 보임), `theme_cover`(테마 표지 그림, 테마에 하나 — PK = theme_id, MEDIUMBLOB), `content_version`(콘텐츠를 넣을 때마다 그 JSON: 테마 · 대상 STAGE(단계 id) / MYSTERY · PUZZLE(테마 id) · 넣은 관리자 · 메모 '넣기 · 되돌리기 (#n) · 처음 기록', 인덱스 (target, target_id, id). **정답이 들어 있어서 관리자 API 로만 읽는다**). 머더 미스터리 `mystery_npc` · `mystery_clue` · `mystery_question` · `mystery_option` 에 `content_key`(다시 넣어도 같은 key 의 행을 고쳐서 판 기록을 살림) — 이미 있던 행은 순번으로 채우고(`npc1` · `clue1` · `q1` · `opt{단계}_{순번}`), UNIQUE 를 seq 에서 key 로 옮긴다 (seq 는 바뀔 수 있음) |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신
@@ -60,18 +61,22 @@
 
 초안을 확인용 MySQL 8.4 에 적용해서 위 제약이 의도대로 막고 허용하는지 확인했다 (2026-11-24).
 
-## 방 콘텐츠를 넣는 방법 — 관리자 API (2026-11-25)
+## 콘텐츠를 넣는 방법 — 관리자 콘텐츠 관리 (2026-12-19, PLAN.md 6-7)
 
 원고(`story/`, git 제외)는 공개 저장소에 없다. V4 시드는 방의 틀(부·단계·종류)만 만든다.
-배포 서버에서 관리자 계정으로 Swagger 를 열고, 방마다 아래 순서로 넣는다. 응답에는 원고 내용을 다시 담지 않는다 (개수만).
+배포 서버에서 관리자 화면 `/admin/themes`(콘텐츠 탭)나 Swagger 로 넣는다. 세 테마 모두 **JSON 통째로** 넣는다.
+(2026-11-25 ~ 12-18 의 단계 조각 API — `/content` · `/answers` · `/turtle-soup` · `/dialogue` 등 — 와 테마별 넣기 API 는 없앴다)
 
-| 순서 | API | 내용 |
-|---|---|---|
-| 1 | `PUT /api/admin/stages/{id}/content` | 문제 글, 맞혀야 할 것, 뮤즈의 말(시작·풀었을 때), 힌트 (통째로 바꿈) |
-| 2 | `POST /api/admin/stages/{id}/answers` | 정답과 스포 필터 단어 (한 번에 하나씩). 바다거북 스프는 **정답 문장 하나**(`filterOnly: false`) + 핵심 단어들(`filterOnly: true`, 정답으로는 안 받고 스포 필터에만 씀) |
-| 2-1 | `POST /api/admin/stages/{id}/images` | 이미지가 있는 방: multipart `files`(3장까지, PNG·JPEG·WebP, 한 장 2MB) + `alts`(같은 순서의 설명 글). 통째로 바꿈, 아무것도 안 보내면 모두 지움 |
-| 3 | `PUT /api/admin/stages/{id}/turtle-soup` | 2·4·6단계만: 진상, 예상 질문표 (판정 `YES`/`NO`/`IRRELEVANT`/`UNANSWERABLE`) |
-| 4 | `PUT /api/admin/stages/{id}/dialogue` | 대화가 있는 방: 대본 `steps: [{muse: [...], replies: [...]}]`. 마지막 단계만 replies 가 비어 있다. `{nickname}` 치환 |
+| API (`/api/admin/content/{target}/{id}`) | 내용 |
+|---|---|
+| `PUT` | 넣기. `stage/{단계 id}` = `StageContent`(문제 · 맞혀야 할 것 · 안내자의 말 · 힌트 · 정답 `answers` · 필터 전용 낱말 `filterWords` · 빈칸 정답 · 바다거북 스프 · 대본 · 보상 · 7단계 단어 · 해독할 글), `mystery/{테마 id}` = 사건 하나 (가짜 예시 [mystery-content-example.json](mystery-content-example.json)), `puzzle/{테마 id}` = `PuzzleContent`. 보낸 내용이 전부가 되고 대상은 준비 중이 된다. 비밀번호 재확인(10분) |
+| `POST /check` | 검사만 (넣어 본 뒤 되돌림). `ok` · 무엇이 틀렸는지 · 처음부터가 될 판 수 |
+| `POST /export` | 지금 내용 JSON (정답 포함). 본문으로 비밀번호를 요청마다 다시, 작업 기록에 남김 |
+| `GET /versions` · `POST /versions/{n}/restore` | 버전 목록(내용 값 없이) · 그 버전으로 되돌리기 (새 버전으로 남음) |
+| `POST /api/admin/stages/{id}/images` | 방 이미지만 따로: multipart `files`(3장까지, PNG·JPEG·WebP, 한 장 2MB) + `alts`(같은 순서의 설명 글). 통째로 바꿈, 아무것도 안 보내면 모두 지움 (`?reward=true` 는 보상 그림) |
+
+- 응답과 작업 기록에는 원고 내용을 다시 담지 않는다 (요약 · 개수만). 예외는 내려받기 하나.
+- 바다거북 스프 정답은 **정답 문장 하나**(`answers`) + 핵심 낱말들(`filterWords`, 정답으로는 안 받고 스포 필터에만 씀). 예상 질문표 판정은 `YES`/`NO`/`IRRELEVANT`/`UNANSWERABLE`. 대본은 `[{muse: [...], replies: [...]}]`, 마지막 단계만 replies 가 비어 있고 `{nickname}` 을 바꿔 넣는다.
 
 - **진상(`stage.truth`)** 은 판정관에게 넘기고, 방 조회·질문 응답에는 담지 않는다. 바다거북 스프를 **맞힌 정답 제출 응답에만** `truth` 로 담는다 (2026-12-02). 뮤즈의 '풀었을 때' 말도 탈출 응답에만 담는다.
 - **대화 진행:** `stage_progress.dialogue_step` 만 저장한다. 서버는 지금 단계까지의 대사만 내려주므로 대본 뒷부분(튜토리얼은 정답 포함)이 미리 노출되지 않는다.
@@ -82,14 +87,14 @@
 ## 정답을 넣는 방법 — [결정] 관리자 API
 
 정답은 공개 저장소에 올리면 안 되므로 시드 파일에 넣지 않는다.
-**관리자 API(`/api/admin/stages/{id}/answers`)로 등록한다.** 배포 서버에서 관리자 계정으로 Swagger 를 열어 넣는다 (화면은 만들지 않는다).
-`/api/admin/**` 는 이미 ADMIN 만 접근할 수 있다. 응답에도 정답 값은 담지 않는다 (등록 결과는 `{stageId, answerCount}` — 그 방의 정답 개수만).
+**관리자 콘텐츠 관리로 넣는다** (위 표, 단계 JSON 의 `answers` · `filterWords` · `answerBlanks`). 처음엔 정답 전용 API(`/api/admin/stages/{id}/answers`)와 Swagger 만 썼지만, 2026-12-19 부터 단계 JSON 통째로 넣기로 합쳤고 화면(`/admin/themes`)도 있다.
+`/api/admin/**` 는 ADMIN 만 접근할 수 있다. 플레이어 응답 · 작업 기록에는 정답 값을 담지 않는다 (개수 · 요약만). 정답이 남는 곳은 DB 의 콘텐츠 표와 `content_version`(V27)뿐이고, 꺼내는 길은 비밀번호를 다시 묻는 내려받기 하나다.
 
 (검토했던 다른 방법: git 에 올리지 않는 SQL 파일을 Flyway 가 읽게 하는 방식 — 서버마다 파일을 따로 옮겨야 해서 제외)
 
 ## 방 이미지 관리
 
-관리자 페이지의 **방 이미지**에서 방과 종류를 선택하고 불러온다. 퍼즐과 보상 그림은 별도로 저장한다.
+테마 관리(`/admin/themes`)의 방탈출 **콘텐츠** 탭에서 단계를 고르면 이미지 칸이 보인다 (2026-12-19 전에는 `/admin` 의 '방 이미지' 탭). 퍼즐과 보상 그림은 별도로 저장한다.
 보상 그림을 등록해도 보상 종류가 바뀌지는 않는다. 지급하려면 해당 방의 보상을 `PICTURE`로 설정한다.
 
 - 기존 그림 보상이 있는 방은 V17에서 퍼즐 1번을 보상으로 복사한다. 원본이 없던 방은 별도로 등록해야 한다.
