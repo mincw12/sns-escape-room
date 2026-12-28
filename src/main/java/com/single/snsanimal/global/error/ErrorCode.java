@@ -59,6 +59,9 @@ public enum ErrorCode {
     MYSTERY_ALREADY_NOTED(HttpStatus.CONFLICT, "MYSTERY_007", "이미 수첩에 적은 말이에요."),
     MYSTERY_RETRY_NOT_AVAILABLE(HttpStatus.CONFLICT, "MYSTERY_008", "마지막 추리는 증거 부족일 때 한 번만 다시 할 수 있어요."),
     MYSTERY_FINAL_START_LOCKED(HttpStatus.CONFLICT, "MYSTERY_009", "진실 엔딩을 본 뒤에 마지막 단계부터 다시 할 수 있어요."),
+    MYSTERY_ACCUSATION_LOCKED(HttpStatus.CONFLICT, "MYSTERY_010", "아직 지목할 때가 아니에요. 이야기를 더 들어 보세요."),
+    MYSTERY_ACCUSATION_LIMIT(HttpStatus.CONFLICT, "MYSTERY_011", "오늘은 더 지목할 수 없어요. 내일 다시 할 수 있어요."),
+    MYSTERY_HIDDEN_LOCKED(HttpStatus.CONFLICT, "MYSTERY_012", "지금은 할 수 없어요."),
 
     // 퍼즐 테마 (PLAN.md 6-6)
     PUZZLE_SET_NOT_FOUND(HttpStatus.NOT_FOUND, "PUZZLE_001", "퍼즐을 찾을 수 없어요."),

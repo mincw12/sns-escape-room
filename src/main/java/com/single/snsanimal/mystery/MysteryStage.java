@@ -45,6 +45,29 @@ public class MysteryStage {
     @Column(length = 500)
     private String solvedLine;
 
+    /** 칸 번호 (V28). 같은 단계 번호의 여러 줄 = 한 번에 내는 칸 나눈 지목. 보통 1 */
+    @Column(nullable = false)
+    private int slot = 1;
+
+    /** 이 단서를 얻어야 지목할 수 있다 (V28, 칸 나눈 지목). 없으면 늘 열림 */
+    private Long openClueId;
+
+    /** 서울 날짜로 하루 몇 번 지목할 수 있는지 (V28). NULL = 6-5 방식 (마지막 지목은 한 번에 엔딩) */
+    private Integer dailyAttempts;
+
+    /** 칸 나눈 지목의 설정 (V28). 같은 단계의 모든 칸에 같은 값을 둔다 */
+    public MysteryStage asSlot(int slot, Long openClueId, Integer dailyAttempts) {
+        this.slot = slot;
+        this.openClueId = openClueId;
+        this.dailyAttempts = dailyAttempts;
+        return this;
+    }
+
+    /** 칸 나눈 지목인지 (하루 횟수가 있으면 그렇다) */
+    public boolean isAccusation() {
+        return dailyAttempts != null;
+    }
+
     public static MysteryStage of(Long caseId, int stageNo, String title, String question, boolean multiple,
                                   int evidenceCount, String solvedLine) {
         MysteryStage s = new MysteryStage();

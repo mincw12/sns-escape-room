@@ -155,4 +155,80 @@ class AdminMysteryServiceDbTest {
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_THEME);
     }
+
+    // ---------------------------------------------------------------- 1대1 대화 방식 (V28, 가짜 예시 docs/mystery-chat-content-example.json)
+
+    private static AdminMysteryContentRequest chatExample() throws IOException {
+        return JSON.readValue(Files.readString(Path.of("docs/mystery-chat-content-example.json")), AdminMysteryContentRequest.class);
+    }
+
+    private static Long idOf(java.util.List<?> rows, String field, String value) {
+        return rows.stream().filter(r -> value.equals(org.springframework.test.util.ReflectionTestUtils.getField(r, field)))
+                .map(r -> (Long) org.springframework.test.util.ReflectionTestUtils.getField(r, "id")).findFirst().orElseThrow();
+    }
+
+    @Test
+    void 대화_방식_사건을_넣고_끝까지_풀고_히든까지_열린다() throws IOException {
+        Long themeId = newMysteryTheme();
+        Long caseId = mysteryAdmin.replace(themeId, chatExample()).getMystery().getCaseId();
+        Long sandbox = previewService.mysterySandbox(member("admchat"));
+
+        MysterySessionResponse s = mysteryService.start(sandbox, caseId, false);
+        Long sid = s.getSessionId();
+        assertThat(s.getChatMode()).isTrue();
+        Long keeper = idOf(s.getNpcs(), "name", "관리인");
+        Long neighbor = idOf(s.getNpcs(), "name", "이웃");
+        Long rider = idOf(s.getNpcs(), "name", "배달원");
+        Long saw = idOf(s.getQuestions(), "text", "그날 뭘 봤어요?");
+
+        assertThat(mysteryService.ask(sandbox, sid, rider, saw).getEntry().getGained()).isEqualTo("영상");
+        s = mysteryService.show(sandbox, sid, neighbor, idOf(mysteryService.session(sandbox, sid).getClues(), "name", "영상"), null)
+                .getSession();
+        assertThat(s.getBroadcasts()).hasSize(1); // 녹음 → 모두에게 보낸 질문 → 출입 기록
+        assertThat(s.getMemo().getOpen()).isTrue();
+        MysteryActionResponse match = mysteryService.compare(sandbox, sid, idOf(s.getClues(), "name", "녹음"),
+                idOf(s.getClues(), "name", "영상"));
+        assertThat(match.getEntry().getGained()).isEqualTo("시각 대조");
+        s = mysteryService.show(sandbox, sid, keeper, idOf(s.getClues(), "name", "현장 사진"), null).getSession();
+        assertThat(s.getClues()).extracting("name").contains("끈 사진");
+
+        var slots = s.getAccusation().getSlots();
+        java.util.List<com.single.snsanimal.mystery.MysteryPlay.SlotAnswer> wrong = java.util.List.of(
+                new com.single.snsanimal.mystery.MysteryPlay.SlotAnswer(java.util.List.of(idOf(slots.get(0).getOptions(), "label", "이웃")), null),
+                new com.single.snsanimal.mystery.MysteryPlay.SlotAnswer(null, java.util.List.of(idOf(s.getClues(), "name", "끈 사진"))),
+                new com.single.snsanimal.mystery.MysteryPlay.SlotAnswer(java.util.List.of(idOf(slots.get(2).getOptions(), "label", "팔려고")),
+                        java.util.List.of(idOf(s.getClues(), "name", "출입 기록"))));
+        MysteryActionResponse miss = mysteryService.accuse(sandbox, sid, wrong);
+        assertThat(miss.getEntry().getScore()).isEqualTo(1);
+        assertThat(miss.getSession().getAccusation().getRemainingToday()).isEqualTo(1);
+
+        java.util.List<com.single.snsanimal.mystery.MysteryPlay.SlotAnswer> right = java.util.List.of(
+                new com.single.snsanimal.mystery.MysteryPlay.SlotAnswer(java.util.List.of(idOf(slots.get(0).getOptions(), "label", "관리인")), null),
+                wrong.get(1),
+                new com.single.snsanimal.mystery.MysteryPlay.SlotAnswer(java.util.List.of(idOf(slots.get(2).getOptions(), "label", "들키지 않으려고")),
+                        java.util.List.of(idOf(s.getClues(), "name", "시각 대조"))));
+        assertThat(mysteryService.accuse(sandbox, sid, right).getSession().getEnding().getTitle()).isEqualTo("돌아온 화분");
+
+        assertThat(mysteryService.openHidden(sandbox, sid).getSession().getHidden().getQuestion()).isEqualTo("화분의 이름은?");
+        assertThat(mysteryService.solveHidden(sandbox, sid, "초록 이").getSession().getHidden().getEndingTitle()).isEqualTo("이름표");
+    }
+
+    @Test
+    void 대화_방식_사건을_내려받아_그대로_다시_넣으면_판이_이어진다() throws IOException {
+        Long themeId = newMysteryTheme();
+        Long caseId = mysteryAdmin.replace(themeId, chatExample()).getMystery().getCaseId();
+        Long sandbox = previewService.mysterySandbox(member("admchat2"));
+        MysterySessionResponse s = mysteryService.start(sandbox, caseId, false);
+        mysteryService.ask(sandbox, s.getSessionId(), idOf(s.getNpcs(), "name", "배달원"), idOf(s.getQuestions(), "text", "그날 뭘 봤어요?"));
+
+        String exported = mysteryAdmin.export(themeId);
+        AdminMysteryContentResponse again = mysteryAdmin.replace(themeId,
+                JSON.readValue(exported, AdminMysteryContentRequest.class));
+
+        assertThat(again.getDeletedPlays()).isZero();
+        assertThat(mysteryAdmin.export(themeId)).isEqualTo(exported);
+        assertThat(exported).contains("\"chatMode\"", "\"slots\"", "\"requires\"", "\"broadcastClue\"", "\"combinations\"",
+                "\"GIVEN\"", "\"HIDDEN\"");
+        assertThat(mysteryService.session(sandbox, s.getSessionId()).getClues()).extracting("name").contains("영상");
+    }
 }

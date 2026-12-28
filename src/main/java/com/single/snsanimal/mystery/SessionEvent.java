@@ -61,6 +61,50 @@ public class SessionEvent extends BaseCreatedEntity {
 
     private Boolean correct;
 
+    /** 칸 나눈 지목에서 맞은 칸 수 (V28) */
+    private Integer score;
+
+    /** 칸 나눈 지목을 한 날 (서울, V28) — 하루 횟수를 센다 */
+    private java.time.LocalDate playDay;
+
+    /** COMPARE: 맞대 본 두 단서 (clueId < refClueId 순서로 answer 에 'a,b'), gainedClueId = 새로 생긴 단서 */
+    static SessionEvent compare(Long sessionId, int stageNo, Long clueA, Long clueB, Long gainedClueId) {
+        SessionEvent e = of(sessionId, EventKind.COMPARE, stageNo);
+        e.clueId = clueA;
+        e.answer = clueA + "," + clueB;
+        e.gainedClueId = gainedClueId;
+        return e;
+    }
+
+    /** MEMO: 의심 메모 (npcId = 적은 사람, null = 건너뜀) */
+    static SessionEvent memo(Long sessionId, int stageNo, Long npcId) {
+        SessionEvent e = of(sessionId, EventKind.MEMO, stageNo);
+        e.npcId = npcId;
+        return e;
+    }
+
+    /** 칸 나눈 지목 (DEDUCTION 과 같은 종류, score · playDay 가 있다) */
+    static SessionEvent accusation(Long sessionId, int stageNo, String answer, int score, boolean correct,
+                                   java.time.LocalDate day) {
+        SessionEvent e = deduction(sessionId, stageNo, answer, correct);
+        e.score = score;
+        e.playDay = day;
+        return e;
+    }
+
+    /** HIDDEN: 히든 문제를 열었다 */
+    static SessionEvent hidden(Long sessionId, int stageNo) {
+        return of(sessionId, EventKind.HIDDEN, stageNo);
+    }
+
+    /** SOLVE: 히든 문제에 낸 답 */
+    static SessionEvent solve(Long sessionId, int stageNo, String answer, boolean correct) {
+        SessionEvent e = of(sessionId, EventKind.SOLVE, stageNo);
+        e.answer = answer;
+        e.correct = correct;
+        return e;
+    }
+
     private static SessionEvent of(Long sessionId, EventKind kind, int stageNo) {
         SessionEvent e = new SessionEvent();
         e.sessionId = sessionId;
@@ -122,7 +166,15 @@ public class SessionEvent extends BaseCreatedEntity {
         e.gainedClueId = gainedClueId;
         e.answer = answer;
         e.correct = correct;
+        e.score = score;
+        e.playDay = playDay;
         return e;
+    }
+
+    /** QUESTION · EVIDENCE: 이 말을 듣고 수첩에 들어간 단서 (V28, 말이 주는 단서를 처음 얻었을 때만) */
+    SessionEvent gaining(Long clueId) {
+        this.gainedClueId = clueId;
+        return this;
     }
 
     /** 인물과 나눈 대화인지 (수첩에 적을 수 있는 행동) */

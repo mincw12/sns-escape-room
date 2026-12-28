@@ -9,6 +9,10 @@ import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.EndingInput;
 import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.OptionInput;
 import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.QuestionInput;
 import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.StageInput;
+import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.SlotInput;
+import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.CombinationInput;
+import com.single.snsanimal.admin.dto.AdminMysteryContentRequest.HiddenInput;
+import com.single.snsanimal.mystery.MysteryCombination;
 import com.single.snsanimal.admin.dto.AdminMysteryContentResponse;
 import com.single.snsanimal.board.ChatRoomService;
 import com.single.snsanimal.escape.EscapeTheme;
@@ -68,6 +72,7 @@ public class AdminMysteryService implements ContentHandler {
     private final MysteryQuestionRepository questionRepository;
     private final MysteryDialogueRepository dialogueRepository;
     private final MysteryEndingRepository endingRepository;
+    private final com.single.snsanimal.mystery.MysteryCombinationRepository combinationRepository;
     private final JdbcTemplate jdbc;
     private final ChatRoomService chatRoomService;
     private final ContentJson contentJson;
@@ -187,6 +192,8 @@ public class AdminMysteryService implements ContentHandler {
                 case FOUND -> MysteryClue.found(caseId, ++seq, name, body, c.getLocation().strip(),
                         blankToNull(c.getReportLine()), stageOr1(c.getOpensAtStage()));
                 case STATEMENT -> MysteryClue.statement(caseId, ++seq, name, body);
+                case GIVEN -> MysteryClue.given(caseId, ++seq, name, body);
+                case HIDDEN -> MysteryClue.hiddenNote(caseId, ++seq, name, body);
             };
             MysteryClue clue = oldClues.remove(c.getKey());
             if (clue == null) {
@@ -203,53 +210,65 @@ public class AdminMysteryService implements ContentHandler {
         seq = 0;
         for (QuestionInput q : list(r.getQuestions())) {
             ++seq;
-            List<String> keywords = q.getKeywords().stream().map(String::strip).distinct().toList();
+            List<String> keywords = list(q.getKeywords()).stream().map(String::strip).distinct().toList();
+            Long broadcastClueId = q.getBroadcastClue() == null ? null : clueIds.get(q.getBroadcastClue());
             MysteryQuestion question = oldQuestions.remove(q.getKey());
             if (question == null) {
                 question = questionRepository.save(MysteryQuestion.of(caseId, seq, q.getText().strip(),
-                        stageOr1(q.getOpensAtStage()), keywords).withKey(q.getKey()));
+                        stageOr1(q.getOpensAtStage()), keywords).withKey(q.getKey()).asBroadcast(broadcastClueId));
             } else {
                 question.update(seq, q.getText().strip(), stageOr1(q.getOpensAtStage()), keywords);
+                question.asBroadcast(broadcastClueId);
             }
             questionIds.put(q.getKey(), question.getId());
         }
 
-        // 단계 · 고를 것 (고를 것은 같은 단계 안에서만 이어진다)
+        // 단계 · 고를 것 (고를 것은 같은 단계 · 칸 안에서만 이어진다). 칸 나눈 지목(V28)은 칸마다 한 줄
         List<MysteryStage> stages = stageRepository.findByCaseId(caseId);
-        Map<Integer, MysteryStage> oldStages = new HashMap<>();
-        stages.forEach(s -> oldStages.put(s.getStageNo(), s));
+        Map<String, MysteryStage> oldStages = new HashMap<>();
+        stages.forEach(s -> oldStages.put(s.getStageNo() + ":" + s.getSlot(), s));
         Map<String, MysteryOption> oldOptions = byKey(stages.isEmpty() ? List.of()
                 : optionRepository.findByStageIdIn(stages.stream().map(MysteryStage::getId).toList()), MysteryOption::getContentKey);
         Map<String, Long> optionIds = new HashMap<>();
-        List<Long> keptStageIds = new ArrayList<>();
         Map<Long, List<String>> evidenceByStage = new HashMap<>();
         int stageNo = 0;
         for (StageInput s : r.getStages()) {
             ++stageNo;
-            int evidenceCount = s.getEvidenceCount() == null ? 0 : s.getEvidenceCount();
-            MysteryStage stage = oldStages.remove(stageNo);
-            if (stage == null) {
-                stage = stageRepository.save(MysteryStage.of(caseId, stageNo, s.getTitle().strip(), s.getQuestion().strip(),
-                        Boolean.TRUE.equals(s.getMultiple()), evidenceCount, blankToNull(s.getSolvedLine())));
-            } else {
-                stage.update(s.getTitle().strip(), s.getQuestion().strip(), Boolean.TRUE.equals(s.getMultiple()),
-                        evidenceCount, blankToNull(s.getSolvedLine()));
-            }
-            keptStageIds.add(stage.getId());
-            int optionSeq = 0;
-            for (OptionInput o : s.getOptions()) {
-                ++optionSeq;
-                MysteryOption option = oldOptions.get(o.getKey());
-                if (option != null && option.getStageId().equals(stage.getId())) {
-                    oldOptions.remove(o.getKey());
-                    option.update(optionSeq, o.getLabel().strip(), Boolean.TRUE.equals(o.getCorrect()));
+            List<SlotInput> slots = s.getSlots() == null || s.getSlots().isEmpty()
+                    ? List.of(new SlotInput(s.getQuestion(), s.getMultiple(), s.getEvidenceCount(), s.getOptions(), s.getEvidence()))
+                    : s.getSlots();
+            boolean accusation = s.getSlots() != null && !s.getSlots().isEmpty();
+            Long openClueId = accusation && s.getOpenClue() != null ? clueIds.get(s.getOpenClue()) : null;
+            Integer daily = accusation ? s.getDailyAttempts() : null;
+            int slotNo = 0;
+            for (SlotInput slot : slots) {
+                ++slotNo;
+                int evidenceCount = slot.getEvidenceCount() == null ? 0 : slot.getEvidenceCount();
+                boolean multiple = Boolean.TRUE.equals(slot.getMultiple());
+                MysteryStage stage = oldStages.remove(stageNo + ":" + slotNo);
+                if (stage == null) {
+                    stage = stageRepository.save(MysteryStage.of(caseId, stageNo, s.getTitle().strip(), slot.getQuestion().strip(),
+                            multiple, evidenceCount, blankToNull(s.getSolvedLine())).asSlot(slotNo, openClueId, daily));
                 } else {
-                    option = optionRepository.save(MysteryOption.of(stage.getId(), optionSeq, o.getLabel().strip(),
-                            Boolean.TRUE.equals(o.getCorrect())).withKey(o.getKey()));
+                    stage.update(s.getTitle().strip(), slot.getQuestion().strip(), multiple, evidenceCount,
+                            blankToNull(s.getSolvedLine()));
+                    stage.asSlot(slotNo, openClueId, daily);
                 }
-                optionIds.put(o.getKey(), option.getId());
+                int optionSeq = 0;
+                for (OptionInput o : list(slot.getOptions())) {
+                    ++optionSeq;
+                    MysteryOption option = oldOptions.get(o.getKey());
+                    if (option != null && option.getStageId().equals(stage.getId())) {
+                        oldOptions.remove(o.getKey());
+                        option.update(optionSeq, o.getLabel().strip(), Boolean.TRUE.equals(o.getCorrect()));
+                    } else {
+                        option = optionRepository.save(MysteryOption.of(stage.getId(), optionSeq, o.getLabel().strip(),
+                                Boolean.TRUE.equals(o.getCorrect())).withKey(o.getKey()));
+                    }
+                    optionIds.put(o.getKey(), option.getId());
+                }
+                evidenceByStage.put(stage.getId(), new ArrayList<>(new LinkedHashSet<>(list(slot.getEvidence()))));
             }
-            evidenceByStage.put(stage.getId(), new ArrayList<>(new LinkedHashSet<>(list(s.getEvidence()))));
         }
 
         // 2) 대화: (인물, 질문 · 증거, 열리는 단계) 가 같으면 같은 말
@@ -268,14 +287,19 @@ public class AdminMysteryService implements ContentHandler {
             Long clueId = d.getClue() == null ? null : clueIds.get(d.getClue());
             int opens = stageOr1(d.getOpensAtStage());
             Long noteClueId = d.getNoteClue() == null ? null : clueIds.get(d.getNoteClue());
+            Long givesClueId = d.getGives() == null ? null : clueIds.get(d.getGives());
+            List<List<Long>> requires = list(d.getRequires()).stream()
+                    .map(group -> group.stream().map(clueIds::get).distinct().toList()).toList();
             var same = oldDialogues.get(dialogueKey(npcId, questionId, clueId, opens));
             MysteryDialogue dialogue = same == null ? null : same.poll();
             if (dialogue != null) {
                 dialogue.update(d.getLine().strip(), noteClueId);
+                dialogue.giving(givesClueId).requiring(requires);
             } else {
-                dialogueRepository.save(questionId != null
+                dialogueRepository.save((questionId != null
                         ? MysteryDialogue.toQuestion(npcId, questionId, opens, d.getLine().strip(), noteClueId)
-                        : MysteryDialogue.toClue(npcId, clueId, opens, d.getLine().strip()));
+                        : MysteryDialogue.toClue(npcId, clueId, opens, d.getLine().strip()))
+                        .giving(givesClueId).requiring(requires));
             }
         }
         List<MysteryDialogue> removedDialogues = oldDialogues.values().stream().flatMap(java.util.Collection::stream).toList();
@@ -309,7 +333,14 @@ public class AdminMysteryService implements ContentHandler {
         int resetPlays = resetSessions(caseId, removed);
 
         // 4) 증거 인정 단서는 통째로 다시, 사라진 내용 행은 외래 키 순서대로 지운다
-        jdbc.update("DELETE e FROM mystery_stage_evidence e JOIN mystery_stage s ON s.id = e.stage_id WHERE s.case_id = ?", caseId);
+        // 증거 행은 JPA 로 지운다: JDBC 로 지우면 같은 트랜잭션에서 먼저 읽어 둔 행(넣기 전 '처음 기록' 내려받기 · 엔진 읽기)이
+        // 영속성 컨텍스트에 남아, 다시 저장할 때 Hibernate 가 '이미 있음'으로 보고 INSERT 하지 않는다 (증거가 사라지던 버그)
+        List<Long> caseStageIds = stageRepository.findByCaseId(caseId).stream().map(MysteryStage::getId).toList();
+        if (!caseStageIds.isEmpty()) {
+            stageEvidenceRepository.deleteAll(stageEvidenceRepository.findByStageIds(caseStageIds));
+            stageEvidenceRepository.flush();
+        }
+        combinationRepository.deleteAll(combinationRepository.findByCaseId(caseId)); // 맞대 보기 짝(V28)도 통째로 다시
         dialogueRepository.deleteAll(removedDialogues);
         endingRepository.deleteAll(removedEndings);
         optionRepository.deleteAll(oldOptions.values());
@@ -320,6 +351,16 @@ public class AdminMysteryService implements ContentHandler {
         stageRepository.flush();
         evidenceByStage.forEach((stageId, clueKeys) -> clueKeys.forEach(
                 key -> stageEvidenceRepository.save(MysteryStageEvidence.of(stageId, clueIds.get(key)))));
+        for (CombinationInput m : list(r.getCombinations())) {
+            combinationRepository.save(MysteryCombination.of(caseId, clueIds.get(m.getA()), clueIds.get(m.getB()),
+                    clueIds.get(m.getResult()), m.getLine().strip()));
+        }
+        // 2부 방식 설정 (V28): 의심 메모를 여는 단서 · 히든 문제
+        HiddenInput hidden = r.getHidden();
+        caseRepository.findById(caseId).ifPresent(c -> c.updateChat(Boolean.TRUE.equals(r.getChatMode()),
+                r.getMemoClue() == null ? null : clueIds.get(r.getMemoClue()),
+                hidden == null ? null : hidden.getQuestion().strip(),
+                hidden == null ? List.of() : hidden.getAnswers().stream().map(String::strip).distinct().toList()));
         stageRepository.flush(); // 같은 트랜잭션에서 이어 읽는 준비 정도(JDBC) 전에 DB 로
         return resetPlays;
     }
@@ -348,13 +389,17 @@ public class AdminMysteryService implements ContentHandler {
         }, caseId);
         if (!removed.isEmpty()) {
             jdbc.query("""
-                    SELECT e.session_id, e.npc_id, e.question_id, e.clue_id, e.dialogue_id, e.gained_clue_id, e.answer
+                    SELECT e.session_id, e.kind, e.npc_id, e.question_id, e.clue_id, e.dialogue_id, e.gained_clue_id, e.answer
                     FROM session_event e JOIN play_session s ON s.id = e.session_id WHERE s.case_id = ?
                     """, rs -> {
+                String kind = rs.getString("kind");
+                String answer = rs.getString("answer");
+                boolean answerGone = "COMPARE".equals(kind) ? answerHits("c:" + answer, removed) // 맞대 본 두 단서 'a,b' (V28)
+                        : !"SOLVE".equals(kind) && answerHits(answer, removed);                    // 히든 답은 글자
                 if (hits(removed.npcs(), rs.getObject("npc_id")) || hits(removed.questions(), rs.getObject("question_id"))
                         || hits(removed.clues(), rs.getObject("clue_id")) || hits(removed.clues(), rs.getObject("gained_clue_id"))
                         || hits(removed.dialogues(), rs.getObject("dialogue_id"))
-                        || answerHits(rs.getString("answer"), removed)) {
+                        || answerGone) {
                     reset.add(rs.getLong("session_id"));
                 }
             }, caseId);
@@ -371,12 +416,15 @@ public class AdminMysteryService implements ContentHandler {
         return value instanceof Number n && ids.contains(n.longValue());
     }
 
-    /** 추리 답 'o:1,2|c:3|n:10' 에서 사라진 고를 것 · 단서를 가리키는지 (n: 은 같은 판의 수첩 기록이라 보지 않는다) */
+    /**
+     * 추리 답 'o:1,2|c:3|n:10' 에서 사라진 고를 것 · 단서를 가리키는지 (n: 은 같은 판의 수첩 기록이라 보지 않는다).
+     * 칸 나눈 지목(V28)은 칸마다 ';' 로 이어 'o:1|c:;o:|c:7'
+     */
     static boolean answerHits(String answer, Removed removed) {
         if (answer == null || answer.isBlank()) {
             return false;
         }
-        for (String part : answer.split("\\|")) {
+        for (String part : answer.split("[|;]")) {
             int colon = part.indexOf(':');
             if (colon < 0) continue;
             Set<Long> ids = switch (part.substring(0, colon)) {
@@ -432,31 +480,66 @@ public class AdminMysteryService implements ContentHandler {
         Map<Long, String> optionKey = new HashMap<>();
         options.forEach(o -> optionKey.put(o.getId(), o.getContentKey()));
 
-        List<StageInput> stageInputs = stages.stream().map(s -> new StageInput(s.getTitle(), s.getQuestion(), s.isMultiple(),
-                s.getEvidenceCount(), s.getSolvedLine(),
-                options.stream().filter(o -> o.getStageId().equals(s.getId()))
-                        .sorted(java.util.Comparator.comparingInt(MysteryOption::getSeq))
-                        .map(o -> new OptionInput(o.getContentKey(), o.getLabel(), o.isCorrect())).toList(),
-                evidence.stream().filter(e -> e.getStageId().equals(s.getId()))
-                        .map(e -> clueKey.get(e.getClueId())).sorted().toList())).toList();
-        List<DialogueInput> dialogues = npcs.isEmpty() ? List.of()
-                : dialogueRepository.findByNpcIdIn(npcs.stream().map(MysteryNpc::getId).toList()).stream()
+        java.util.function.Function<MysteryStage, List<OptionInput>> optionsOf = s -> options.stream()
+                .filter(o -> o.getStageId().equals(s.getId()))
+                .sorted(java.util.Comparator.comparingInt(MysteryOption::getSeq))
+                .map(o -> new OptionInput(o.getContentKey(), o.getLabel(), o.isCorrect())).toList();
+        java.util.function.Function<MysteryStage, List<String>> evidenceOf = s -> evidence.stream()
+                .filter(e -> e.getStageId().equals(s.getId())).map(e -> clueKey.get(e.getClueId())).sorted().toList();
+        // 단계마다 한 줄, 칸 나눈 지목(V28)은 같은 단계 번호의 칸들을 slots 로 묶는다
+        Map<Integer, List<MysteryStage>> byStageNo = new java.util.TreeMap<>();
+        stages.stream().sorted(java.util.Comparator.comparingInt(MysteryStage::getSlot))
+                .forEach(s -> byStageNo.computeIfAbsent(s.getStageNo(), k -> new ArrayList<>()).add(s));
+        List<StageInput> stageInputs = byStageNo.values().stream().map(rows -> {
+            MysteryStage s = rows.get(0);
+            if (!s.isAccusation()) {
+                return new StageInput(s.getTitle(), s.getQuestion(), s.isMultiple(), s.getEvidenceCount(), s.getSolvedLine(),
+                        optionsOf.apply(s), evidenceOf.apply(s));
+            }
+            List<SlotInput> slots = rows.stream().map(slot -> new SlotInput(slot.getQuestion(), slot.isMultiple(),
+                    slot.getEvidenceCount(), optionsOf.apply(slot), evidenceOf.apply(slot))).toList();
+            return new StageInput(s.getTitle(), s.getQuestion(), false, 0, s.getSolvedLine(), List.of(), List.of(),
+                    slots, clueKey.get(s.getOpenClueId()), s.getDailyAttempts());
+        }).toList();
+        List<MysteryDialogue> dialogueRows = npcs.isEmpty() ? List.of()
+                : dialogueRepository.findByNpcIdIn(npcs.stream().map(MysteryNpc::getId).toList());
+        List<DialogueInput> dialogues = dialogueRows.stream()
                 .sorted(java.util.Comparator.comparing(MysteryDialogue::getId))
                 .map(d -> new DialogueInput(npcKey.get(d.getNpcId()), questionKey.get(d.getQuestionId()),
-                        clueKey.get(d.getClueId()), d.getOpensAtStage(), d.getLine(), clueKey.get(d.getNoteClueId())))
+                        clueKey.get(d.getClueId()), d.getOpensAtStage(), d.getLine(), clueKey.get(d.getNoteClueId()),
+                        clueKey.get(d.getGivesClueId()),
+                        d.requirementGroups().isEmpty() ? null : d.requirementGroups().stream()
+                                .map(g -> g.stream().map(clueKey::get).sorted().toList()).toList()))
                 .toList();
+        Set<Long> noteClueIds = new HashSet<>();
+        dialogueRows.forEach(d -> {
+            if (d.getNoteClueId() != null) noteClueIds.add(d.getNoteClueId());
+        });
         List<EndingInput> endings = endingRepository.findByCaseId(caseId).stream()
                 .sorted(java.util.Comparator.comparing(MysteryEnding::getId))
                 .map(e -> new EndingInput(e.getKind(), optionKey.get(e.getOptionId()), e.getTitle(), e.getBody())).toList();
         return new AdminMysteryContentRequest(c.getTitle(), c.getIntro(), c.getReporterName(), c.getNothingLine(),
                 npcs.stream().map(n -> new AdminMysteryContentRequest.NpcInput(n.getContentKey(), n.getName(), n.getRole(),
                         n.getDefaultLine())).toList(),
-                clues.stream().map(l -> new ClueInput(l.getContentKey(),
-                        l.isInitial() ? ClueKind.INITIAL : l.getLocation() != null ? ClueKind.FOUND : ClueKind.STATEMENT,
+                clues.stream().map(l -> new ClueInput(l.getContentKey(), clueKind(l, c.isChatMode(), noteClueIds),
                         l.getName(), l.getBody(), l.getLocation(), l.getReportLine(), l.getOpensAtStage())).toList(),
                 questions.stream().map(q -> new QuestionInput(q.getContentKey(), q.getText(), q.getOpensAtStage(),
-                        List.copyOf(q.getKeywords()))).toList(),
-                dialogues, stageInputs, endings);
+                        List.copyOf(q.getKeywords()), clueKey.get(q.getBroadcastClueId()))).toList(),
+                dialogues, stageInputs, endings,
+                c.isChatMode() ? Boolean.TRUE : null,
+                clueKey.get(c.getMemoClueId()),
+                c.hasHidden() ? new HiddenInput(c.getHiddenQuestion(), List.copyOf(c.getHiddenAnswers())) : null,
+                combinationRepository.findByCaseId(caseId).stream().sorted(java.util.Comparator.comparing(MysteryCombination::getId))
+                        .map(m -> new CombinationInput(clueKey.get(m.getClueA()), clueKey.get(m.getClueB()),
+                                clueKey.get(m.getResultClueId()), m.getLine())).toList());
+    }
+
+    /** 표에는 종류 칸이 없어서 되살린다: 수첩에 적어 생기는 단서는 STATEMENT, 1대1 대화 방식의 나머지는 GIVEN */
+    private static ClueKind clueKind(MysteryClue l, boolean chatMode, Set<Long> noteClueIds) {
+        if (l.isInitial()) return ClueKind.INITIAL;
+        if (l.isHidden()) return ClueKind.HIDDEN;
+        if (l.getLocation() != null) return ClueKind.FOUND;
+        return chatMode && !noteClueIds.contains(l.getId()) ? ClueKind.GIVEN : ClueKind.STATEMENT;
     }
 
     // ---------------------------------------------------------------- 검사
@@ -484,12 +567,36 @@ public class AdminMysteryService implements ContentHandler {
             }
             checkStage("단서 '" + c.getKey() + "'", c.getOpensAtStage(), stageCount);
         }
+        boolean chat = Boolean.TRUE.equals(r.getChatMode());
+        java.util.function.BiConsumer<String, String> clueExists = (where, key) -> {
+            if (key != null && !clues.containsKey(key)) {
+                throw invalid(where + ": 단서 '" + key + "' 가 없습니다.");
+            }
+        };
+        boolean hasHiddenClue = clues.containsValue(ClueKind.HIDDEN);
+        if (hasHiddenClue && r.getHidden() == null) {
+            throw invalid("HIDDEN 단서는 히든 문제(hidden)가 있을 때만 쓸 수 있습니다.");
+        }
+        if (r.getHidden() != null) {
+            for (String a : r.getHidden().getAnswers()) {
+                if (a == null || a.isBlank() || a.strip().length() > 100) {
+                    throw invalid("히든 문제: 허용 답은 비울 수 없고 하나에 100자까지입니다.");
+                }
+            }
+        }
+        clueExists.accept("의심 메모(memoClue)", r.getMemoClue());
+
         Set<String> questions = keys("질문", list(r.getQuestions()).stream().map(QuestionInput::getKey).toList());
         for (QuestionInput q : list(r.getQuestions())) {
-            checkStage("질문 '" + q.getKey() + "'", q.getOpensAtStage(), stageCount);
-            for (String k : q.getKeywords()) {
+            String where = "질문 '" + q.getKey() + "'";
+            checkStage(where, q.getOpensAtStage(), stageCount);
+            clueExists.accept(where + "(broadcastClue)", q.getBroadcastClue());
+            if (!chat && q.getBroadcastClue() == null && list(q.getKeywords()).isEmpty()) {
+                throw invalid(where + ": 열쇠 낱말(keywords)이 필요합니다 (1대1 대화 방식 · 모두에게 보내는 질문만 비울 수 있음).");
+            }
+            for (String k : list(q.getKeywords())) {
                 if (k == null || k.isBlank() || k.strip().length() > 20) {
-                    throw invalid("질문 '" + q.getKey() + "': 열쇠 낱말은 비울 수 없고 하나에 20자까지입니다.");
+                    throw invalid(where + ": 열쇠 낱말은 비울 수 없고 하나에 20자까지입니다.");
                 }
             }
         }
@@ -499,27 +606,71 @@ public class AdminMysteryService implements ContentHandler {
         for (int i = 0; i < stageCount; i++) {
             StageInput s = r.getStages().get(i);
             String where = (i + 1) + "단계";
-            long correct = s.getOptions().stream().filter(o -> Boolean.TRUE.equals(o.getCorrect())).count();
-            if (correct == 0 || (!Boolean.TRUE.equals(s.getMultiple()) && correct != 1)) {
-                throw invalid(where + ": 정답(correct)은 " + (Boolean.TRUE.equals(s.getMultiple()) ? "하나 이상" : "정확히 하나") + " 있어야 합니다.");
-            }
-            for (OptionInput o : s.getOptions()) {
-                if (!options.add(o.getKey())) {
-                    throw invalid("고를 것 key '" + o.getKey() + "' 가 겹칩니다.");
+            boolean accusation = s.getSlots() != null && !s.getSlots().isEmpty();
+            List<SlotInput> slots;
+            if (accusation) {
+                if (i != stageCount - 1) {
+                    throw invalid(where + ": 칸 나눈 지목(slots)은 마지막 단계에만 둘 수 있습니다.");
                 }
-                if (i == stageCount - 1) {
-                    lastOptions.add(o.getKey());
+                if (s.getDailyAttempts() == null) {
+                    throw invalid(where + ": 칸 나눈 지목에는 하루 횟수(dailyAttempts)가 필요합니다.");
+                }
+                clueExists.accept(where + "(openClue)", s.getOpenClue());
+                slots = s.getSlots();
+            } else {
+                if (list(s.getOptions()).isEmpty()) {
+                    throw invalid(where + ": 고를 것(options)이 하나 이상 있어야 합니다.");
+                }
+                slots = List.of(new SlotInput(s.getQuestion(), s.getMultiple(), s.getEvidenceCount(), s.getOptions(), s.getEvidence()));
+            }
+            for (int j = 0; j < slots.size(); j++) {
+                SlotInput slot = slots.get(j);
+                String at = accusation ? where + " " + (j + 1) + "번째 칸" : where;
+                List<OptionInput> slotOptions = list(slot.getOptions());
+                int need = slot.getEvidenceCount() == null ? 0 : slot.getEvidenceCount();
+                if (slotOptions.isEmpty() && need == 0) {
+                    throw invalid(at + ": 고를 것이나 함께 낼 증거 중 하나는 있어야 합니다.");
+                }
+                if (!slotOptions.isEmpty()) {
+                    long correct = slotOptions.stream().filter(o -> Boolean.TRUE.equals(o.getCorrect())).count();
+                    if (correct == 0 || (!Boolean.TRUE.equals(slot.getMultiple()) && correct != 1)) {
+                        throw invalid(at + ": 정답(correct)은 " + (Boolean.TRUE.equals(slot.getMultiple()) ? "하나 이상" : "정확히 하나") + " 있어야 합니다.");
+                    }
+                }
+                for (OptionInput o : slotOptions) {
+                    if (!options.add(o.getKey())) {
+                        throw invalid("고를 것 key '" + o.getKey() + "' 가 겹칩니다.");
+                    }
+                    if (i == stageCount - 1 && j == 0) {
+                        lastOptions.add(o.getKey());
+                    }
+                }
+                Set<String> evidence = new LinkedHashSet<>(list(slot.getEvidence()));
+                for (String key : evidence) {
+                    if (!clues.containsKey(key)) {
+                        throw invalid(at + ": 증거 단서 '" + key + "' 가 없습니다.");
+                    }
+                }
+                if (evidence.size() < need) {
+                    throw invalid(at + ": 증거로 인정하는 단서(evidence)가 함께 낼 증거 수(" + need + ")보다 적습니다.");
                 }
             }
-            Set<String> evidence = new LinkedHashSet<>(list(s.getEvidence()));
-            for (String key : evidence) {
-                if (!clues.containsKey(key)) {
-                    throw invalid(where + ": 증거 단서 '" + key + "' 가 없습니다.");
-                }
+        }
+
+        Set<String> pairs = new HashSet<>();
+        for (CombinationInput m : list(r.getCombinations())) {
+            String where = "맞대 보기(" + m.getA() + " + " + m.getB() + ")";
+            clueExists.accept(where, m.getA());
+            clueExists.accept(where, m.getB());
+            if (m.getA().equals(m.getB())) {
+                throw invalid(where + ": 서로 다른 두 단서여야 합니다.");
             }
-            int need = s.getEvidenceCount() == null ? 0 : s.getEvidenceCount();
-            if (evidence.size() < need) {
-                throw invalid(where + ": 증거로 인정하는 단서(evidence)가 함께 낼 증거 수(" + need + ")보다 적습니다.");
+            if (clues.get(m.getResult()) != ClueKind.GIVEN) {
+                throw invalid(where + ": result '" + m.getResult() + "' 는 GIVEN 단서여야 합니다.");
+            }
+            String pair = m.getA().compareTo(m.getB()) < 0 ? m.getA() + "+" + m.getB() : m.getB() + "+" + m.getA();
+            if (!pairs.add(pair)) {
+                throw invalid(where + ": 같은 짝이 두 번 있습니다.");
             }
         }
 
@@ -545,9 +696,22 @@ public class AdminMysteryService implements ContentHandler {
                     throw invalid(where + ": noteClue '" + d.getNoteClue() + "' 는 STATEMENT 단서여야 합니다.");
                 }
             }
+            if (d.getGives() != null && clues.get(d.getGives()) != ClueKind.GIVEN) {
+                throw invalid(where + ": gives '" + d.getGives() + "' 는 GIVEN 단서여야 합니다.");
+            }
+            for (List<String> group : list(d.getRequires())) {
+                if (group == null || group.isEmpty()) {
+                    throw invalid(where + ": 여는 조건(requires)의 묶음은 비울 수 없습니다.");
+                }
+                group.forEach(key -> clueExists.accept(where + "(requires)", key));
+            }
             checkStage(where, d.getOpensAtStage(), stageCount);
         }
 
+        long hiddenEndings = list(r.getEndings()).stream().filter(e -> e.getKind() == com.single.snsanimal.mystery.EndingKind.HIDDEN).count();
+        if (hiddenEndings > 1 || (hiddenEndings == 1 && r.getHidden() == null)) {
+            throw invalid("HIDDEN 엔딩은 히든 문제(hidden)가 있을 때 하나만 둘 수 있습니다.");
+        }
         for (EndingInput e : list(r.getEndings())) {
             if (e.getOption() != null && !lastOptions.contains(e.getOption())) {
                 throw invalid("엔딩 '" + e.getTitle() + "': option 은 마지막 단계의 고를 것이어야 합니다.");

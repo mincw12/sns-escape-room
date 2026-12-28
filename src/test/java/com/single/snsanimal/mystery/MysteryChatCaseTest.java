@@ -1,0 +1,287 @@
+package com.single.snsanimal.mystery;
+
+import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.global.error.ErrorCode;
+import com.single.snsanimal.mystery.dto.MysteryLogEntry;
+import com.single.snsanimal.mystery.dto.MysteryNpcResponse;
+import com.single.snsanimal.mystery.dto.MysterySessionResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 1대1 대화 방식 사건 (V28, PLAN.md 6-8). 실제 사건 대신 만든 가짜 예시 '사라진 화분'.
+ * 단서: 1 의뢰 · 2 현장 사진 (처음부터) / 3 영상 (배달원에게 물음, 2 가 있어야) / 4 녹음 (이웃에게 3 을 보여 줌) /
+ * 5 시각 대조 (3 + 4 맞대 보기) / 6 출입 기록 (4 를 얻으면 모두에게 보낸 질문의 관리인 답) / 7 끈 사진 (관리인에게 2 를 다시 보여 줌, 5 또는 6 이 있어야) /
+ * 8 히든 자료. 지목: 5 를 얻으면 열림, 하루 2번, 세 칸 (범인 · 증거 · 이유 + 증거)
+ */
+class MysteryChatCaseTest {
+
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 29, 21, 0);
+
+    CaseContent content;
+    PlaySession session;
+    MysteryPlay play;
+    long nextEventId = 1000;
+
+    @BeforeEach
+    void setUp() {
+        MysteryCase c = id(MysteryCase.of(9L, "사라진 화분", "화분이 사라졌다.", "뮤즈", "별다른 게 없어요.", true), 1L);
+        c.updateChat(true, 6L, "화분의 이름은?", List.of("초록이"));
+        List<MysteryNpc> npcs = List.of(
+                id(MysteryNpc.of(1L, 1, "관리인", null, "글쎄요."), 40L),
+                id(MysteryNpc.of(1L, 2, "이웃", null, "몰라요."), 41L),
+                id(MysteryNpc.of(1L, 3, "배달원", null, "바빠서요."), 42L));
+        List<MysteryClue> clues = List.of(
+                id(MysteryClue.initial(1L, 1, "의뢰", "화분을 찾아 주세요"), 1L),
+                id(MysteryClue.initial(1L, 2, "현장 사진", "빈 받침대"), 2L),
+                id(MysteryClue.given(1L, 3, "영상", "누군가 들어갔다"), 3L),
+                id(MysteryClue.given(1L, 4, "녹음", "다투는 소리"), 4L),
+                id(MysteryClue.given(1L, 5, "시각 대조", "영상과 녹음의 시각이 맞다"), 5L),
+                id(MysteryClue.given(1L, 6, "출입 기록", "그 시각 밖에 있었다"), 6L),
+                id(MysteryClue.given(1L, 7, "끈 사진", "관리인의 가방끈"), 7L),
+                id(MysteryClue.hiddenNote(1L, 8, "화분 이름표", "글자가 반쯤 지워졌다"), 8L));
+        List<MysteryQuestion> questions = List.of(
+                id(MysteryQuestion.of(1L, 1, "그날 뭘 봤어요?", 1, List.of()), 50L),
+                id(MysteryQuestion.of(1L, 2, "어디 있었어요?", 1, List.of()), 51L),
+                id(MysteryQuestion.of(1L, 3, "다섯 시 뒤 어디 있었나요?", 1, List.of()).asBroadcast(4L), 52L));
+        List<MysteryDialogue> dialogues = List.of(
+                id(MysteryDialogue.toQuestion(42L, 50L, 1, "영상을 찍었어요.", null).giving(3L).requiring(List.of(Set.of(2L))), 60L),
+                id(MysteryDialogue.toQuestion(41L, 51L, 1, "집에 있었어요.", null), 61L),
+                id(MysteryDialogue.toClue(41L, 3L, 1, "녹음이 있어요.").giving(4L), 62L),
+                id(MysteryDialogue.toClue(40L, 2L, 1, "그냥 사진이네요."), 63L),
+                id(MysteryDialogue.toClue(40L, 2L, 1, "그 끈, 제 거예요.").giving(7L)
+                        .requiring(List.of(Set.of(5L), Set.of(6L))), 64L),
+                id(MysteryDialogue.toQuestion(40L, 52L, 1, "기록을 보낼게요.", null).giving(6L), 65L),
+                id(MysteryDialogue.toQuestion(41L, 52L, 1, "집이요.", null), 66L));
+        MysteryStage s1 = id(MysteryStage.of(1L, 1, "최종 지목", "가져간 사람은?", false, 0, null).asSlot(1, 5L, 2), 10L);
+        MysteryStage s2 = id(MysteryStage.of(1L, 1, "최종 지목", "그 사람이 거기 있었다는 증거는?", false, 1, null).asSlot(2, 5L, 2), 11L);
+        MysteryStage s3 = id(MysteryStage.of(1L, 1, "최종 지목", "왜 그날이었나?", false, 1, null).asSlot(3, 5L, 2), 12L);
+        List<MysteryOption> options = List.of(
+                id(MysteryOption.of(10L, 1, "관리인", true), 101L), id(MysteryOption.of(10L, 2, "이웃", false), 102L),
+                id(MysteryOption.of(12L, 1, "들키지 않으려고", true), 121L), id(MysteryOption.of(12L, 2, "팔려고", false), 122L));
+        List<MysteryStageEvidence> evidence = List.of(MysteryStageEvidence.of(11L, 7L),
+                MysteryStageEvidence.of(12L, 5L), MysteryStageEvidence.of(12L, 6L));
+        List<MysteryEnding> endings = List.of(
+                id(MysteryEnding.of(1L, EndingKind.TRUE, null, "돌아온 화분", "관리인이 털어놓았다."), 70L),
+                id(MysteryEnding.of(1L, EndingKind.HIDDEN, null, "이름표", "화분에게도 이름이 있었다."), 71L));
+        List<MysteryCombination> combinations = List.of(
+                id(MysteryCombination.of(1L, 4L, 3L, 5L, "두 시각이 똑같아요."), 80L));
+        content = new CaseContent(c, List.of(s3, s1, s2), options, evidence, npcs, clues, questions, dialogues, endings,
+                null, combinations);
+        session = id(PlaySession.start(1L, 7L), 500L);
+        play = new MysteryPlay(content, session, List.of(), NOW.toLocalDate());
+    }
+
+    private static <T> T id(T entity, Long id) {
+        ReflectionTestUtils.setField(entity, "id", id);
+        return entity;
+    }
+
+    private SessionEvent saved(SessionEvent event) {
+        id(event, nextEventId++);
+        play.append(event);
+        return event;
+    }
+
+    private void assertError(Runnable action, ErrorCode code) {
+        assertThatThrownBy(action::run).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(code);
+    }
+
+    private List<String> clueNames() {
+        return play.view().getClues().stream().map(cl -> cl.getName()).toList();
+    }
+
+    /** 영상(3) → 녹음(4) → 시각 대조(5). 녹음을 얻는 순간 모두에게 보낸 질문으로 출입 기록(6)도 생긴다 */
+    private void gatherUntilCompare() {
+        saved(play.ask(42L, 50L));
+        saved(play.show(41L, 3L, null));
+        saved(play.compare(3L, 4L));
+    }
+
+    private static MysteryPlay.SlotAnswer slot(List<Long> options, List<Long> clues) {
+        return new MysteryPlay.SlotAnswer(options, clues);
+    }
+
+    private static final List<MysteryPlay.SlotAnswer> RIGHT = List.of(
+            slot(List.of(101L), List.of()), slot(List.of(), List.of(7L)), slot(List.of(121L), List.of(6L)));
+
+    @Test
+    void 처음에는_인물마다_지금_물을_수_있는_질문만_보인다() {
+        MysterySessionResponse view = play.view();
+
+        assertThat(view.getChatMode()).isTrue();
+        assertThat(view.getNpcs()).extracting(MysteryNpcResponse::getQuestionIds)
+                .containsExactly(List.of(), List.of(51L), List.of(50L));
+        assertThat(view.getQuestions()).extracting("text").containsExactly("그날 뭘 봤어요?", "어디 있었어요?");
+        assertThat(view.getClues()).extracting("name").containsExactly("의뢰", "현장 사진");
+        assertThat(view.getBroadcasts()).isEmpty();
+        assertThat(view.getMemo().getOpen()).isFalse();
+        assertThat(view.getAccusation().getOpen()).isFalse();
+        assertThat(view.getAccusation().getSlots()).isEmpty(); // 열리기 전에는 칸을 보내지 않는다
+        assertThat(view.getAccusation().getRemainingToday()).isEqualTo(2);
+        assertThat(view.getHidden()).isNull();
+        assertThat(view.getStages()).isEmpty();
+        assertThat(view.toString()).doesNotContain("끈 사진", "그 끈, 제 거예요", "초록이", "화분의 이름은");
+    }
+
+    @Test
+    void 말을_들으면_단서가_바로_수첩에_들어가고_두_번째는_새로_주지_않는다() {
+        SessionEvent first = saved(play.ask(42L, 50L));
+        MysteryLogEntry entry = play.entry(first);
+
+        assertThat(first.getGainedClueId()).isEqualTo(3L);
+        assertThat(entry.getLine()).isEqualTo("영상을 찍었어요.");
+        assertThat(entry.getGained()).isEqualTo("영상");
+        assertThat(clueNames()).contains("영상");
+        assertThat(saved(play.ask(42L, 50L)).getGainedClueId()).isNull();
+    }
+
+    @Test
+    void 대화_방식에서는_그_인물에게_열린_말이_없는_질문과_모두에게_보내는_질문을_고를_수_없다() {
+        assertError(() -> play.ask(40L, 51L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+        assertError(() -> play.ask(40L, 52L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+    }
+
+    @Test
+    void 맞대_보기는_정해_둔_짝이면_새_단서_아니면_별다른_게_없다() {
+        saved(play.ask(42L, 50L));
+        saved(play.show(41L, 3L, null));
+
+        SessionEvent miss = saved(play.compare(1L, 2L));
+        assertThat(miss.getGainedClueId()).isNull();
+        assertThat(play.entry(miss).getLine()).isEqualTo("별다른 게 없어요.");
+        assertThat(play.entry(miss).getPlain()).isTrue();
+
+        SessionEvent hit = saved(play.compare(4L, 3L)); // 순서 상관없이
+        assertThat(hit.getGainedClueId()).isEqualTo(5L);
+        assertThat(play.entry(hit).getLine()).isEqualTo("두 시각이 똑같아요.");
+        assertThat(play.entry(hit).getGained()).isEqualTo("시각 대조");
+        assertThat(play.entry(hit).getPrompt()).isEqualTo("영상 ↔ 녹음");
+
+        assertError(() -> play.compare(3L, 3L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+        assertError(() -> play.compare(3L, 7L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE); // 갖지 않은 단서
+    }
+
+    @Test
+    void 여는_단서를_얻으면_모두에게_보낸_질문의_답이_한꺼번에_오고_답이_주는_단서도_생긴다() {
+        saved(play.ask(42L, 50L));
+        saved(play.show(41L, 3L, null)); // 녹음(4) → 모두에게 보낸 질문
+
+        MysterySessionResponse view = play.view();
+        assertThat(view.getBroadcasts()).hasSize(1);
+        assertThat(view.getBroadcasts().get(0).getQuestion()).isEqualTo("다섯 시 뒤 어디 있었나요?");
+        assertThat(view.getBroadcasts().get(0).getReplies()).extracting("speaker", "line")
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("관리인", "기록을 보낼게요."),
+                        org.assertj.core.groups.Tuple.tuple("이웃", "집이요."));
+        assertThat(clueNames()).contains("출입 기록");
+    }
+
+    @Test
+    void 조건을_채우면_같은_단서에_다른_말을_하고_새_단서를_준다() {
+        assertThat(play.entry(saved(play.show(40L, 2L, null))).getLine()).isEqualTo("그냥 사진이네요.");
+
+        gatherUntilCompare();
+        SessionEvent again = saved(play.show(40L, 2L, null));
+        assertThat(play.entry(again).getLine()).isEqualTo("그 끈, 제 거예요.");
+        assertThat(again.getGainedClueId()).isEqualTo(7L);
+    }
+
+    @Test
+    void 의심_메모는_여는_단서를_얻은_뒤_한_번만() {
+        assertError(() -> play.memo(41L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+        saved(play.ask(42L, 50L));
+        saved(play.show(41L, 3L, null)); // 출입 기록(6) = 메모를 여는 단서
+        assertThat(play.view().getMemo().getOpen()).isTrue();
+
+        saved(play.memo(41L));
+        assertThat(play.view().getMemo().getDone()).isTrue();
+        assertThat(play.view().getMemo().getNpcId()).isEqualTo(41L);
+        assertThat(play.view().getMemo().getOpen()).isFalse();
+        assertError(() -> play.memo(null), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+    }
+
+    @Test
+    void 지목은_여는_단서가_있어야_하고_틀리면_맞은_칸_수만_알린다() {
+        assertError(() -> play.accuse(RIGHT, NOW), ErrorCode.MYSTERY_ACCUSATION_LOCKED);
+        gatherUntilCompare();
+        assertThat(play.view().getAccusation().getSlots()).hasSize(3);
+
+        SessionEvent wrong = saved(play.accuse(List.of(
+                slot(List.of(102L), List.of()), slot(List.of(), List.of(5L)), slot(List.of(121L), List.of(6L))), NOW));
+        MysteryLogEntry entry = play.entry(wrong);
+
+        assertThat(wrong.getCorrect()).isFalse();
+        assertThat(entry.getScore()).isEqualTo(1);
+        assertThat(entry.getTotal()).isEqualTo(3);
+        assertThat(session.isPlaying()).isTrue();
+        assertThat(play.view().getAccusation().getLastScore()).isEqualTo(1);
+        assertThat(play.view().getAccusation().getRemainingToday()).isEqualTo(1);
+    }
+
+    @Test
+    void 지목은_서울_날짜로_하루_횟수만큼이고_다음_날_다시_된다() {
+        gatherUntilCompare();
+        List<MysteryPlay.SlotAnswer> wrong = List.of(
+                slot(List.of(102L), List.of()), slot(List.of(), List.of(5L)), slot(List.of(122L), List.of(5L)));
+        saved(play.accuse(wrong, NOW));
+        saved(play.accuse(wrong, NOW.plusHours(1)));
+
+        assertError(() -> play.accuse(wrong, NOW.plusHours(2)), ErrorCode.MYSTERY_ACCUSATION_LIMIT);
+        assertThat(play.view().getAccusation().getRemainingToday()).isZero();
+        saved(play.accuse(wrong, NOW.plusDays(1)));
+    }
+
+    @Test
+    void 모든_칸이_맞으면_진실_엔딩으로_끝난다() {
+        gatherUntilCompare();
+        saved(play.show(40L, 2L, null)); // 끈 사진(7)
+
+        SessionEvent right = saved(play.accuse(RIGHT, NOW));
+
+        assertThat(right.getCorrect()).isTrue();
+        assertThat(right.getScore()).isEqualTo(3);
+        assertThat(session.getEndingKind()).isEqualTo(EndingKind.TRUE);
+        assertThat(play.view().getEnding().getTitle()).isEqualTo("돌아온 화분");
+        assertThat(play.view().getAccusation().getOpen()).isFalse();
+    }
+
+    @Test
+    void 칸_수나_증거_수가_틀리면_형식_오류이고_옛_추리로는_낼_수_없다() {
+        gatherUntilCompare();
+        assertError(() -> play.accuse(RIGHT.subList(0, 2), NOW), ErrorCode.MYSTERY_INVALID_DEDUCTION);
+        assertError(() -> play.accuse(List.of(slot(List.of(101L), List.of(5L)), RIGHT.get(1), RIGHT.get(2)), NOW),
+                ErrorCode.MYSTERY_INVALID_DEDUCTION);
+        assertError(() -> play.deduce(List.of(101L), null, null, NOW), ErrorCode.MYSTERY_INVALID_DEDUCTION);
+    }
+
+    @Test
+    void 히든_문제는_진실_엔딩_뒤에_열고_허용_답을_정규화해서_비교한다() {
+        assertError(() -> play.openHidden(), ErrorCode.MYSTERY_HIDDEN_LOCKED);
+        gatherUntilCompare();
+        saved(play.show(40L, 2L, null));
+        saved(play.accuse(RIGHT, NOW));
+        assertThat(play.view().getHidden().getOpened()).isFalse();
+        assertThat(play.view().getHidden().getQuestion()).isNull();
+        assertError(() -> play.solveHidden("초록이"), ErrorCode.MYSTERY_HIDDEN_LOCKED);
+
+        saved(play.openHidden());
+        assertThat(play.view().getHidden().getQuestion()).isEqualTo("화분의 이름은?");
+        assertThat(clueNames()).contains("화분 이름표");
+        assertError(() -> play.openHidden(), ErrorCode.MYSTERY_HIDDEN_LOCKED);
+
+        assertThat(saved(play.solveHidden("파랑이")).getCorrect()).isFalse();
+        assertThat(play.view().getHidden().getSolved()).isFalse();
+        assertThat(saved(play.solveHidden(" 초록 이. ")).getCorrect()).isTrue();
+        assertThat(play.view().getHidden().getSolved()).isTrue();
+        assertThat(play.view().getHidden().getEndingTitle()).isEqualTo("이름표");
+    }
+}

@@ -154,4 +154,62 @@ class AdminMysteryServiceTest {
         verifyNoInteractions(caseRepository);
     }
 
+
+    // ---------------------------------------------------------------- 1대1 대화 방식 (V28)
+
+    private static ObjectNode chatExample() throws IOException {
+        return (ObjectNode) JSON.readTree(Files.readString(Path.of("docs/mystery-chat-content-example.json")));
+    }
+
+    private void assertChatInvalid(Consumer<ObjectNode> breakIt, String reason) throws IOException {
+        ObjectNode node = chatExample();
+        breakIt.accept(node);
+        assertThatThrownBy(() -> service.validate(request(node)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining(reason)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+    }
+
+    private static ObjectNode slot(ObjectNode root, int index) {
+        return (ObjectNode) root.get("stages").get(0).get("slots").get(index);
+    }
+
+    @Test
+    void 대화_방식_예시는_검사를_통과한다() throws IOException {
+        assertThatCode(() -> service.validate(request(chatExample()))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 대화_방식이_아니면_질문에_열쇠_낱말이_필요하다() throws IOException {
+        assertChatInvalid(n -> n.put("chatMode", false), "열쇠 낱말(keywords)이 필요합니다");
+    }
+
+    @Test
+    void 말이_주는_단서와_맞대_보기의_결과는_GIVEN_단서() throws IOException {
+        assertChatInvalid(n -> at(n, "dialogues", 0).put("gives", "photo"), "GIVEN 단서여야");
+        assertChatInvalid(n -> at(n, "combinations", 0).put("result", "photo"), "GIVEN 단서여야");
+        assertChatInvalid(n -> at(n, "combinations", 0).put("b", "video"), "서로 다른 두 단서");
+        assertChatInvalid(n -> ((tools.jackson.databind.node.ArrayNode) at(n, "dialogues", 0).get("requires")).addArray(),
+                "묶음은 비울 수 없습니다");
+        assertChatInvalid(n -> at(n, "dialogues", 0).putArray("requires").addArray().add("nope"), "단서 'nope' 가 없습니다");
+    }
+
+    @Test
+    void 칸_나눈_지목은_하루_횟수가_있고_칸마다_묻는_것이_있다() throws IOException {
+        assertChatInvalid(n -> ((ObjectNode) n.get("stages").get(0)).remove("dailyAttempts"), "dailyAttempts");
+        assertChatInvalid(n -> ((ObjectNode) n.get("stages").get(0)).put("openClue", "nope"), "단서 'nope' 가 없습니다");
+        assertChatInvalid(n -> slot(n, 1).put("evidenceCount", 0), "고를 것이나 함께 낼 증거 중 하나는");
+        assertChatInvalid(n -> slot(n, 1).put("evidenceCount", 2), "함께 낼 증거 수(2)보다 적습니다");
+    }
+
+    @Test
+    void 히든_단서와_히든_엔딩은_히든_문제가_있을_때만() throws IOException {
+        assertChatInvalid(n -> n.remove("hidden"), "HIDDEN 단서는 히든 문제");
+        assertChatInvalid(n -> {
+            n.remove("hidden");
+            at(n, "clues", 7).put("kind", "GIVEN");
+        }, "HIDDEN 엔딩은 히든 문제");
+        assertChatInvalid(n -> ((tools.jackson.databind.node.ArrayNode) n.get("endings")).add(at(n, "endings", 1).deepCopy()),
+                "HIDDEN 엔딩은 히든 문제(hidden)가 있을 때 하나만");
+    }
 }

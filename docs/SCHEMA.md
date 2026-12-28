@@ -1,6 +1,6 @@
 # B안 스키마
 
-> 2026-11-24 작성, 2026-12-28 갱신 (V27 까지). 파일은 `src/main/resources/db/migration` 에 있다.
+> 2026-11-24 작성, 2026-12-29 갱신 (V28 까지). 파일은 `src/main/resources/db/migration` 에 있다.
 > 배포 전이라 V1~V4 는 그 자리에서 고쳐 왔다. 2026-12-01 부터는 로컬 테스트 계정을 살리려고 새 표 · 칸은 V5 부터 새 파일로 더한다 (이미 적용한 파일은 고치지 않는다).
 > 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
 
@@ -35,6 +35,7 @@
 | `V25__hide_tutorial_chat_posts.sql` | V24 뒷정리: 튜토리얼 단계에 남아 있던 채팅 글(튜토리얼엔 방이 없어 room_id = NULL 로 남음 → 제목 없는 전체 게시판 글이 되어 목록이 500)을 삭제 표시. 방도 제목도 없는 글 = 갈 곳 없는 채팅 글 |
 | `V26__chat_room_playing_custom.sql` | 채팅방 종류 더하기: `kind` 에 PLAYING(함께 푸는 방 — 머더 미스터리 · 퍼즐 테마에 하나, 시작한 사람) · CUSTOM(관리자 방), `name`(관리자 방 이름 30자) · `access`(관리자 방 입장 조건 STARTED / FINISHED / ANYONE) · `hidden`(숨긴 방). 후기 · 함께 푸는 방은 테마(부)에 하나 — 생성 칸 `slot` 에 UNIQUE(theme_id, slot) (전 `review_part_no` 대신, 테마 FK 용 `idx_chat_room_theme` 를 먼저 둔다). CHECK 로 종류마다 칸 조합을 막는다. 지금 있는 사건 · 퍼즐 묶음에 함께 푸는 방을 넣는다 |
 | `V27__content_management.sql` | 콘텐츠 관리 정리 (PLAN.md 6-7): `theme.hidden`(숨긴 테마 — 목록 · 채팅방에서 빠지고 플레이 · 입장이 막힘, 관리자 · 테스트 계정은 보임), `theme_cover`(테마 표지 그림, 테마에 하나 — PK = theme_id, MEDIUMBLOB), `content_version`(콘텐츠를 넣을 때마다 그 JSON: 테마 · 대상 STAGE(단계 id) / MYSTERY · PUZZLE(테마 id) · 넣은 관리자 · 메모 '넣기 · 되돌리기 (#n) · 처음 기록', 인덱스 (target, target_id, id). **정답이 들어 있어서 관리자 API 로만 읽는다**). 머더 미스터리 `mystery_npc` · `mystery_clue` · `mystery_question` · `mystery_option` 에 `content_key`(다시 넣어도 같은 key 의 행을 고쳐서 판 기록을 살림) — 이미 있던 행은 순번으로 채우고(`npc1` · `clue1` · `q1` · `opt{단계}_{순번}`), UNIQUE 를 seq 에서 key 로 옮긴다 (seq 는 바뀔 수 있음) |
+| `V28__mystery_chat_case.sql` | 머더 미스터리 엔진 넓히기 (PLAN.md 6-8, 열세 시 2부). 모두 내용에 있을 때만 켜져 이미 있는 사건은 그대로: `mystery_case.chat_mode`(1대1 대화 방식) · `memo_clue_id`(의심 메모를 여는 단서, 외래 키 없음 — 단서를 다시 넣을 때 순서 문제를 피하려고) · `hidden_question` + `mystery_hidden_answer`(히든 문제와 허용 답), `mystery_clue.hidden`(히든 문제를 열면 더해지는 자료), `mystery_question.broadcast_clue_id`(이 단서를 얻으면 모두에게 보내지는 질문), `mystery_dialogue.gives_clue_id`(들으면 바로 수첩에) + `mystery_dialogue_requirement`(말이 열리는 조건: 단서 묶음, 묶음 안은 모두 · 묶음끼리는 하나만, 말이 지워지면 같이), `mystery_combination`(맞대 보기 짝 → 새 단서, CHECK clue_a_id < clue_b_id), `mystery_stage.slot`(같은 단계 번호의 칸들 = 칸 나눈 지목, UNIQUE (사건, 단계, 칸) — 새 UNIQUE 를 먼저 만들고 옛 것을 지움) · `open_clue_id` · `daily_attempts`(서울 날짜로 하루 횟수, NULL = 옛 방식), `session_event.score`(맞은 칸 수) · `play_day`(지목한 날). 새 행동 COMPARE · MEMO · HIDDEN · SOLVE, 새 엔딩 HIDDEN (엔딩 모음에는 안 넣음) |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

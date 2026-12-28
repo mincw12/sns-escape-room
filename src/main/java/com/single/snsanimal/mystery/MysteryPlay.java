@@ -46,11 +46,29 @@ public final class MysteryPlay {
     private final CaseContent content;
     private final PlaySession session;
     private final List<SessionEvent> events;
+    /** 오늘 (서울) — 칸 나눈 지목의 남은 횟수를 셀 때. 모르면 null (남은 횟수 = 하루 횟수) */
+    private final java.time.LocalDate today;
 
     public MysteryPlay(CaseContent content, PlaySession session, List<SessionEvent> events) {
+        this(content, session, events, null);
+    }
+
+    public MysteryPlay(CaseContent content, PlaySession session, List<SessionEvent> events, java.time.LocalDate today) {
         this.content = content;
         this.session = session;
         this.events = new ArrayList<>(events);
+        this.today = today;
+    }
+
+    /** 칸 하나의 답 (V28): 고른 것과 수첩의 단서 */
+    public record SlotAnswer(List<Long> optionIds, List<Long> clueIds) {
+        List<Long> options() {
+            return optionIds == null ? List.of() : optionIds;
+        }
+
+        List<Long> clues() {
+            return clueIds == null ? List.of() : clueIds;
+        }
     }
 
     /** 저장한 새 행동을 이 판의 기록에 더한다 (응답을 만들기 전에) */
@@ -77,14 +95,28 @@ public final class MysteryPlay {
         return SessionEvent.report(session.getId(), stage(), place, found);
     }
 
+    /**
+     * 질문. 모두에게 보내지는 질문은 고를 수 없다. 1대1 대화 방식(V28)이면 그 인물에게 열린 말이 있는 질문만.
+     * 그 말이 주는 단서를 처음 얻으면 행동에 남긴다 (수첩에 바로 보인다)
+     */
     public SessionEvent ask(Long npcId, Long questionId) {
         session.assertPlaying();
         MysteryNpc npc = npc(npcId);
         MysteryQuestion question = content.question(questionId)
-                .filter(q -> q.getOpensAtStage() <= stage())
+                .filter(q -> q.getOpensAtStage() <= stage() && !q.isBroadcast())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
-        Long dialogueId = line(npc, d -> question.getId().equals(d.getQuestionId())).map(MysteryDialogue::getId).orElse(null);
-        return SessionEvent.question(session.getId(), stage(), npc.getId(), question.getId(), dialogueId);
+        Set<Long> held = visibleClueIds();
+        Optional<MysteryDialogue> said = line(npc, d -> question.getId().equals(d.getQuestionId()), held);
+        if (content.isChatMode() && said.isEmpty()) {
+            throw new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+        }
+        return SessionEvent.question(session.getId(), stage(), npc.getId(), question.getId(),
+                said.map(MysteryDialogue::getId).orElse(null)).gaining(newClue(said, held));
+    }
+
+    /** 말이 주는 단서 중 아직 없는 것 (없으면 null) */
+    private static Long newClue(Optional<MysteryDialogue> said, Set<Long> held) {
+        return said.map(MysteryDialogue::getGivesClueId).filter(id -> !held.contains(id)).orElse(null);
     }
 
     /** clueId(수첩의 단서)와 noteId(수첩에 적은 말) 중 하나만 */
@@ -94,18 +126,148 @@ public final class MysteryPlay {
         if ((clueId == null) == (noteId == null)) {
             throw new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
         }
+        Set<Long> held = visibleClueIds();
         Long shown;
         if (clueId != null) {
-            if (!visibleClueIds().contains(clueId)) {
+            if (!held.contains(clueId)) {
                 throw new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
             }
             shown = clueId;
         } else {
             shown = noteEvent(noteId).getGainedClueId(); // 숨은 단서가 없는 메모면 null → 기본 말
         }
-        Long dialogueId = shown == null ? null
-                : line(npc, d -> shown.equals(d.getClueId())).map(MysteryDialogue::getId).orElse(null);
-        return SessionEvent.evidence(session.getId(), stage(), npc.getId(), clueId, noteId, dialogueId);
+        Optional<MysteryDialogue> said = shown == null ? Optional.empty()
+                : line(npc, d -> shown.equals(d.getClueId()), held);
+        return SessionEvent.evidence(session.getId(), stage(), npc.getId(), clueId, noteId,
+                said.map(MysteryDialogue::getId).orElse(null)).gaining(newClue(said, held));
+    }
+
+    /**
+     * 맞대 보기 (V28): 수첩의 단서 두 개. 정해 둔 짝이면 그 단서(처음이면 행동에 남김)와 한 줄, 아니면 '볼 게 없다'.
+     * 벌점 없음. 같은 단서 두 번 · 갖지 않은 단서는 MYSTERY_005
+     */
+    public SessionEvent compare(Long clueA, Long clueB) {
+        session.assertPlaying();
+        Set<Long> held = visibleClueIds();
+        if (clueA == null || clueB == null || clueA.equals(clueB) || !held.contains(clueA) || !held.contains(clueB)) {
+            throw new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+        }
+        Long gained = combination(clueA, clueB).map(MysteryCombination::getResultClueId)
+                .filter(id -> !held.contains(id)).orElse(null);
+        return SessionEvent.compare(session.getId(), stage(), Math.min(clueA, clueB), Math.max(clueA, clueB), gained);
+    }
+
+    private Optional<MysteryCombination> combination(Long a, Long b) {
+        return content.combinations().stream().filter(c -> c.matches(a, b)).findFirst();
+    }
+
+    /** 의심 메모 (V28): 정해 둔 단서를 얻은 뒤 한 번. npcId = null 이면 건너뜀. 결과에 영향 없음 */
+    public SessionEvent memo(Long npcId) {
+        session.assertPlaying();
+        if (!memoOpen()) {
+            throw new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+        }
+        return SessionEvent.memo(session.getId(), stage(), npcId == null ? null : npc(npcId).getId());
+    }
+
+    private Optional<SessionEvent> memoEvent() {
+        return events.stream().filter(e -> e.getKind() == EventKind.MEMO).findFirst();
+    }
+
+    private boolean memoOpen() {
+        Long trigger = content.mysteryCase().getMemoClueId();
+        return trigger != null && memoEvent().isEmpty() && visibleClueIds().contains(trigger);
+    }
+
+    /**
+     * 칸 나눈 최종 지목 (V28). 칸마다 고른 것 · 증거가 맞으면 그 칸이 맞음. 모두 맞으면 진실 엔딩으로 판을 끝내고,
+     * 아니면 맞은 칸 수만 남긴다 (벌점 없음). 여는 단서가 없으면 MYSTERY_010, 오늘(서울) 횟수를 다 쓰면 MYSTERY_011,
+     * 칸 수 · 고른 것 · 증거 수가 틀리면 MYSTERY_006
+     */
+    public SessionEvent accuse(List<SlotAnswer> answers, LocalDateTime now) {
+        session.assertPlaying();
+        MysteryStage head = content.accusation()
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
+        Set<Long> held = visibleClueIds();
+        if (head.getOpenClueId() != null && !held.contains(head.getOpenClueId())) {
+            throw new BusinessException(ErrorCode.MYSTERY_ACCUSATION_LOCKED);
+        }
+        java.time.LocalDate day = now.toLocalDate();
+        if (usedOn(day) >= head.getDailyAttempts()) {
+            throw new BusinessException(ErrorCode.MYSTERY_ACCUSATION_LIMIT);
+        }
+        List<MysteryStage> slots = content.slots(head.getStageNo());
+        if (answers == null || answers.size() != slots.size()) {
+            throw new BusinessException(ErrorCode.MYSTERY_INVALID_DEDUCTION);
+        }
+        int score = 0;
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < slots.size(); i++) {
+            MysteryStage slot = slots.get(i);
+            SlotAnswer a = answers.get(i) == null ? new SlotAnswer(null, null) : answers.get(i);
+            Map<Long, MysteryOption> options = content.options(slot).stream()
+                    .collect(Collectors.toMap(MysteryOption::getId, Function.identity()));
+            Set<Long> chosen = new LinkedHashSet<>(a.options());
+            boolean validChoice = chosen.size() == a.options().size() && options.keySet().containsAll(chosen)
+                    && (options.isEmpty() ? chosen.isEmpty() : !chosen.isEmpty() && (slot.isMultiple() || chosen.size() == 1));
+            boolean validEvidence = a.clues().size() == slot.getEvidenceCount() && held.containsAll(a.clues());
+            if (!validChoice || !validEvidence) {
+                throw new BusinessException(ErrorCode.MYSTERY_INVALID_DEDUCTION);
+            }
+            Set<Long> correctOptions = options.values().stream().filter(MysteryOption::isCorrect)
+                    .map(MysteryOption::getId).collect(Collectors.toSet());
+            List<Long> accepted = content.acceptedEvidence(slot);
+            boolean right = chosen.equals(correctOptions)
+                    && new HashSet<>(a.clues()).size() == a.clues().size() && accepted.containsAll(a.clues());
+            if (right) {
+                score++;
+            }
+            parts.add("o:" + join(chosen) + "|c:" + join(a.clues()));
+        }
+        boolean correct = score == slots.size();
+        if (correct) {
+            Long endingId = ending(EndingKind.TRUE, null).map(MysteryEnding::getId).orElse(null);
+            session.finish(EndingKind.TRUE, endingId, now);
+        }
+        return SessionEvent.accusation(session.getId(), head.getStageNo(), String.join(";", parts), score, correct, day);
+    }
+
+    /** 그날 낸 칸 나눈 지목 수 */
+    private long usedOn(java.time.LocalDate day) {
+        return events.stream().filter(e -> e.getKind() == EventKind.DEDUCTION && day.equals(e.getPlayDay())).count();
+    }
+
+    /** 히든 문제를 열 수 있는지: 진실 엔딩을 본 판 + 사건에 히든 문제가 있음 */
+    private boolean hiddenAvailable() {
+        return session.getEndingKind() == EndingKind.TRUE && content.mysteryCase().hasHidden();
+    }
+
+    public boolean hiddenOpened() {
+        return events.stream().anyMatch(e -> e.getKind() == EventKind.HIDDEN);
+    }
+
+    private boolean hiddenSolved() {
+        return events.stream().anyMatch(e -> e.getKind() == EventKind.SOLVE && Boolean.TRUE.equals(e.getCorrect()));
+    }
+
+    /** 히든 문제 열기 (V28): 진실 엔딩을 본 판에서 한 번. 히든 자료가 수첩에 더해진다. 안 되면 MYSTERY_012 */
+    public SessionEvent openHidden() {
+        if (!hiddenAvailable() || hiddenOpened()) {
+            throw new BusinessException(ErrorCode.MYSTERY_HIDDEN_LOCKED);
+        }
+        return SessionEvent.hidden(session.getId(), stage());
+    }
+
+    /** 히든 문제의 답 (V28): 허용 답과 정규화해서 비교, 횟수 제한 없음. 열기 전이면 MYSTERY_012 */
+    public SessionEvent solveHidden(String answer) {
+        if (!hiddenAvailable() || !hiddenOpened()) {
+            throw new BusinessException(ErrorCode.MYSTERY_HIDDEN_LOCKED);
+        }
+        String given = com.single.snsanimal.stage.AnswerNormalizer.normalize(answer == null ? "" : answer);
+        boolean correct = !given.isEmpty() && content.mysteryCase().getHiddenAnswers().stream()
+                .map(com.single.snsanimal.stage.AnswerNormalizer::normalize).anyMatch(given::equals);
+        String kept = answer == null ? "" : answer.strip();
+        return SessionEvent.solve(session.getId(), stage(), kept.length() > 100 ? kept.substring(0, 100) : kept, correct);
     }
 
     /** 대화 한 줄(QUESTION · EVIDENCE 행동)을 수첩에 적는다. 같은 줄은 한 번만 */
@@ -137,6 +299,9 @@ public final class MysteryPlay {
         session.assertPlaying();
         MysteryStage stage = content.stage(stage())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_NOT_READY));
+        if (stage.isAccusation()) {
+            throw new BusinessException(ErrorCode.MYSTERY_INVALID_DEDUCTION); // 칸 나눈 지목은 accuse 로
+        }
         List<Long> clues = clueIds == null ? List.of() : clueIds;
         List<Long> notes = noteIds == null ? List.of() : noteIds;
         List<List<Long>> pairs = notePairs == null ? List.of() : notePairs;
@@ -238,10 +403,17 @@ public final class MysteryPlay {
         return content.npc(npcId).orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
     }
 
-    private Optional<MysteryDialogue> line(MysteryNpc npc, Predicate<MysteryDialogue> target) {
+    /**
+     * 인물이 그 대상에 하는 말: 지금 단계 이하에서 열렸고 여는 조건(V28)을 채운 말 중 가장 늦게 열린 것.
+     * 같으면 조건이 있는 말이 먼저 (처음 말 → 단서를 더 모은 뒤의 말), 그다음 나중에 넣은 말
+     */
+    private Optional<MysteryDialogue> line(MysteryNpc npc, Predicate<MysteryDialogue> target, Set<Long> held) {
         return content.dialogues().stream()
-                .filter(d -> npc.getId().equals(d.getNpcId()) && target.test(d) && d.getOpensAtStage() <= stage())
-                .max(Comparator.comparingInt(MysteryDialogue::getOpensAtStage));
+                .filter(d -> npc.getId().equals(d.getNpcId()) && target.test(d) && d.getOpensAtStage() <= stage()
+                        && d.isOpenWith(held))
+                .max(Comparator.comparingInt(MysteryDialogue::getOpensAtStage)
+                        .thenComparingInt(d -> d.getRequirements().isEmpty() ? 0 : 1)
+                        .thenComparing(d -> d.getId() == null ? 0L : d.getId()));
     }
 
     private Optional<SessionEvent> event(Long id) {
@@ -253,13 +425,43 @@ public final class MysteryPlay {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
     }
 
-    /** 수첩에 보이는 단서: 처음부터 있던 것 + 현장 보고로 찾은 것 (적어서 생긴 단서는 빼고) */
+    /**
+     * 수첩에 보이는 단서: 처음부터 있던 것 + 현장 보고로 찾은 것 + (V28) 말 · 맞대 보기로 얻은 것 + 모두에게 보낸 질문의 답이
+     * 준 것 + 히든 문제를 연 뒤의 자료. 적어서 생긴 단서(6-5)는 빼고
+     */
     Set<Long> visibleClueIds() {
         Set<Long> ids = new LinkedHashSet<>();
         content.clues().stream().filter(MysteryClue::isInitial).forEach(c -> ids.add(c.getId()));
-        events.stream().filter(e -> e.getKind() == EventKind.REPORT && e.getGainedClueId() != null)
+        events.stream().filter(e -> e.getKind() != EventKind.NOTE && e.getGainedClueId() != null)
                 .forEach(e -> ids.add(e.getGainedClueId()));
+        if (hiddenOpened()) {
+            content.clues().stream().filter(MysteryClue::isHidden).forEach(c -> ids.add(c.getId()));
+        }
+        // 모두에게 보낸 질문: 여는 단서를 가지면 보내진 것으로 보고, 답이 주는 단서를 더한다 (그 단서가 다른 질문을 열 수 있어 반복)
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (MysteryDialogue d : broadcastReplies(ids)) {
+                if (d.getGivesClueId() != null && ids.add(d.getGivesClueId())) {
+                    grew = true;
+                }
+            }
+        }
         return ids;
+    }
+
+    /** 보내진 모두에게 보낸 질문의 답들 (인물마다 열린 말 하나) */
+    private List<MysteryDialogue> broadcastReplies(Set<Long> held) {
+        List<MysteryDialogue> replies = new ArrayList<>();
+        for (MysteryQuestion q : content.questions()) {
+            if (!q.isBroadcast() || !held.contains(q.getBroadcastClueId())) {
+                continue;
+            }
+            for (MysteryNpc npc : content.npcs()) {
+                line(npc, d -> q.getId().equals(d.getQuestionId()), held).ifPresent(replies::add);
+            }
+        }
+        return replies;
     }
 
     /** 지금 단계에 단서가 하나라도 열린 곳 (단서 순서대로) */
@@ -288,16 +490,88 @@ public final class MysteryPlay {
         Set<Long> noted = notedTalkIds();
         List<MysteryLogEntry> log = events.stream().filter(e -> e.getKind() != EventKind.NOTE)
                 .map(e -> entry(e, noted)).toList();
+        boolean chat = content.isChatMode();
+        // 1대1 대화 방식: 인물마다 지금 열린 말이 있는 질문만 (질문 목록도 그 합)
+        Map<Long, List<Long>> askable = new java.util.LinkedHashMap<>();
+        if (chat) {
+            for (MysteryNpc n : content.npcs()) {
+                askable.put(n.getId(), content.questions().stream()
+                        .filter(q -> !q.isBroadcast() && q.getOpensAtStage() <= stage()
+                                && line(n, d -> q.getId().equals(d.getQuestionId()), visible).isPresent())
+                        .map(MysteryQuestion::getId).toList());
+            }
+        }
+        Set<Long> askableIds = askable.values().stream().flatMap(List::stream).collect(Collectors.toSet());
         List<MysteryQuestionResponse> questions = content.questions().stream()
-                .filter(q -> q.getOpensAtStage() <= stage())
+                .filter(q -> q.getOpensAtStage() <= stage() && !q.isBroadcast() && (!chat || askableIds.contains(q.getId())))
                 .map(q -> new MysteryQuestionResponse(q.getId(), q.getText(), List.copyOf(q.getKeywords())))
                 .toList();
         List<MysteryNpcResponse> npcs = content.npcs().stream()
-                .map(n -> new MysteryNpcResponse(n.getId(), n.getName(), n.getRole())).toList();
+                .map(n -> new MysteryNpcResponse(n.getId(), n.getName(), n.getRole(), askable.getOrDefault(n.getId(), List.of())))
+                .toList();
         return new MysterySessionResponse(session.getId(), c.getId(), c.getTitle(), c.introLines(), c.getReporterName(),
                 session.getStatus(), stage(), session.getElapsedMs(), stages(), npcs, questions, openLocations(),
                 places(visible), clues, notes, log, ending(), session.isRetried(), content.themeSlug(),
-                session.getStartStage());
+                session.getStartStage(), chat, broadcasts(visible), memoView(), accusationView(visible), hiddenView());
+    }
+
+    private List<com.single.snsanimal.mystery.dto.MysteryBroadcastResponse> broadcasts(Set<Long> held) {
+        List<com.single.snsanimal.mystery.dto.MysteryBroadcastResponse> list = new ArrayList<>();
+        for (MysteryQuestion q : content.questions()) {
+            if (!q.isBroadcast() || !held.contains(q.getBroadcastClueId())) {
+                continue;
+            }
+            List<com.single.snsanimal.mystery.dto.MysteryBroadcastReply> replies = new ArrayList<>();
+            for (MysteryNpc npc : content.npcs()) {
+                line(npc, d -> q.getId().equals(d.getQuestionId()), held).ifPresent(d ->
+                        replies.add(new com.single.snsanimal.mystery.dto.MysteryBroadcastReply(npc.getName(), d.getLine())));
+            }
+            list.add(new com.single.snsanimal.mystery.dto.MysteryBroadcastResponse(q.getText(), replies));
+        }
+        return list;
+    }
+
+    private com.single.snsanimal.mystery.dto.MysteryMemoResponse memoView() {
+        if (content.mysteryCase().getMemoClueId() == null) {
+            return null;
+        }
+        Optional<SessionEvent> memo = memoEvent();
+        return new com.single.snsanimal.mystery.dto.MysteryMemoResponse(session.isPlaying() && memoOpen(), memo.isPresent(),
+                memo.map(SessionEvent::getNpcId).orElse(null));
+    }
+
+    private com.single.snsanimal.mystery.dto.MysteryAccusationResponse accusationView(Set<Long> held) {
+        Optional<MysteryStage> head = content.accusation();
+        if (head.isEmpty()) {
+            return null;
+        }
+        MysteryStage h = head.get();
+        boolean open = session.isPlaying() && (h.getOpenClueId() == null || held.contains(h.getOpenClueId()));
+        List<MysteryStageResponse> slots = open ? content.slots(h.getStageNo()).stream()
+                .map(s -> new MysteryStageResponse(s.getStageNo(), s.getTitle(), false, s.getQuestion(), s.isMultiple(),
+                        s.getEvidenceCount(),
+                        content.options(s).stream().map(o -> new MysteryOptionResponse(o.getId(), o.getLabel())).toList(),
+                        List.of()))
+                .toList() : List.of();
+        int daily = h.getDailyAttempts();
+        int remaining = today == null ? daily : (int) Math.max(0, daily - usedOn(today));
+        Integer lastScore = events.stream().filter(e -> e.getKind() == EventKind.DEDUCTION && e.getScore() != null)
+                .reduce((a, b) -> b).map(SessionEvent::getScore).orElse(null);
+        return new com.single.snsanimal.mystery.dto.MysteryAccusationResponse(open, open ? h.getTitle() : null, slots,
+                daily, remaining, lastScore);
+    }
+
+    private com.single.snsanimal.mystery.dto.MysteryHiddenResponse hiddenView() {
+        if (!hiddenAvailable()) {
+            return null;
+        }
+        boolean opened = hiddenOpened();
+        boolean solved = hiddenSolved();
+        Optional<MysteryEnding> ending = solved
+                ? content.endings().stream().filter(e -> e.getKind() == EndingKind.HIDDEN).findFirst() : Optional.empty();
+        return new com.single.snsanimal.mystery.dto.MysteryHiddenResponse(opened,
+                opened ? content.mysteryCase().getHiddenQuestion() : null, solved,
+                ending.map(MysteryEnding::getTitle).orElse(null), ending.map(MysteryEnding::getBody).orElse(null));
     }
 
     /**
@@ -327,6 +601,9 @@ public final class MysteryPlay {
     private List<MysteryStageResponse> stages() {
         List<MysteryStageResponse> list = new ArrayList<>();
         for (MysteryStage s : content.stages()) {
+            if (s.isAccusation()) {
+                continue; // 칸 나눈 지목은 accusation 으로 따로
+            }
             boolean solved = s.getStageNo() < stage();
             boolean open = s.getStageNo() <= stage();
             List<MysteryOption> options = content.options(s);
@@ -344,7 +621,8 @@ public final class MysteryPlay {
         }
         Optional<MysteryEnding> row = content.endings().stream()
                 .filter(e -> e.getId() != null && e.getId().equals(session.getEndingId())).findFirst();
-        List<MysteryEvidenceVerdict> evidence = session.getEndingKind() == EndingKind.WRONGFUL ? List.of() : finalEvidence();
+        List<MysteryEvidenceVerdict> evidence = session.getEndingKind() == EndingKind.WRONGFUL
+                || content.accusation().isPresent() ? List.of() : finalEvidence();
         return new MysteryEndingResponse(session.getEndingKind(),
                 row.map(MysteryEnding::getTitle).orElse(null), row.map(MysteryEnding::getBody).orElse(null), evidence,
                 session.isRetried(), session.canRetry());
@@ -418,10 +696,32 @@ public final class MysteryPlay {
                     null, false);
             case QUESTION -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(),
                     content.question(e.getQuestionId()).map(MysteryQuestion::getText).orElse(null),
-                    speaker(e), talkLine(e), null, noted.contains(e.getId()), e.getDialogueId() == null);
+                    speaker(e), talkLine(e), null, noted.contains(e.getId()), e.getDialogueId() == null,
+                    clueName(e.getGainedClueId()), null, null);
             case EVIDENCE -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(), shownLabel(e),
-                    speaker(e), talkLine(e), null, noted.contains(e.getId()), e.getDialogueId() == null);
+                    speaker(e), talkLine(e), null, noted.contains(e.getId()), e.getDialogueId() == null,
+                    clueName(e.getGainedClueId()), null, null);
+            case COMPARE -> {
+                List<Long> pair = parseIds(e.getAnswer());
+                String label = pair.stream().map(this::clueName).filter(Objects::nonNull).collect(Collectors.joining(" ↔ "));
+                Optional<MysteryCombination> combo = pair.size() == 2 ? combination(pair.get(0), pair.get(1)) : Optional.empty();
+                yield new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(), label, null,
+                        combo.map(MysteryCombination::getLine).orElse(content.mysteryCase().getNothingLine()),
+                        combo.isPresent(), false, combo.isEmpty(), clueName(e.getGainedClueId()), null, null);
+            }
+            case MEMO -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(), null,
+                    null, content.npc(e.getNpcId()).map(MysteryNpc::getName).orElse(null), null, false);
+            case HIDDEN -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(), null, null,
+                    content.mysteryCase().getHiddenQuestion(), null, false);
+            case SOLVE -> new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(), e.getAnswer(), null, null,
+                    e.getCorrect(), false);
             case DEDUCTION -> {
+                if (e.getScore() != null) { // 칸 나눈 지목: 맞은 칸 수만
+                    int total = content.slots(e.getStageNo()).size();
+                    yield new MysteryLogEntry(e.getId(), e.getKind(), e.getStageNo(),
+                            content.stage(e.getStageNo()).map(MysteryStage::getTitle).orElse(null), null, null,
+                            e.getCorrect(), false, false, null, e.getScore(), total);
+                }
                 Optional<MysteryStage> s = content.stage(e.getStageNo());
                 boolean last = e.getStageNo() >= content.lastStageNo();
                 boolean correct = Boolean.TRUE.equals(e.getCorrect());
@@ -436,6 +736,18 @@ public final class MysteryPlay {
             }
             case NOTE -> null;
         };
+    }
+
+    private String clueName(Long clueId) {
+        return content.clue(clueId).map(MysteryClue::getName).orElse(null);
+    }
+
+    private static List<Long> parseIds(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(csv.split(",")).map(String::strip).filter(s -> !s.isEmpty())
+                .map(Long::valueOf).toList();
     }
 
     private String speaker(SessionEvent talk) {

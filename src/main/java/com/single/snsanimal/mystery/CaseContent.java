@@ -23,6 +23,8 @@ public final class CaseContent {
     private final List<MysteryDialogue> dialogues;
     private final Map<Long, MysteryDialogue> dialogueById;
     private final List<MysteryEnding> endings;
+    /** 맞대 보기 짝 (V28) */
+    private final List<MysteryCombination> combinations;
     /** 테마 주소용 이름 (표지 이미지). 모르면 null */
     private final String themeSlug;
 
@@ -36,9 +38,18 @@ public final class CaseContent {
                        List<MysteryStageEvidence> evidence, List<MysteryNpc> npcs, List<MysteryClue> clues,
                        List<MysteryQuestion> questions, List<MysteryDialogue> dialogues, List<MysteryEnding> endings,
                        String themeSlug) {
+        this(mysteryCase, stages, options, evidence, npcs, clues, questions, dialogues, endings, themeSlug, List.of());
+    }
+
+    public CaseContent(MysteryCase mysteryCase, List<MysteryStage> stages, List<MysteryOption> options,
+                       List<MysteryStageEvidence> evidence, List<MysteryNpc> npcs, List<MysteryClue> clues,
+                       List<MysteryQuestion> questions, List<MysteryDialogue> dialogues, List<MysteryEnding> endings,
+                       String themeSlug, List<MysteryCombination> combinations) {
+        this.combinations = combinations;
         this.themeSlug = themeSlug;
         this.mysteryCase = mysteryCase;
-        this.stages = stages.stream().sorted(Comparator.comparingInt(MysteryStage::getStageNo)).toList();
+        this.stages = stages.stream().sorted(Comparator.comparingInt(MysteryStage::getStageNo)
+                .thenComparingInt(MysteryStage::getSlot)).toList();
         this.optionsByStage = options.stream()
                 .sorted(Comparator.comparingInt(MysteryOption::getSeq))
                 .collect(Collectors.groupingBy(MysteryOption::getStageId));
@@ -78,6 +89,25 @@ public final class CaseContent {
 
     public Optional<MysteryStage> stage(int stageNo) {
         return stages.stream().filter(s -> s.getStageNo() == stageNo).findFirst();
+    }
+
+    /** 한 단계의 칸들 (칸 번호 순). 보통 하나 */
+    public List<MysteryStage> slots(int stageNo) {
+        return stages.stream().filter(s -> s.getStageNo() == stageNo).toList();
+    }
+
+    /** 칸 나눈 지목 단계 (V28). 없으면 empty */
+    public Optional<MysteryStage> accusation() {
+        return stages.stream().filter(MysteryStage::isAccusation).findFirst();
+    }
+
+    public List<MysteryCombination> combinations() {
+        return combinations;
+    }
+
+    /** 1대1 대화 방식 사건인지 (V28) */
+    public boolean isChatMode() {
+        return mysteryCase.isChatMode();
     }
 
     /** 범인 지목 단계 = 가장 큰 번호 */

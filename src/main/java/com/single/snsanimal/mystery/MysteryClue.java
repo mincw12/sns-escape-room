@@ -46,6 +46,22 @@ public class MysteryClue {
     @Column(nullable = false)
     private boolean initial;
 
+    /** 히든 문제를 열면 수첩에 더해지는 자료 (V28) */
+    @Column(nullable = false)
+    private boolean hidden;
+
+    /** 말 · 맞대 보기 · 모두에게 보낸 질문으로 얻는 단서 (V28) — 처음 · 현장에 없고 수첩에 이름이 보인다 */
+    public static MysteryClue given(Long caseId, int seq, String name, String body) {
+        return of(caseId, seq, name, body, false, null, null, 1);
+    }
+
+    /** 히든 문제 자료 (V28) */
+    public static MysteryClue hiddenNote(Long caseId, int seq, String name, String body) {
+        MysteryClue c = of(caseId, seq, name, body, false, null, null, 1);
+        c.hidden = true;
+        return c;
+    }
+
     @Column(length = 50)
     private String location;
 
@@ -95,6 +111,7 @@ public class MysteryClue {
         this.name = from.name;
         this.body = from.body;
         this.initial = from.initial;
+        this.hidden = from.hidden;
         this.location = from.location;
         this.reportLine = from.reportLine;
         this.opensAtStage = from.opensAtStage;

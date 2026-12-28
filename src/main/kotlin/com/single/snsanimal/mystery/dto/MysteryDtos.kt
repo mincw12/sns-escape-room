@@ -49,6 +49,49 @@ data class MysterySessionResponse(
     val themeSlug: String? = null,
     /** 몇 단계부터 시작한 판인지 (보통 1, '마지막 단계부터 다시' 면 마지막 단계) */
     val startStage: Int = 1,
+    /** 1대1 대화 방식 (V28, PLAN.md 6-8): 인물마다 questionIds 의 질문만 물을 수 있다 */
+    val chatMode: Boolean = false,
+    /** 모두에게 보낸 질문과 한꺼번에 온 답 (보내진 것만) */
+    val broadcasts: List<MysteryBroadcastResponse> = emptyList(),
+    /** 의심 메모 (사건에 없으면 null) */
+    val memo: MysteryMemoResponse? = null,
+    /** 칸 나눈 최종 지목 (사건에 없으면 null) */
+    val accusation: MysteryAccusationResponse? = null,
+    /** 히든 문제 (엔딩을 본 판에서만, 사건에 없으면 null) */
+    val hidden: MysteryHiddenResponse? = null,
+)
+
+/** 모두에게 보낸 질문 하나와 답들 */
+data class MysteryBroadcastResponse(val question: String, val replies: List<MysteryBroadcastReply>)
+
+data class MysteryBroadcastReply(val speaker: String, val line: String)
+
+/** 의심 메모: open = 지금 적을 수 있음(한 번), done = 적었거나 건너뜀, npcId = 적은 사람 (건너뛰면 null) */
+data class MysteryMemoResponse(val open: Boolean, val done: Boolean, val npcId: Long?)
+
+/**
+ * 칸 나눈 최종 지목. open = 지목이 열림 (열리기 전에는 칸을 보내지 않는다), remainingToday = 오늘 남은 횟수 (서울 날짜),
+ * lastScore = 마지막으로 낸 지목에서 맞은 칸 수 (어느 칸인지는 알리지 않는다)
+ */
+data class MysteryAccusationResponse(
+    val open: Boolean,
+    val title: String?,
+    val slots: List<MysteryStageResponse>,
+    val dailyAttempts: Int,
+    val remainingToday: Int,
+    val lastScore: Int?,
+)
+
+/**
+ * 히든 문제. opened = 화면의 자리를 눌러 열었음 (열기 전에는 question 을 보내지 않는다), solved = 맞힘,
+ * endingTitle · endingBody = 맞힌 뒤에만
+ */
+data class MysteryHiddenResponse(
+    val opened: Boolean,
+    val question: String?,
+    val solved: Boolean,
+    val endingTitle: String?,
+    val endingBody: String?,
 )
 
 /**
@@ -69,7 +112,13 @@ data class MysteryStageResponse(
 
 data class MysteryOptionResponse(val id: Long, val label: String)
 
-data class MysteryNpcResponse(val id: Long, val name: String, val role: String?)
+/** questionIds: 1대1 대화 방식에서 이 인물에게 지금 물을 수 있는 질문 (V28, 아니면 비움) */
+data class MysteryNpcResponse @JvmOverloads constructor(
+    val id: Long,
+    val name: String,
+    val role: String?,
+    val questionIds: List<Long> = emptyList(),
+)
 
 data class MysteryQuestionResponse(val id: Long, val text: String, val keywords: List<String>)
 
@@ -96,6 +145,11 @@ data class MysteryLogEntry @JvmOverloads constructor(
     val correct: Boolean?,
     val noted: Boolean,
     val plain: Boolean = false,
+    /** 이 행동으로 수첩에 들어간 단서 이름 (V28: 말 · 맞대 보기) */
+    val gained: String? = null,
+    /** 칸 나눈 지목: 맞은 칸 수 / 전체 칸 수 (V28) */
+    val score: Int? = null,
+    val total: Int? = null,
 )
 
 /**
@@ -185,6 +239,32 @@ data class MysteryDeductionRequest(
     val noteIds: List<Long>?,
     @field:Size(max = 5)
     val notePairs: List<List<Long>>? = null,
+)
+
+/** 맞대 보기: 수첩의 단서 두 개 (V28) */
+data class MysteryCompareRequest(
+    @field:NotNull val clueA: Long?,
+    @field:NotNull val clueB: Long?,
+)
+
+/** 의심 메모: 적을 사람 (null = 건너뜀, V28) */
+data class MysteryMemoRequest(val npcId: Long?)
+
+/** 칸 나눈 최종 지목: 칸 순서대로 하나씩 (V28) */
+data class MysteryAccusationRequest(
+    @field:NotEmpty @field:Size(max = 10) @field:jakarta.validation.Valid
+    val slots: List<MysterySlotAnswer>?,
+)
+
+/** 칸 하나의 답: 고른 것(보기가 없는 칸은 비움)과 수첩의 단서 */
+data class MysterySlotAnswer(
+    @field:Size(max = 10) val optionIds: List<Long>? = null,
+    @field:Size(max = 10) val clueIds: List<Long>? = null,
+)
+
+/** 히든 문제의 답 (V28) */
+data class MysteryHiddenAnswerRequest(
+    @field:NotBlank @field:Size(max = 100) val answer: String?,
 )
 
 data class MysteryElapsedRequest(

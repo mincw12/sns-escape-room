@@ -57,20 +57,20 @@ public class MysteryService {
                 .findFirstByMemberIdAndCaseIdAndStatusOrderByIdDesc(memberId, caseId, SessionStatus.PLAYING)
                 .orElse(null);
         if (playing != null && !restart) {
-            return new MysteryPlay(content, playing, eventRepository.findBySessionIdOrderByIdAsc(playing.getId())).view();
+            return new MysteryPlay(content, playing, eventRepository.findBySessionIdOrderByIdAsc(playing.getId()), seoulNow().toLocalDate()).view();
         }
         if (playing == null && !restart) {
             PlaySession retryable = sessionRepository.findFirstByMemberIdAndCaseIdOrderByIdDesc(memberId, caseId)
                     .filter(PlaySession::canRetry).orElse(null);
             if (retryable != null) {
-                return new MysteryPlay(content, retryable, eventRepository.findBySessionIdOrderByIdAsc(retryable.getId())).view();
+                return new MysteryPlay(content, retryable, eventRepository.findBySessionIdOrderByIdAsc(retryable.getId()), seoulNow().toLocalDate()).view();
             }
         }
         if (playing != null) {
             playing.abandon();
         }
         PlaySession session = sessionRepository.save(PlaySession.start(caseId, memberId));
-        return new MysteryPlay(content, session, List.of()).view();
+        return new MysteryPlay(content, session, List.of(), seoulNow().toLocalDate()).view();
     }
 
     /**
@@ -105,7 +105,7 @@ public class MysteryService {
             newIds.put(e.getId(), saved.getId());
             copied.add(saved);
         }
-        return new MysteryPlay(content, session, copied).view();
+        return new MysteryPlay(content, session, copied, seoulNow().toLocalDate()).view();
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +146,48 @@ public class MysteryService {
         return res;
     }
 
+    /** 맞대 보기 (V28): 수첩의 단서 두 개 */
+    public MysteryActionResponse compare(Long memberId, Long sessionId, Long clueA, Long clueB) {
+        return act(memberId, sessionId, play -> play.compare(clueA, clueB));
+    }
+
+    /** 의심 메모 (V28): npcId = null 이면 건너뜀 */
+    public MysteryActionResponse memo(Long memberId, Long sessionId, Long npcId) {
+        return act(memberId, sessionId, play -> play.memo(npcId));
+    }
+
+    /** 칸 나눈 최종 지목 (V28). 하루 횟수는 서울 날짜로 센다 */
+    public MysteryActionResponse accuse(Long memberId, Long sessionId, List<MysteryPlay.SlotAnswer> slots) {
+        LocalDateTime now = seoulNow();
+        MysteryActionResponse res = act(memberId, sessionId, play -> play.accuse(slots, now));
+        if (res.getSession().getStatus() == SessionStatus.FINISHED) {
+            events.publishEvent(new MysteryFinishedEvent(memberId, res.getSession().getCaseId(), now));
+        }
+        return res;
+    }
+
+    /** 히든 문제 열기 (V28). 이미 열었으면 그대로 */
+    public MysteryActionResponse openHidden(Long memberId, Long sessionId) {
+        MysteryPlay play = load(memberId, sessionId);
+        if (play.hiddenOpened()) {
+            return new MysteryActionResponse(null, play.view());
+        }
+        SessionEvent saved = eventRepository.save(play.openHidden());
+        play.append(saved);
+        return new MysteryActionResponse(play.entry(saved), play.view());
+    }
+
+    /** 히든 문제의 답 (V28) */
+    public MysteryActionResponse solveHidden(Long memberId, Long sessionId, String answer) {
+        return act(memberId, sessionId, play -> play.solveHidden(answer));
+    }
+
+    private LocalDateTime seoulNow() {
+        return LocalDateTime.ofInstant(clock.instant(), SEOUL);
+    }
+
+    private static final java.time.ZoneId SEOUL = java.time.ZoneId.of("Asia/Seoul");
+
     /** 증거 부족 엔딩 뒤 마지막 추리 재도전 (한 판에 한 번, 첫 결과는 판에 남는다). 안 되면 MYSTERY_008 */
     public MysteryActionResponse retry(Long memberId, Long sessionId) {
         MysteryPlay play = load(memberId, sessionId);
@@ -185,7 +227,7 @@ public class MysteryService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
         assertCanPlay(memberId, mysteryCase);
         return new MysteryPlay(contentLoader.load(mysteryCase), session,
-                eventRepository.findBySessionIdOrderByIdAsc(session.getId()));
+                eventRepository.findBySessionIdOrderByIdAsc(session.getId()), seoulNow().toLocalDate());
     }
 
     private void assertCanPlay(Long memberId, MysteryCase mysteryCase) {

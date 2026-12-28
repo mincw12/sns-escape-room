@@ -44,7 +44,30 @@ data class AdminMysteryContentRequest(
     val stages: List<StageInput>?,
     @field:Size(max = 50) @field:Valid
     val endings: List<EndingInput>?,
+    @field:Schema(description = "1대1 대화 방식 (V28, PLAN.md 6-8): 인물마다 열린 말이 있는 질문만, 열쇠 낱말 없이 고른다")
+    val chatMode: Boolean? = null,
+    @field:Schema(description = "이 단서를 얻으면 의심 메모를 한 번 적는다 (단서 key)")
+    val memoClue: String? = null,
+    @field:Schema(description = "엔딩 뒤 히든 문제 (HIDDEN 단서가 열 때 수첩에 더해지고, HIDDEN 엔딩이 맞혔을 때)")
+    @field:Valid
+    val hidden: HiddenInput? = null,
+    @field:Schema(description = "맞대 보기: 수첩의 두 단서 → 새 단서")
+    @field:Size(max = 100) @field:Valid
+    val combinations: List<CombinationInput>? = null,
 ) {
+    data class HiddenInput(
+        @field:NotBlank @field:Size(max = 500) val question: String?,
+        @field:Schema(description = "허용 답 (띄어쓰기 · 끝 문장부호는 무시하고 비교)")
+        @field:NotEmpty @field:Size(max = 20) val answers: List<String>?,
+    )
+
+    data class CombinationInput(
+        @field:NotBlank val a: String?,
+        @field:NotBlank val b: String?,
+        @field:NotBlank val result: String?,
+        @field:NotBlank @field:Size(max = 500) val line: String?,
+    )
+
     data class NpcInput(
         @field:NotBlank @field:Size(max = 30) @field:Pattern(regexp = KEY) val key: String?,
         @field:NotBlank @field:Size(max = 30) val name: String?,
@@ -67,34 +90,62 @@ data class AdminMysteryContentRequest(
         @field:Min(1) @field:Max(10) val opensAtStage: Int?,
     )
 
-    enum class ClueKind { INITIAL, FOUND, STATEMENT }
+    /**
+     * (V28) GIVEN 말 · 맞대 보기 · 모두에게 보낸 질문으로 얻는다 (dialogues 의 gives · combinations 의 result 로 가리킨다, 수첩에 이름이 보인다) /
+     * HIDDEN 히든 문제를 열면 수첩에 더해진다
+     */
+    enum class ClueKind { INITIAL, FOUND, STATEMENT, GIVEN, HIDDEN }
 
-    data class QuestionInput(
+    /** broadcastClue (V28): 이 단서를 얻으면 모두에게 보내지는 질문 (플레이어가 고르지 않는다, 열쇠 낱말 없음) */
+    data class QuestionInput @JvmOverloads constructor(
         @field:NotBlank @field:Size(max = 30) @field:Pattern(regexp = KEY) val key: String?,
         @field:NotBlank @field:Size(max = 200) val text: String?,
         @field:Min(1) @field:Max(10) val opensAtStage: Int?,
-        @field:Schema(description = "직접 묻기 열쇠 낱말 (하나에 20자, 5개까지)", example = "[\"열쇠\"]")
-        @field:NotEmpty @field:Size(max = 5) val keywords: List<String>?,
+        @field:Schema(description = "직접 묻기 열쇠 낱말 (하나에 20자, 5개까지). 1대1 대화 방식 · 모두에게 보내는 질문은 비워도 된다", example = "[\"열쇠\"]")
+        @field:Size(max = 5) val keywords: List<String>?,
+        val broadcastClue: String? = null,
     )
 
-    /** 인물이 질문(question) 또는 증거(clue) 하나에 하는 말. noteClue: 이 말을 수첩에 적으면 생기는 단서 */
-    data class DialogueInput(
+    /**
+     * 인물이 질문(question) 또는 증거(clue) 하나에 하는 말. noteClue: 이 말을 수첩에 적으면 생기는 단서.
+     * (V28) gives: 이 말을 들으면 바로 수첩에 들어가는 GIVEN 단서 / requires: 이 말이 열리는 조건 — 단서 key 묶음들,
+     * 묶음 안은 모두 · 묶음끼리는 하나만 (예: [["a","b"],["c"]] = a 와 b, 또는 c)
+     */
+    data class DialogueInput @JvmOverloads constructor(
         @field:NotBlank val npc: String?,
         val question: String?,
         val clue: String?,
         @field:Min(1) @field:Max(10) val opensAtStage: Int?,
         @field:NotBlank @field:Size(max = 1000) val line: String?,
         val noteClue: String?,
+        val gives: String? = null,
+        @field:Size(max = 10) val requires: List<List<String>>? = null,
     )
 
-    /** evidence: 증거로 인정하는 단서 key (evidenceCount 개 이상) */
-    data class StageInput(
+    /**
+     * evidence: 증거로 인정하는 단서 key (evidenceCount 개 이상).
+     * (V28) slots 가 있으면 칸 나눈 최종 지목 — 이 단계의 options · evidence 대신 칸마다 적고, 칸을 한 번에 낸다.
+     * dailyAttempts(서울 날짜로 하루 횟수)가 필요하고, openClue 를 얻어야 열린다 (없으면 늘 열림). 틀리면 맞은 칸 수만 알린다
+     */
+    data class StageInput @JvmOverloads constructor(
         @field:NotBlank @field:Size(max = 50) val title: String?,
         @field:NotBlank @field:Size(max = 200) val question: String?,
         val multiple: Boolean?,
         @field:Min(0) @field:Max(10) val evidenceCount: Int?,
         @field:Size(max = 500) val solvedLine: String?,
-        @field:NotEmpty @field:Size(max = 20) @field:Valid val options: List<OptionInput>?,
+        @field:Size(max = 20) @field:Valid val options: List<OptionInput>?,
+        @field:Size(max = 50) val evidence: List<String>?,
+        @field:Size(max = 10) @field:Valid val slots: List<SlotInput>? = null,
+        val openClue: String? = null,
+        @field:Min(1) @field:Max(20) val dailyAttempts: Int? = null,
+    )
+
+    /** 칸 하나: 보기(options, 없으면 증거만 내는 칸)와 함께 낼 증거 수 · 인정하는 단서 */
+    data class SlotInput(
+        @field:NotBlank @field:Size(max = 200) val question: String?,
+        val multiple: Boolean?,
+        @field:Min(0) @field:Max(10) val evidenceCount: Int?,
+        @field:Size(max = 20) @field:Valid val options: List<OptionInput>?,
         @field:Size(max = 50) val evidence: List<String>?,
     )
 

@@ -126,6 +126,47 @@ public class MysteryController {
         return mysteryService.retry(me.memberId(), sessionId);
     }
 
+    @Operation(summary = "맞대 보기 (V28)", description = """
+            수첩의 단서 두 개를 맞대 본다. 정해 둔 짝이면 entry.correct = true · line · gained(새로 생긴 단서 이름, 처음일 때만),
+            아니면 correct = false · plain. 벌점 없음. MYSTERY_005 같은 단서 · 갖지 않은 단서""")
+    @PostMapping("/sessions/{sessionId}/comparisons")
+    public MysteryActionResponse compare(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                         @Valid @RequestBody com.single.snsanimal.mystery.dto.MysteryCompareRequest request) {
+        return mysteryService.compare(me.memberId(), sessionId, request.getClueA(), request.getClueB());
+    }
+
+    @Operation(summary = "의심 메모 (V28)", description = "session.memo.open 일 때 한 번. npcId 가 없으면 건너뜀. 결과에 영향 없음. MYSTERY_005 지금은 못 적음")
+    @PostMapping("/sessions/{sessionId}/memo")
+    public MysteryActionResponse memo(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                      @RequestBody com.single.snsanimal.mystery.dto.MysteryMemoRequest request) {
+        return mysteryService.memo(me.memberId(), sessionId, request.getNpcId());
+    }
+
+    @Operation(summary = "칸 나눈 최종 지목 (V28)", description = """
+            session.accusation.slots 순서대로 칸마다 optionIds(보기가 없는 칸은 비움) · clueIds(칸의 evidenceCount 개).
+            모두 맞으면 진실 엔딩으로 끝, 아니면 entry.score / entry.total 만 (어느 칸인지는 알리지 않는다).
+            MYSTERY_010 아직 안 열림 · MYSTERY_011 오늘(서울) 횟수를 다 씀 · MYSTERY_006 형식이 틀림""")
+    @PostMapping("/sessions/{sessionId}/accusations")
+    public MysteryActionResponse accuse(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                        @Valid @RequestBody com.single.snsanimal.mystery.dto.MysteryAccusationRequest request) {
+        java.util.List<MysteryPlay.SlotAnswer> slots = request.getSlots().stream()
+                .map(s -> new MysteryPlay.SlotAnswer(s.getOptionIds(), s.getClueIds())).toList();
+        return mysteryService.accuse(me.memberId(), sessionId, slots);
+    }
+
+    @Operation(summary = "히든 문제 열기 (V28)", description = "진실 엔딩을 본 판에서. 이미 열었으면 그대로. 수첩에 히든 자료가 더해진다. MYSTERY_012 열 수 없음")
+    @PostMapping("/sessions/{sessionId}/hidden")
+    public MysteryActionResponse openHidden(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId) {
+        return mysteryService.openHidden(me.memberId(), sessionId);
+    }
+
+    @Operation(summary = "히든 문제의 답 (V28)", description = "띄어쓰기 · 끝 문장부호 무시, 횟수 제한 없음. 맞히면 session.hidden.solved 와 히든 엔딩. MYSTERY_012 열기 전")
+    @PostMapping("/sessions/{sessionId}/hidden/answers")
+    public MysteryActionResponse solveHidden(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,
+                                             @Valid @RequestBody com.single.snsanimal.mystery.dto.MysteryHiddenAnswerRequest request) {
+        return mysteryService.solveHidden(me.memberId(), sessionId, request.getAnswer());
+    }
+
     @Operation(summary = "걸린 시간 저장", description = "화면이 잰 시간 (다른 탭 · 설계도를 보는 동안 멈춤). 줄어들지 않고, 시작부터 지금까지를 넘지 않는다")
     @PutMapping("/sessions/{sessionId}/elapsed")
     public ResponseEntity<Void> elapsed(@AuthenticationPrincipal AuthMember me, @PathVariable Long sessionId,

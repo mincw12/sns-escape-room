@@ -1,0 +1,64 @@
+{
+  "title": "사라진 화분",
+  "intro": "아침에 보니 화분이 사라져 있었다.\n관계자들에게 한 사람씩 물어보자.",
+  "reporterName": "뮤즈",
+  "nothingLine": "별다른 게 없어요.",
+  "chatMode": true,
+  "memoClue": "record",
+  "hidden": { "question": "화분의 이름은?", "answers": ["초록이", "초록"] },
+  "npcs": [
+    { "key": "keeper", "name": "관리인", "role": "건물 관리인", "defaultLine": "글쎄요." },
+    { "key": "neighbor", "name": "이웃", "role": "옆집", "defaultLine": "몰라요." },
+    { "key": "rider", "name": "배달원", "role": "배달하던 사람", "defaultLine": "바빠서요." }
+  ],
+  "clues": [
+    { "key": "request", "kind": "INITIAL", "name": "의뢰", "body": "화분을 찾아 주세요." },
+    { "key": "photo", "kind": "INITIAL", "name": "현장 사진", "body": "빈 받침대와 끊어진 끈." },
+    { "key": "video", "kind": "GIVEN", "name": "영상", "body": "누군가 들어갔다가 뛰어나왔다." },
+    { "key": "voice", "kind": "GIVEN", "name": "녹음", "body": "다투는 소리가 남았다." },
+    { "key": "match", "kind": "GIVEN", "name": "시각 대조", "body": "영상과 녹음의 시각이 맞다." },
+    { "key": "record", "kind": "GIVEN", "name": "출입 기록", "body": "그 시각 밖에 있었다." },
+    { "key": "strap", "kind": "GIVEN", "name": "끈 사진", "body": "관리인의 가방끈과 같은 바느질." },
+    { "key": "tag", "kind": "HIDDEN", "name": "화분 이름표", "body": "글자가 반쯤 지워졌다." }
+  ],
+  "questions": [
+    { "key": "saw", "text": "그날 뭘 봤어요?" },
+    { "key": "where", "text": "어디 있었어요?" },
+    { "key": "after", "text": "다섯 시 뒤 어디 있었나요?", "broadcastClue": "voice" }
+  ],
+  "dialogues": [
+    { "npc": "rider", "question": "saw", "line": "영상을 찍었어요.", "gives": "video", "requires": [["photo"]] },
+    { "npc": "neighbor", "question": "where", "line": "집에 있었어요." },
+    { "npc": "neighbor", "clue": "video", "line": "녹음이 있어요.", "gives": "voice" },
+    { "npc": "keeper", "clue": "photo", "line": "그냥 사진이네요." },
+    { "npc": "keeper", "clue": "photo", "line": "그 끈, 제 거예요.", "gives": "strap", "requires": [["match"], ["record"]] },
+    { "npc": "keeper", "question": "after", "line": "기록을 보낼게요.", "gives": "record" },
+    { "npc": "neighbor", "question": "after", "line": "집이요." }
+  ],
+  "combinations": [
+    { "a": "video", "b": "voice", "result": "match", "line": "두 시각이 똑같아요." }
+  ],
+  "stages": [
+    {
+      "title": "최종 지목",
+      "question": "화분을 가져간 사람은?",
+      "openClue": "match",
+      "dailyAttempts": 2,
+      "slots": [
+        { "question": "가져간 사람은?", "options": [
+          { "key": "a-keeper", "label": "관리인", "correct": true },
+          { "key": "a-neighbor", "label": "이웃" }
+        ] },
+        { "question": "그 사람이 거기 있었다는 증거는?", "evidenceCount": 1, "evidence": ["strap"] },
+        { "question": "왜 그날이었나?", "evidenceCount": 1, "evidence": ["match", "record"], "options": [
+          { "key": "r-hide", "label": "들키지 않으려고", "correct": true },
+          { "key": "r-sell", "label": "팔려고" }
+        ] }
+      ]
+    }
+  ],
+  "endings": [
+    { "kind": "TRUE", "title": "돌아온 화분", "body": "관리인이 털어놓았다." },
+    { "kind": "HIDDEN", "title": "이름표", "body": "화분에게도 이름이 있었다." }
+  ]
+}

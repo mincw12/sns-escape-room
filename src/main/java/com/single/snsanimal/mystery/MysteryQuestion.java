@@ -47,6 +47,18 @@ public class MysteryQuestion {
     @Column(nullable = false)
     private int opensAtStage;
 
+    /** 이 단서를 얻으면 모두에게 보내지는 질문 (V28). 플레이어가 고르는 질문 목록에는 없다 */
+    private Long broadcastClueId;
+
+    public MysteryQuestion asBroadcast(Long clueId) {
+        this.broadcastClueId = clueId;
+        return this;
+    }
+
+    public boolean isBroadcast() {
+        return broadcastClueId != null;
+    }
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "mystery_question_keyword", joinColumns = @JoinColumn(name = "question_id"))
     @Column(name = "keyword", length = 20, nullable = false)

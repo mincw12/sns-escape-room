@@ -72,6 +72,7 @@ public class EndingCollection {
         byCase.forEach((caseId, rows) -> {
             List<MysteryEndingCardResponse> cards = new ArrayList<>();
             rows.stream()
+                    .filter(e -> e.getKind() != EndingKind.HIDDEN) // 히든 엔딩(V28)은 판의 엔딩이 아니라 모음에 넣지 않는다
                     .sorted(Comparator.comparing(MysteryEnding::getKind)
                             .thenComparing(e -> e.getOptionId() == null) // 사람 전용 엔딩 먼저
                             .thenComparing(MysteryEnding::getId))

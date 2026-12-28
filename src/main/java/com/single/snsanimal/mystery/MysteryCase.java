@@ -46,6 +46,37 @@ public class MysteryCase extends BaseTimeEntity {
     @Column(nullable = false)
     private boolean released;
 
+    /** 1대1 대화 방식 (V28, PLAN.md 6-8): 인물마다 지금 물을 수 있는 질문 목록, 단계 진행 없음 */
+    @Column(nullable = false)
+    private boolean chatMode;
+
+    /** 이 단서를 얻으면 의심 메모를 한 번 적는다 (V28). 없으면 의심 메모 없음 */
+    private Long memoClueId;
+
+    /** 엔딩 뒤 히든 문제 (V28). 없으면 히든 문제 없음 */
+    @Column(length = 500)
+    private String hiddenQuestion;
+
+    /** 히든 문제의 허용 답 (비교는 AnswerNormalizer 로 정규화해서) */
+    @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @jakarta.persistence.CollectionTable(name = "mystery_hidden_answer",
+            joinColumns = @jakarta.persistence.JoinColumn(name = "case_id"))
+    @Column(name = "answer", length = 100, nullable = false)
+    private java.util.Set<String> hiddenAnswers = new java.util.LinkedHashSet<>();
+
+    /** 관리자가 넣는 2부 방식 설정 (V28). memoClueId 는 단서를 넣은 뒤에 정한다 */
+    public void updateChat(boolean chatMode, Long memoClueId, String hiddenQuestion, List<String> hiddenAnswers) {
+        this.chatMode = chatMode;
+        this.memoClueId = memoClueId;
+        this.hiddenQuestion = hiddenQuestion;
+        this.hiddenAnswers.clear();
+        this.hiddenAnswers.addAll(hiddenAnswers);
+    }
+
+    public boolean hasHidden() {
+        return hiddenQuestion != null && !hiddenAnswers.isEmpty();
+    }
+
     public static MysteryCase of(Long themeId, String title, String intro, String reporterName, String nothingLine,
                                  boolean released) {
         MysteryCase c = new MysteryCase();
