@@ -1,6 +1,10 @@
 package com.single.snsanimal.puzzle;
 
 import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.achievement.Achievement;
+import com.single.snsanimal.achievement.AchievementService;
+import com.single.snsanimal.puzzle.dto.EndingLetter;
+import com.single.snsanimal.puzzle.dto.EndingView;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
@@ -22,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -48,6 +53,49 @@ public class PuzzleService {
     private final PuzzleContentReader contentReader;
     private final ProblemPicker problemPicker;
     private final Clock clock;
+    private final AchievementService achievements;
+
+    private LocalDateTime seoulNow() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Asia/Seoul"));
+    }
+
+    public EndingView unlock(Long memberId, Long setId, String code) {
+        if (code == null || !code.matches("[0-9]{4}")) {
+            throw new BusinessException(ErrorCode.PUZZLE_INVALID_ANSWER);
+        }
+        PuzzleSet set = setRepository.findById(setId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PUZZLE_SET_NOT_FOUND));
+        assertCanPlay(memberId, set);
+        PuzzleContent content = contentReader.read(set);
+        var ending = content.getEquation().getEnding();
+        if (ending == null || setRepository.countNamelessTheme(set.getThemeId()) == 0) {
+            throw new BusinessException(ErrorCode.PUZZLE_SET_NOT_FOUND);
+        }
+        // 여러 탭에서 동시에 제출해도 회원별 횟수와 업적은 같은 트랜잭션에서 한 번만 반영한다.
+        PuzzlePlay play = playRepository.findLockedBySetIdAndMemberId(setId, memberId)
+                .filter(PuzzlePlay::isCleared)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PUZZLE_STAGE_LOCKED));
+        LocalDateTime now = seoulNow();
+        if (play.tryEnding(now, ending.getCode().equals(code))) {
+            achievements.grant(memberId, Achievement.NAMELESS_HIDDEN, now);
+        }
+        return endingView(play, content, now);
+    }
+
+    private EndingView endingView(PuzzlePlay play, PuzzleContent content, LocalDateTime now) {
+        int remaining = play.remaining(now.toLocalDate());
+        if (play.getEndingOpenedAt() == null) return new EndingView(false, remaining, List.of());
+        var ending = content.getEquation().getEnding();
+        // 성공한 뒤에만 문구 순서의 네 글자와 나머지 여섯 글자를 내려준다.
+        String digits = ending.getCode() + "0123456789";
+        List<EndingLetter> letters = digits.chars().distinct().mapToObj(ch -> {
+            int n = ch - '0';
+            String key = content.getValues().entrySet().stream()
+                    .filter(e -> e.getValue() == n).findFirst().orElseThrow().getKey();
+            return new EndingLetter(key, n);
+        }).toList();
+        return new EndingView(true, remaining, letters);
+    }
 
     /** 시작 · 이어 하기 (진행이 없으면 1단계부터) */
     public PuzzleView start(Long memberId, Long setId) {
@@ -180,14 +228,16 @@ public class PuzzleService {
         List<PuzzleGlyph> glyphs = c.getGlyphs().stream()
                 .filter(g -> now >= 3 || cleared || !g.getKey().equals(zero)).toList();
         if (cleared) {
-            return new PuzzleView(ctx.set.getId(), ctx.set.getTitle(), now, true, stages, glyphs, null, null, null, null);
+            EndingView ending = c.getEquation().getEnding() != null && setRepository.countNamelessTheme(ctx.set.getThemeId()) > 0
+                    ? endingView(play, c, seoulNow()) : null;
+            return new PuzzleView(ctx.set.getId(), ctx.set.getTitle(), now, true, stages, glyphs, null, null, null, null, ending);
         }
         return new PuzzleView(ctx.set.getId(), ctx.set.getTitle(), now, false, stages, glyphs,
                 now == 1 ? new SudokuBoard(c.getSudoku().getPuzzle()) : null,
                 now == 2 ? new SumsBoard(c.getSums().getGrid(), c.getSums().getRowSums(), c.getSums().getColSums(),
                         PuzzleRules.orderKeys(c)) : null,
                 now == 3 ? new NonogramBoard(c.getNonogram().getRows(), c.getNonogram().getCols()) : null,
-                now == 4 ? equationBoard(ctx) : null);
+                now == 4 ? equationBoard(ctx) : null, null);
     }
 
     private EquationBoard equationBoard(Ctx ctx) {

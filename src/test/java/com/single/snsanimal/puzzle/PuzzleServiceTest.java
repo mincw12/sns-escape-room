@@ -1,6 +1,10 @@
 package com.single.snsanimal.puzzle;
 
 import com.single.snsanimal.global.error.BusinessException;
+import com.single.snsanimal.achievement.Achievement;
+import com.single.snsanimal.achievement.AchievementService;
+import com.single.snsanimal.puzzle.dto.EndingContent;
+import com.single.snsanimal.puzzle.dto.EquationContent;
 import com.single.snsanimal.global.error.ErrorCode;
 import com.single.snsanimal.member.Member;
 import com.single.snsanimal.member.MemberRepository;
@@ -30,6 +34,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /** 퍼즐 테마 진행 · 4단계 문제 (가짜 예시 퍼즐, 저장소는 목) */
 @ExtendWith(MockitoExtension.class)
@@ -45,6 +51,7 @@ class PuzzleServiceTest {
     @Mock MemberRepository memberRepository;
     @Mock PuzzleContentReader contentReader;
     @Mock ProblemPicker problemPicker;
+    @Mock AchievementService achievements;
     PuzzleService service;
 
     PuzzleSet set;
@@ -60,7 +67,7 @@ class PuzzleServiceTest {
     @BeforeEach
     void setUp() {
         service = new PuzzleService(setRepository, playRepository, roundRepository, guessRepository, memberRepository,
-                contentReader, problemPicker, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+                contentReader, problemPicker, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL), achievements);
         set = id(PuzzleSet.of(5L, "예시 퍼즐", "{}", true), 1L);
         play = id(PuzzlePlay.start(1L, 7L), 100L);
         lenient().when(setRepository.findById(1L)).thenReturn(Optional.of(set));
@@ -84,6 +91,51 @@ class PuzzleServiceTest {
 
     private static List<String> split(String s) {
         return Arrays.stream(s.split("")).toList();
+    }
+
+    private void withLock() {
+        var c = PuzzleFixtures.content();
+        var q = c.getEquation();
+        var ending = new EndingContent("0123");
+        given(contentReader.read(set)).willReturn(c.copy(c.getTitle(), c.getGlyphs(), c.getValues(),
+                c.getSudoku(), c.getSums(), c.getNonogram(),
+                new EquationContent(q.getProblems(), q.getAttempts(), q.getKeyboard(), ending)));
+        given(setRepository.countNamelessTheme(5L)).willReturn(1);
+        given(playRepository.findLockedBySetIdAndMemberId(1L, 7L)).willReturn(Optional.of(play));
+    }
+
+    @Test
+    void 클리어_전과_잘못된_입력은_잠금에_영향이_없다() {
+        withLock();
+        assertError(() -> service.unlock(7L, 1L, "0123"), ErrorCode.PUZZLE_STAGE_LOCKED);
+        play.clear(NOW);
+        assertError(() -> service.unlock(7L, 1L, "123"), ErrorCode.PUZZLE_INVALID_ANSWER);
+        assertThat(service.start(7L, 1L).getEnding().getRemainingToday()).isEqualTo(3);
+        verifyNoInteractions(achievements);
+    }
+
+    @Test
+    void 자정이_지나면_시도_가능하고_이미_열린_엔딩은_유지된다() {
+        withLock();
+        play.clear(NOW.minusDays(1));
+        for (int i = 0; i < 3; i++) play.tryEnding(NOW.toLocalDate().atStartOfDay().minusSeconds(1), false);
+        assertThat(service.unlock(7L, 1L, "0123").getOpened()).isTrue();
+        assertThat(service.unlock(7L, 1L, "0123").getRemainingToday()).isEqualTo(2);
+        assertThat(service.start(7L, 1L).getEnding().getLetters()).hasSize(10);
+        verify(achievements).grant(7L, Achievement.NAMELESS_HIDDEN, NOW);
+    }
+
+    @Test
+    void 세번_실패하면_정답도_열리지_않으며_문자정보는_보내지_않는다() {
+        withLock();
+        play.clear(NOW);
+        for (int i = 2; i >= 0; i--) {
+            var result = service.unlock(7L, 1L, "9876");
+            assertThat(result.getRemainingToday()).isEqualTo(i);
+            assertThat(result.getLetters()).isEmpty();
+        }
+        assertThat(service.unlock(7L, 1L, "0123").getOpened()).isFalse();
+        verifyNoInteractions(achievements);
     }
 
     private void atStage(int stageNo) {

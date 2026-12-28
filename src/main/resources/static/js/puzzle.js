@@ -218,7 +218,12 @@
         }));
         $('pz-clear').hidden = !v.cleared;
         $('pz-panel').hidden = v.cleared;
-        if (v.cleared) return;
+        if (v.cleared) {
+            clearTimeout(helpTimer);
+            $('pz-board').replaceChildren();
+            renderEnding();
+            return;
+        }
         const now = v.stages.find((s) => s.stageNo === v.currentStage);
         $('pz-stage-title').textContent = `${now.stageNo}단계`;
         setupHelp(now.stageNo);
@@ -776,6 +781,103 @@
         } else if (e.key === 'Enter') {
             e.preventDefault();
             submitGuess();
+        }
+    });
+
+    // ---------------------------------------------------------------- 클리어 후 자물쇠
+    const code = $('pz-code');
+    const unlock = $('pz-unlock');
+    const keypad = $('pz-digits');
+    const lockState = $('pz-lock-state');
+    let submitting = false;
+    let midnight;
+
+    function updateCode() {
+        const digits = code.value.replace(/[^0-9]/g, '').slice(0, 4);
+        if (code.value !== digits) code.value = digits;
+        document.querySelectorAll('.pz-tumblers span').forEach((slot, i) => {
+            slot.textContent = digits[i] || '';
+            slot.classList.toggle('is-next', i === digits.length);
+        });
+        unlock.disabled = submitting || code.value.length !== 4 || !v.ending.remainingToday;
+    }
+    code.addEventListener('input', updateCode);
+    for (const key of [...'123456789', '지우기', '0', '한 칸 삭제']) {
+        const btn = el('button', 'pz-key', key);
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+            if (key === '지우기') code.value = '';
+            else if (key === '한 칸 삭제') code.value = code.value.slice(0, -1);
+            else if (code.value.length < 4) code.value += key;
+            updateCode();
+        });
+        keypad.append(btn);
+    }
+
+    function revealEnding() {
+        const tiles = v.ending.letters.map((letter, index) => {
+            const tile = el('div', 'pz-letter');
+            tile.style.setProperty('--delay', (index < 4 ? index * 130 : 1600) + 'ms');
+            const symbol = glyph(letter.key);
+            symbol.setAttribute('aria-hidden', 'true');
+            tile.append(symbol, el('strong', '', String(letter.digit)));
+            return tile;
+        });
+        $('pz-phrase').replaceChildren(...tiles.slice(0, 4));
+        $('pz-alphabet').replaceChildren(...tiles.slice(4));
+    }
+    $('pz-replay').addEventListener('click', revealEnding);
+
+    function renderEnding(failed = false) {
+        clearTimeout(midnight);
+        const state = v.ending;
+        $('pz-normal').hidden = !!state?.opened;
+        $('pz-lock').hidden = !state || state.opened;
+        $('pz-secret').hidden = !state?.opened;
+        if (!state) return;
+        if (state.opened) {
+            revealEnding();
+            $('pz-secret').querySelector('h2').focus();
+            return;
+        }
+        const left = state.remainingToday;
+        $('pz-combination').hidden = left === 0;
+        lockState.textContent = (failed ? '열리지 않았어요. ' : '') + (left
+            ? `오늘 남은 기회 ${left}회`
+            : '오늘의 기회를 모두 썼어요. 서울 시간 자정부터 다시 도전할 수 있어요.');
+        updateCode();
+        // 열린 화면에서도 서울 자정에 서버의 남은 횟수를 다시 읽는다.
+        const day = 86400000;
+        midnight = setTimeout(async () => {
+            if (submitting || v.ending.opened) return;
+            try {
+                v = await Api.post(`${API}/play`);
+                renderEnding();
+            } catch {
+                lockState.textContent = '새로고침하면 오늘의 기회를 확인할 수 있어요.';
+            }
+        }, day - (Date.now() + 9 * 3600000) % day + 1000);
+    }
+
+    $('pz-combination').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (submitting || unlock.disabled || !v.ending || v.ending.opened) return;
+        submitting = true;
+        unlock.disabled = true;
+        code.readOnly = true;
+        keypad.querySelectorAll('button').forEach(btn => btn.disabled = true);
+        try {
+            v.ending = await Api.post(`${API}/ending`, { code: code.value });
+            code.value = '';
+            renderEnding(!v.ending.opened);
+            if (v.ending.opened) Achievements.check();
+        } catch (error) {
+            lockState.textContent = error.message;
+        } finally {
+            submitting = false;
+            code.readOnly = false;
+            keypad.querySelectorAll('button').forEach(btn => btn.disabled = false);
+            updateCode();
         }
     });
 

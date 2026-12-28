@@ -32,4 +32,12 @@ data class SumsContent(val grid: List<String>, val rowSums: List<String>, val co
 /** rows · cols = 줄마다 단서 목록 (단서 하나 = 문양 키 문자열, 0 이면 0 문양 하나), answer = 줄 순서대로 '1'/'0' */
 data class NonogramContent(val rows: List<List<String>>, val cols: List<List<String>>, val answer: String)
 
-data class EquationContent(val problems: List<String>, val attempts: Int = 10, val keyboard: List<String>)
+data class EquationContent @JvmOverloads constructor(
+    val problems: List<String>,
+    val attempts: Int = 10,
+    val keyboard: List<String>,
+    val ending: EndingContent? = null,
+)
+
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties("hanja")
+data class EndingContent(val code: String)

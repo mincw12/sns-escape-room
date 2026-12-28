@@ -44,9 +44,41 @@
 
             <!-- 다 깼을 때 -->
             <section class="pz-panel pz-clear" id="pz-clear" hidden>
-                <p class="pz-clear-kind">테마 클리어</p>
-                <h2 class="board-title">문이 열렸어요</h2>
-                <p>이름 없는 문양들이 숫자였다는 걸 알아냈어요.</p>
+                <div id="pz-normal">
+                    <p class="pz-clear-kind">테마 클리어</p>
+                    <h2 class="board-title" tabindex="-1">문이 열렸어요</h2>
+                    <p>이름 없는 문양들이 숫자였다는 걸 알아냈어요.</p>
+                </div>
+                <section id="pz-lock" aria-labelledby="pz-riddle" hidden>
+                    <h3 id="pz-riddle">아직 잠긴 곳이 하나 있어요</h3>
+                    <p>처음 마주한 금고에 작은 흔적이 남아 있어요.</p>
+                    <form id="pz-combination">
+                        <label for="pz-code">
+                            <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" aria-hidden="true">
+                                <rect x="1" y="6" width="12" height="9" rx="2"/>
+                                <path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v3"/>
+                            </svg>
+                            숫자 네 자리를 입력하세요
+                        </label>
+                        <div class="pz-tumblers">
+                            <input id="pz-code" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"
+                                   required autocomplete="off" aria-describedby="pz-lock-state">
+                            <div aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                        </div>
+                        <div id="pz-digits"></div>
+                        <button class="btn btn-primary" id="pz-unlock" type="submit" disabled>자물쇠 열기</button>
+                    </form>
+                    <p id="pz-lock-state" role="status"></p>
+                </section>
+                <section id="pz-secret" hidden>
+                    <p class="pz-clear-kind">히든 엔딩</p>
+                    <h2 class="board-title" tabindex="-1">숨은 문이 열렸어요</h2>
+                    <div id="pz-phrase"></div>
+                    <p class="pz-meaning">금고에 새겨진 네 자리</p>
+                    <div id="pz-alphabet"></div>
+                    <p class="pz-epilogue">처음엔 낯설기만 했던 문양을 이제 모두 읽을 수 있어요.</p>
+                    <button class="btn btn-secondary" type="button" id="pz-replay">다시 보기</button>
+                </section>
                 <p><a class="btn btn-primary" th:href="@{/puzzle/{id}/review(id=${setId})}">후기 방</a>
                     <a class="btn btn-secondary" th:href="@{/escape}">방탈출 목록으로</a></p>
             </section>

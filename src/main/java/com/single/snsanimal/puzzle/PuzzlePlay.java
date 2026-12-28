@@ -11,6 +11,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** 회원의 퍼즐 진행 (V22). 회원 · 묶음마다 하나. 단계는 앞으로만 간다 */
@@ -34,6 +35,27 @@ public class PuzzlePlay extends BaseTimeEntity {
     private int currentStage;
 
     private LocalDateTime clearedAt;
+
+    private static final int DAILY_LIMIT = 3;
+    private LocalDate endingDay;
+    private int endingAttempts;
+    private LocalDateTime endingOpenedAt;
+
+    int remaining(LocalDate today) {
+        return DAILY_LIMIT - (today.equals(endingDay) ? endingAttempts : 0);
+    }
+
+    boolean tryEnding(LocalDateTime now, boolean correct) {
+        LocalDate today = now.toLocalDate();
+        if (!isCleared() || endingOpenedAt != null || remaining(today) == 0) return false;
+        if (!today.equals(endingDay)) {
+            endingDay = today;
+            endingAttempts = 0;
+        }
+        endingAttempts++;
+        if (correct) endingOpenedAt = now;
+        return correct;
+    }
 
     public static PuzzlePlay start(Long setId, Long memberId) {
         PuzzlePlay p = new PuzzlePlay();

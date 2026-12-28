@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.Size
 
 /**
- * 퍼즐 한 판의 지금 모습 (PLAN.md 6-6). 지금 단계의 판만 담고 정답 · 문양 값은 담지 않는다.
+ * 퍼즐 한 판의 지금 모습 (PLAN.md 6-6). 문양 값은 히든 엔딩을 연 뒤에만 공개한다.
  * glyphs = 지금까지 열린 단계에 나오는 문양만 (0 문양은 3단계부터)
  */
 data class PuzzleView(
@@ -19,7 +19,12 @@ data class PuzzleView(
     val sums: SumsBoard?,
     val nonogram: NonogramBoard?,
     val equation: EquationBoard?,
+    val ending: EndingView?,
 )
+
+data class EndingRequest(val code: String)
+data class EndingLetter(val key: String, val digit: Int)
+data class EndingView(val opened: Boolean, val remainingToday: Int, val letters: List<EndingLetter>)
 
 /** 단계 칸: state = SOLVED 깼음 / NOW 지금 / LOCKED 아직 */
 data class PuzzleStageView(val stageNo: Int, val type: String, val state: String)

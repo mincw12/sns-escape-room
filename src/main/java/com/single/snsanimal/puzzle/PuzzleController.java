@@ -1,6 +1,8 @@
 package com.single.snsanimal.puzzle;
 
 import com.single.snsanimal.global.security.AuthMember;
+import com.single.snsanimal.puzzle.dto.EndingRequest;
+import com.single.snsanimal.puzzle.dto.EndingView;
 import com.single.snsanimal.puzzle.dto.EquationGuessRequest;
 import com.single.snsanimal.puzzle.dto.EquationGuessResponse;
 import com.single.snsanimal.puzzle.dto.NonogramAnswerRequest;
@@ -20,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 퍼즐 테마 (PLAN.md 6-6). 응답은 지금 단계의 판만 — 정답 · 문양 값은 내려보내지 않는다.
+ * 퍼즐 테마 (PLAN.md 6-6). 문양 값은 히든 엔딩을 연 뒤에만 공개한다.
  * PUZZLE_001 없는 퍼즐 · 공개 전 / PUZZLE_002 지금 단계가 아님 / PUZZLE_003 답 형식이 틀림
  */
 @Tag(name = "Puzzle", description = "퍼즐 테마: 문양 스도쿠 · 문양 합 · 문양 로직 · 수식 신호등")
@@ -30,6 +32,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class PuzzleController {
 
     private final PuzzleService puzzleService;
+
+    @Operation(summary = "클리어 후 자물쇠 확인 (서울 기준 하루 세 번)")
+    @PostMapping("/{setId}/ending")
+    public EndingView ending(@AuthenticationPrincipal AuthMember me, @PathVariable Long setId,
+                             @RequestBody EndingRequest request) {
+        return puzzleService.unlock(me.memberId(), setId, request.getCode());
+    }
 
     @Operation(summary = "시작 · 이어 하기", description = "진행이 없으면 1단계부터. 지금 단계의 판과 열린 문양만")
     @PostMapping("/{setId}/play")

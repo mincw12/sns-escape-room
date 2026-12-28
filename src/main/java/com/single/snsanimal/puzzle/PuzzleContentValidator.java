@@ -44,6 +44,10 @@ public final class PuzzleContentValidator {
         sums(c, values);
         nonogram(c, values);
         equation(c, values);
+        var ending = c.getEquation().getEnding();
+        if (ending != null && !ending.getCode().matches("[0-9]{4}")) {
+            fail("ending에는 숫자 네 자리가 필요합니다.");
+        }
     }
 
     private static void fail(String detail) {
