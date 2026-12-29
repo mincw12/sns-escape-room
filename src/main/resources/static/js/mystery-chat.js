@@ -833,6 +833,9 @@ const MysteryChat = (() => {
                 current = null;
                 seen.clear();
                 $('mc-slots').replaceChildren();
+                // 새 판은 처음 들어온 것처럼: 시작 글 · 약도를 다시 펼친다 (접혀 있으면 약도도 같이 안 보인다)
+                $('mc-intro').hidden = false;
+                $('mc-intro-toggle').setAttribute('aria-expanded', 'true');
                 render();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             } catch (err) {
