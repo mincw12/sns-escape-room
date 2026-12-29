@@ -66,11 +66,17 @@ public class AchievementEventListener {
         }
     }
 
-    /** 머더 미스터리 한 판을 끝냄 → 그 사건의 엔딩을 모두 모았으면 '모든 결말' (방금 끝낸 판도 센다: 같은 트랜잭션) */
+    /** '모든 결말' 을 줄 수 있는 사건의 최소 엔딩 수 */
+    static final int MIN_ENDINGS_FOR_ALL = 2;
+
+    /**
+     * 머더 미스터리 한 판을 끝냄 → 그 사건의 엔딩을 모두 모았으면 '모든 결말' (방금 끝낸 판도 센다: 같은 트랜잭션).
+     * 모을 엔딩이 둘 이상인 사건만 — 엔딩이 하나뿐이면 (열세 시 2부처럼 히든 엔딩은 모음에 안 셈) 깨기만 해도 주게 되므로
+     */
     @EventListener
     public void onMysteryFinished(MysteryFinishedEvent e) {
         MysteryEndingsResponse endings = endingCollection.of(e.memberId(), e.caseId());
-        if (endings.getTotal() > 0 && endings.getCollected() >= endings.getTotal()) {
+        if (endings.getTotal() >= MIN_ENDINGS_FOR_ALL && endings.getCollected() >= endings.getTotal()) {
             achievementService.grant(e.memberId(), Achievement.ALL_ENDINGS, e.finishedAt());
         }
     }

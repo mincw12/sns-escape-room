@@ -142,4 +142,14 @@ class AchievementEventListenerTest {
 
         verify(achievementService, never()).grant(any(), any(), any());
     }
+
+    @Test
+    void 엔딩이_하나뿐인_사건은_깨도_모든_결말이_아니다() {
+        given(endingCollection.of(1L, 9L))
+                .willReturn(new com.single.snsanimal.mystery.dto.MysteryEndingsResponse(9L, 1, 1, java.util.List.of()));
+
+        listener.onMysteryFinished(new com.single.snsanimal.mystery.MysteryFinishedEvent(1L, 9L, NOON));
+
+        verify(achievementService, never()).grant(any(), any(), any());
+    }
 }
