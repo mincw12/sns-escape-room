@@ -11,7 +11,7 @@
   "hidden": { "question": "화분의 이름은?", "answers": ["초록이", "초록"] },
   "npcs": [
     { "key": "keeper", "name": "관리인", "role": "건물 관리인", "defaultLine": "글쎄요." },
-    { "key": "neighbor", "name": "이웃", "role": "옆집", "defaultLine": "몰라요." },
+    { "key": "neighbor", "name": "이웃", "role": "옆집", "defaultLine": "몰라요.", "defaultLines": ["처음 듣는 얘기예요.", "그건 관리인한테 물어보세요."] },
     { "key": "rider", "name": "배달원", "role": "배달하던 사람", "defaultLine": "바빠서요." }
   ],
   "clues": [

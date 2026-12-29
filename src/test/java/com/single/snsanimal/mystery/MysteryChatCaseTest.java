@@ -61,7 +61,8 @@ class MysteryChatCaseTest {
                         .requiring(List.of(Set.of(5L), Set.of(6L))), 64L),
                 id(MysteryDialogue.toQuestion(40L, 52L, 1, "기록을 보낼게요.", null).giving(6L), 65L),
                 id(MysteryDialogue.toQuestion(41L, 52L, 1, "집이요.", null), 66L),
-                id(MysteryDialogue.toQuestion(41L, 51L, 1, "사실은 녹음하러 나갔어요.", null).requiring(List.of(Set.of(4L))), 67L));
+                id(MysteryDialogue.toQuestion(41L, 51L, 1, "사실은 녹음하러 나갔어요.", null).requiring(List.of(Set.of(4L))), 67L),
+                id(MysteryDialogue.toClue(42L, 2L, 1, "영상에도 같은 사진이 찍혔네요.").requiring(List.of(Set.of(3L))), 68L));
         MysteryStage s1 = id(MysteryStage.of(1L, 1, "최종 지목", "가져간 사람은?", false, 0, null).asSlot(1, 5L, 2), 10L);
         MysteryStage s2 = id(MysteryStage.of(1L, 1, "최종 지목", "그 사람이 거기 있었다는 증거는?", false, 1, null).asSlot(2, 5L, 2), 11L);
         MysteryStage s3 = id(MysteryStage.of(1L, 1, "최종 지목", "왜 그날이었나?", false, 1, null).asSlot(3, 5L, 2), 12L);
@@ -191,8 +192,36 @@ class MysteryChatCaseTest {
         assertThat(npcView(40L).getChangedClueIds()).isEmpty();
     }
 
-    private com.single.snsanimal.mystery.dto.MysteryNpcResponse npcView(Long npcId) {
+    @Test
+    void 기본_반응이던_단서도_새_대사가_열리면_해당_인물에게만_표시한다() {
+        assertThat(saved(play.show(42L, 2L, null)).getDialogueId()).isNull();
+        saved(play.show(41L, 2L, null));
+        assertThat(npcView(42L).getChangedClueIds()).isEmpty();
+
+        saved(play.ask(42L, 50L)); // 영상(3)을 얻으면서 사진(2)을 다시 보여 줄 수 있다
+        assertThat(npcView(42L).getChangedClueIds()).containsExactly(2L);
+        assertThat(npcView(41L).getChangedClueIds()).isEmpty();
+        assertThat(play.view().toString()).doesNotContain("영상에도 같은 사진이 찍혔네요.");
+
+        assertThat(saved(play.show(42L, 2L, null)).getDialogueId()).isEqualTo(68L);
+        assertThat(npcView(42L).getChangedClueIds()).isEmpty();
+    }
+
+    private MysteryNpcResponse npcView(Long npcId) {
         return play.view().getNpcs().stream().filter(n -> n.getId() == npcId).findFirst().orElseThrow();
+    }
+
+    @Test
+    void 기본_말이_여러_줄이면_단서마다_정해진_줄이_나온다() {
+        content.npcs().get(2).update(3, "배달원", null, "바빠서요.\n지금 배달 중이라서요."); // V34
+        SessionEvent one = saved(play.show(42L, 1L, null));
+        SessionEvent two = saved(play.show(42L, 2L, null));
+        SessionEvent again = saved(play.show(42L, 1L, null));
+
+        assertThat(play.entry(one).getLine()).isEqualTo("지금 배달 중이라서요."); // 단서 id 1 → 둘째 줄
+        assertThat(play.entry(two).getLine()).isEqualTo("바빠서요.");
+        assertThat(play.entry(again).getLine()).isEqualTo(play.entry(one).getLine()); // 같은 것을 다시 보여 주면 같은 말
+        assertThat(play.entry(one).getPlain()).isTrue();
     }
 
     @Test

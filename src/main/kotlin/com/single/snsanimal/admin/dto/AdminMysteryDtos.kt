@@ -77,12 +77,14 @@ data class AdminMysteryContentRequest(
         @field:NotBlank @field:Size(max = 500) val line: String?,
     )
 
-    data class NpcInput(
+    data class NpcInput @JvmOverloads constructor(
         @field:NotBlank @field:Size(max = 30) @field:Pattern(regexp = KEY) val key: String?,
         @field:NotBlank @field:Size(max = 30) val name: String?,
         @field:Size(max = 100) val role: String?,
         @field:Schema(description = "준비되지 않은 질문 · 증거에 하는 말")
         @field:NotBlank @field:Size(max = 500) val defaultLine: String?,
+        @field:Schema(description = "(V34) 기본 말을 더 — 보여 준 단서 · 물은 질문마다 defaultLine 과 이 줄들 중 하나가 나온다 (한 줄에 줄바꿈 없이)")
+        @field:Size(max = 9) val defaultLines: List<@Size(max = 500) String>? = null,
     )
 
     /**

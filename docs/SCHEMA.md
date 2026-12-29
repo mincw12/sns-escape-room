@@ -1,6 +1,6 @@
 # B안 스키마
 
-> 2026-11-24 작성, 2026-12-29 갱신 (V33 까지). 파일은 `src/main/resources/db/migration` 에 있다.
+> 2026-11-24 작성, 2026-12-29 갱신 (V34 까지). 파일은 `src/main/resources/db/migration` 에 있다.
 > 배포 전이라 V1~V4 는 그 자리에서 고쳐 왔다. 2026-12-01 부터는 로컬 테스트 계정을 살리려고 새 표 · 칸은 V5 부터 새 파일로 더한다 (이미 적용한 파일은 고치지 않는다).
 > 로컬 DB 를 맞추는 방법은 [LOCAL_DB_UPDATE.md](LOCAL_DB_UPDATE.md).
 
@@ -41,6 +41,7 @@
 | `V31__mystery_case_icons.sql` | 사건의 뮤즈어 그림 (PLAN.md 6-8): `mystery_case.icons` JSON [{id, svg}] — 저장소 `/img/muse-icons.svg` 에 없는 그림(1부 반전이라 공개 저장소에 둘 수 없는 것). svg 는 64×64 선화 도형만 (path · circle · ellipse · line · polyline · polygon · rect 와 숫자 속성, 넣을 때 · 화면에서 거른다). 그림 위 뮤즈어 겹치기(overlays 의 MUSE)가 여기 그림을 먼저 쓴다 |
 | `V32__mystery_image_cover_avatar.sql` | 사건 그림의 보이는 때에 `COVER`(사건 표지) · `AVATAR`(인물 그림, `clue_key` = 인물 content_key 또는 `muse`) 추가 — CHECK 둘을 다시 만든다 (`reveal` 목록, `reveal IN (CLUE, AVATAR)` ↔ `clue_key`). 겹치기 JSON 에 CLOCK · 글자 상자(TEXT + w · h)는 표 바꿈 없이 (PLAN.md 6-8) |
 | `V33__mystery_hint_combination.sql` | 맞대 보기 짝의 `result_clue_id` NULL 허용 — 새 단서 없이 짧은 추리 문구만 (PLAN.md 6-8 플레이 리뷰 반영). 지목 칸마다 여는 단서는 표를 바꾸지 않고 둘째 칸부터 `mystery_stage.open_clue_id` 로 |
+| `V34__mystery_npc_default_lines.sql` | 인물의 기본 말 여러 줄 — `mystery_npc.default_line` 을 TEXT 로 (줄바꿈으로 이은 여러 줄, 보여 준 단서 · 물은 질문마다 한 줄을 고른다. 내용 JSON 은 `defaultLine` + `defaultLines`) |
 
 > 2026-11-25: 1부 7단계 구성으로 V2~V4 를 직접 고쳤다 (동물 코드·이름, 방 제목 컬럼 삭제). 로컬 DB 는 다시 초기화한다.
 > 2026-11-25 (1부 채팅방): V3 에 `post.review_part_no`, `comment.spoiler` 추가. 로컬 DB 는 테스트 계정을 살리려고 초기화 대신

@@ -226,9 +226,9 @@ public class AdminMysteryService implements ContentHandler {
             MysteryNpc npc = oldNpcs.remove(n.getKey());
             if (npc == null) {
                 npc = npcRepository.save(MysteryNpc.of(caseId, seq, n.getName().strip(), blankToNull(n.getRole()),
-                        n.getDefaultLine().strip()).withKey(n.getKey()));
+                        defaultLines(n)).withKey(n.getKey()));
             } else {
-                npc.update(seq, n.getName().strip(), blankToNull(n.getRole()), n.getDefaultLine().strip());
+                npc.update(seq, n.getName().strip(), blankToNull(n.getRole()), defaultLines(n));
             }
             npcIds.put(n.getKey(), npc.getId());
         }
@@ -580,8 +580,11 @@ public class AdminMysteryService implements ContentHandler {
                 .sorted(java.util.Comparator.comparing(MysteryEnding::getId))
                 .map(e -> new EndingInput(e.getKind(), optionKey.get(e.getOptionId()), e.getTitle(), e.getBody())).toList();
         return new AdminMysteryContentRequest(c.getTitle(), c.getIntro(), c.getReporterName(), c.getNothingLine(),
-                npcs.stream().map(n -> new AdminMysteryContentRequest.NpcInput(n.getContentKey(), n.getName(), n.getRole(),
-                        n.getDefaultLine())).toList(),
+                npcs.stream().map(n -> {
+                    List<String> lines = List.of(n.getDefaultLine().split("\n"));
+                    return new AdminMysteryContentRequest.NpcInput(n.getContentKey(), n.getName(), n.getRole(),
+                            lines.get(0), lines.size() > 1 ? lines.subList(1, lines.size()) : null);
+                }).toList(),
                 clues.stream().map(l -> new ClueInput(l.getContentKey(), clueKind(l, c.isChatMode(), noteClueIds),
                         l.getName(), l.getBody(), l.getLocation(), l.getReportLine(), l.getOpensAtStage())).toList(),
                 questions.stream().map(q -> new QuestionInput(q.getContentKey(), q.getText(), q.getOpensAtStage(),
@@ -618,6 +621,13 @@ public class AdminMysteryService implements ContentHandler {
     void validate(AdminMysteryContentRequest r) {
         int stageCount = r.getStages().size();
         Set<String> npcs = keys("인물", r.getNpcs().stream().map(AdminMysteryContentRequest.NpcInput::getKey).toList());
+        for (var n : r.getNpcs()) { // 기본 말 여러 줄 (V34): 한 칸에 줄바꿈으로 이어 두므로 한 줄 안에는 줄바꿈이 없어야
+            java.util.List<String> lines = new java.util.ArrayList<>(list(n.getDefaultLines()));
+            lines.add(n.getDefaultLine());
+            if (lines.stream().anyMatch(l -> l != null && (l.contains("\n") || l.contains("\r")))) {
+                throw invalid("인물 '" + n.getKey() + "': 기본 말(defaultLine · defaultLines) 한 줄 안에는 줄바꿈을 쓸 수 없습니다.");
+            }
+        }
         Map<String, ClueKind> clues = new HashMap<>();
         for (ClueInput c : list(r.getClues())) {
             if (clues.put(c.getKey(), c.getKind()) != null) {
@@ -882,5 +892,13 @@ public class AdminMysteryService implements ContentHandler {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    /** 기본 말 여러 줄을 한 칸에 (V34): defaultLine + defaultLines 를 줄바꿈으로. 빈 줄은 뺀다 */
+    private static String defaultLines(AdminMysteryContentRequest.NpcInput n) {
+        java.util.stream.Stream<String> extra = n.getDefaultLines() == null ? java.util.stream.Stream.empty()
+                : n.getDefaultLines().stream().filter(java.util.Objects::nonNull).map(String::strip).filter(s -> !s.isEmpty());
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(n.getDefaultLine().strip()), extra)
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 }

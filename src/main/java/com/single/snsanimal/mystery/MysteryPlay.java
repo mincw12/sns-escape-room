@@ -407,10 +407,6 @@ public final class MysteryPlay {
     }
 
     /**
-     * 인물이 그 대상에 하는 말: 지금 단계 이하에서 열렸고 여는 조건(V28)을 채운 말 중 가장 늦게 열린 것.
-     * 같으면 조건이 있는 말이 먼저 (처음 말 → 단서를 더 모은 뒤의 말), 그다음 나중에 넣은 말
-     */
-    /**
      * 이미 물은 질문 중 지금 물으면 마지막과 다른 말이 나오는 것 (1대1 대화 방식). 말 id 로 비교 — 기본 말은 0.
      * 내용을 다시 넣어도 같은 자리의 말은 id 를 살리므로 (AdminMysteryService) 글만 고친 말은 바뀐 것으로 치지 않는다
      */
@@ -441,6 +437,10 @@ public final class MysteryPlay {
         return said.map(MysteryDialogue::getId).orElse(0L);
     }
 
+    /**
+     * 인물이 그 대상에 하는 말: 지금 단계 이하에서 열렸고 여는 조건(V28)을 채운 말 중 가장 늦게 열린 것.
+     * 같으면 조건이 있는 말이 먼저 (처음 말 → 단서를 더 모은 뒤의 말), 그다음 나중에 넣은 말
+     */
     private Optional<MysteryDialogue> line(MysteryNpc npc, Predicate<MysteryDialogue> target, Set<Long> held) {
         return content.dialogues().stream()
                 .filter(d -> npc.getId().equals(d.getNpcId()) && target.test(d) && d.getOpensAtStage() <= stage()
@@ -846,7 +846,14 @@ public final class MysteryPlay {
 
     private String talkLine(SessionEvent talk) {
         return content.dialogue(talk.getDialogueId()).map(MysteryDialogue::getLine)
-                .orElseGet(() -> content.npc(talk.getNpcId()).map(MysteryNpc::getDefaultLine).orElse(null));
+                .orElseGet(() -> content.npc(talk.getNpcId()).map(n -> n.defaultLineFor(defaultSeed(talk))).orElse(null));
+    }
+
+    /** 기본 말을 고르는 값 (V34): 보여 준 단서 → 물은 질문 → 보여 준 적은 말 → 행동 id */
+    private static long defaultSeed(SessionEvent talk) {
+        Long seed = talk.getClueId() != null ? talk.getClueId() : talk.getQuestionId() != null ? talk.getQuestionId()
+                : talk.getRefEventId() != null ? talk.getRefEventId() : talk.getId();
+        return seed == null ? 0L : seed;
     }
 
     /** 보여 준 것: 단서 이름, 또는 수첩에 적은 말 */

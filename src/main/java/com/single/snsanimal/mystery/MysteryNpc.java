@@ -57,6 +57,15 @@ public class MysteryNpc {
         return this;
     }
 
+    /**
+     * 기본 말 한 줄 (V34): 여러 줄이면 seed(보여 준 단서 · 물은 질문의 id)로 고른다 —
+     * 같은 것을 다시 보여 주면 같은 말, 다른 것이면 대개 다른 말
+     */
+    public String defaultLineFor(long seed) {
+        String[] lines = defaultLine.split("\n");
+        return lines[(int) Math.floorMod(seed, (long) lines.length)];
+    }
+
     /** 관리자가 내용을 다시 넣을 때 (같은 key) */
     public void update(int seq, String name, String role, String defaultLine) {
         this.seq = seq;

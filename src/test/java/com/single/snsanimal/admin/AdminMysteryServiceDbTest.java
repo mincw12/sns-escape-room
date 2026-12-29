@@ -273,6 +273,8 @@ class AdminMysteryServiceDbTest {
         String json = Files.readString(Path.of("docs/mystery-chat-content-example.json"));
         assertThat(contentService.save(ContentTarget.CASE, caseId, json, admin).getSummary()).contains("인물 3");
         assertThat(mysteryAdmin.exportCase(caseId)).contains("\"chatMode\" : true");
+        assertThat(mysteryAdmin.exportCase(caseId)).contains("\"defaultLines\" : [ \"처음 듣는 얘기예요.\", \"그건 관리인한테 물어보세요.\" ]") // V34
+                .contains("\"openClue\" : \"strap\"").contains("\"result\" : null"); // V33
         assertThat(mysteryAdmin.release(caseId, true).getReleased()).isTrue();
 
         // 부가 공개 전이거나 앞 부를 안 깼으면 일반 회원에게는 없는 사건
