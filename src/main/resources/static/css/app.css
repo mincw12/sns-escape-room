@@ -4970,9 +4970,29 @@ body.puzzle-page {
 /* ===================================================================
    머더 미스터리 1대1 대화 방식 (V28 · V30, PLAN.md 6-8 — 열세 시 2부). mystery-chat.js
    =================================================================== */
+.mys-wrap:has(.mc:not([hidden])) { max-width: 1232px; }
+.mc {
+    --mc-accent: color-mix(in srgb, var(--color-primary) 60%, var(--color-text));
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.mc .mys-hero { min-height: 182px; padding: 24px 28px; gap: 14px; }
+.mc .mys-hero-art::after {
+    background: linear-gradient(90deg, #100f13c9, transparent 70%), linear-gradient(0deg, #100e14b8, transparent 68%);
+}
+.mc .mys-hero .board-title { font-size: clamp(24px, 3vw, 32px); letter-spacing: -.04em; }
+.mc .mys-bar-side { gap: 8px; }
+.mc .mys-hero .btn-text {
+    padding: 8px 12px; background: #18141299; border: 1px solid #ffffff54; border-radius: 8px;
+}
+.mc .mys-hero .btn-text:hover { background: #181412d9; }
+.mc-overview { display: flex; align-items: start; gap: 16px; }
+.mc-overview .mys-intro { flex: 1; min-width: 0; padding: clamp(14px, 2vw, 26px); }
+.mc-overview .mc-story { margin: 0; gap: 14px; }
+.mc-story .mc-narration { font-size: 15px; line-height: 1.8; }
 .mc-grid {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 320px;
+    grid-template-columns: 232px minmax(0, 1fr) minmax(312px, 30%);
     gap: 16px;
     align-items: start;
     margin-top: 16px;
@@ -4984,9 +5004,14 @@ body.puzzle-page {
 @media (max-width: 720px) {
     .mc-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.mc-grid > * { min-width: 0; }
+.mc-grid .section-title { margin: 0 0 12px; line-height: 1.45; }
 .mc-people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-@media (max-width: 720px) {
-    .mc-people-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+.mc-people-list, .mc-messages, .mc-clues { scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+@media (min-width: 721px) {
+    .mc-people { position: sticky; top: 118px; }
+    .mc-people-list { max-height: calc(100dvh - 212px); min-height: 160px; overflow-y: auto; }
+    .mc-people-list > li { min-width: 0; }
 }
 .mc-person {
     display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px;
@@ -4996,7 +5021,9 @@ body.puzzle-page {
 .mc-person:hover { background: var(--color-primary-soft); }
 .mc-person.is-active { border-color: var(--color-primary); background: var(--color-primary-soft); }
 .mc-person-text { display: grid; min-width: 0; }
-.mc-person-text small { color: var(--color-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-person-text small { color: var(--color-muted); font-size: 12px; line-height: 1.5; }
+.mc-person-text b { font-size: 15px; }
+.mc-person .mys-ava.has-pic { width: 40px; height: 40px; }
 .mc-all { font-size: 14px; }
 .mc-badge {
     margin-left: auto; padding: 1px 6px; border-radius: 999px; font-size: 11px;
@@ -5016,31 +5043,46 @@ body.puzzle-page {
 .mc-msg-line { margin: 0; line-height: 1.6; white-space: pre-line; }
 .mc-narration { color: var(--color-muted); font-size: 14px; line-height: 1.7; text-align: center; }
 .mc-story .mc-narration { text-align: left; color: var(--color-text); }
-.mc-gained { font-size: 13px; color: var(--color-primary-hover); text-align: center; }
+.mc-gained { font-size: 13px; color: var(--mc-accent); text-align: center; }
 .mc-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.mc-question { text-align: left; white-space: normal; }
+.mc .mc-question { text-align: left; white-space: normal; color: var(--mc-accent); line-height: 1.45; padding: 8px 11px; }
 .mc-show, .mc-compare-row, .mc-hidden-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mc-show select, .mc-compare-row select, .mc-evidence { min-width: 0; max-width: 100%; flex: 1 1 140px; }
-.mc-clues { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.mc-side .mc-compare-row { display: grid; gap: 0; margin: 10px 0 8px; }
+.mc-compare-row span { justify-self: center; line-height: 22px; transform: rotate(90deg); color: var(--color-muted); }
+.mc-compare h3, .mc-accuse h3 { margin-bottom: 6px; color: var(--color-text); font-size: 16px; }
+#mc-compare-btn, #mc-accuse-btn { width: 100%; min-height: 42px; }
+.mc-clues {
+    list-style: none; margin: 0 0 20px; padding: 0 4px 0 0; display: grid; gap: 8px;
+    max-height: clamp(300px, 58dvh, 740px); overflow-y: auto;
+}
 .mc-clue { padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius); }
 .mc-clue b { display: block; }
 .mc-clue p { margin: 4px 0 0; font-size: 14px; line-height: 1.6; }
-.mc-clue-pics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mc-clue-pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); gap: 6px; margin-top: 10px; }
+.mc-clue-pics .mc-figure { border-radius: 7px; align-self: center; }
+.mc-clue-pics .mc-figure:only-child { width: min(100%, 320px); }
 .mc-compare { margin-bottom: 16px; }
 .mc-compare-log { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .mc-compare-item { padding: 6px 8px; border-radius: var(--radius); background: var(--color-bg); }
 .mc-compare-item.is-hit { border-left: 3px solid var(--color-primary); }
 .mc-compare-item p { margin: 2px 0 0; }
-.mc-slots { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 10px; }
-.mc-slot fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
-.mc-slot legend { font-weight: 600; margin-bottom: 4px; }
-.mc-choice { display: flex; gap: 6px; align-items: center; min-height: 32px; }
+.mc-slots { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 18px; }
+.mc-slot fieldset { min-width: 0; border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mc-slot legend { font-weight: 600; margin-bottom: 8px; line-height: 1.5; padding: 0; }
+.mc-choice { line-height: 1.45; }
+.mc-choice:hover { border-color: var(--color-primary); }
 .mc-ending, .mc-hidden { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); }
 .mc-ending-links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .mc-hidden-question { font-weight: 600; }
-.mc-files { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-.mc-file { width: 180px; }
-.mc-file-name { margin: 4px 0 0; font-size: 13px; color: var(--color-muted); }
+.mc-files { flex: 0 0 32%; display: grid; gap: 12px; margin-bottom: 16px; }
+.mc-overview:has(.mys-intro[hidden]) { display: none; }
+.mc-file { background: var(--color-surface); padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius); }
+.mc-file-name {
+    display: block; width: 100%; padding: 10px 4px 2px; border: 0; background: none;
+    font: inherit; color: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.mc-file-name::after { content: '크게 보기 ↗'; float: right; font-size: 12px; color: var(--mc-accent); }
 .mc-scene { display: grid; gap: 12px; margin: 12px 0; }
 .mc-memo { max-width: min(420px, calc(100vw - 32px)); border: 1px solid var(--color-border); border-radius: var(--radius); }
 .mc-memo-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
@@ -5051,17 +5093,43 @@ body.puzzle-page {
     border-radius: var(--radius); overflow: hidden; background: #111; cursor: zoom-in;
 }
 .mc-figure img { display: block; width: 100%; height: auto; }
-.mc-figure.is-small { width: 120px; }
+.mc-figure.is-loading { aspect-ratio: 4 / 3; background: var(--color-border); }
+.mc-figure.is-loading > * { visibility: hidden; }
+.mc-open-photo { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: inherit; }
+.mc-open-photo:focus-visible { outline: 3px solid var(--color-primary); outline-offset: -3px; }
+.mc-figure .hint { color: #fff; padding: 12px; font-size: 13px; }
 .mc-overlay {
     position: absolute; transform: translate(-50%, -50%);
     font-size: calc(var(--size, 0.04) * 100cqw); line-height: 1.1; font-variant-numeric: tabular-nums;
     color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none;
 }
+.mc-overlay.is-time { font-family: ui-monospace, Consolas, monospace; font-weight: 700; padding: .1em .32em; background: #080706b3; border-radius: .2em; }
+.mc-overlay.is-date {
+    font-family: "Batang", serif; font-weight: bold; color: #503729; text-shadow: none;
+    transform: translate(-50%, -50%) rotate(-10deg) skewX(-12deg); mix-blend-mode: multiply;
+}
+.mc-overlay.is-label {
+    color: #392717; background: #fffaefed; box-shadow: 0 0 0 .14em #72523652;
+    text-shadow: none; font-weight: 700; padding: .22em .4em; border-radius: .32em;
+}
 .mc-hotspot { position: absolute; padding: 0; background: transparent; border: 0; cursor: inherit; }
 .mc-hotspot:focus-visible { outline: 2px solid var(--color-primary); }
-.mc-zoom { width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 12px; border: 0; border-radius: var(--radius); }
-.mc-zoom .mc-figure { cursor: default; }
-.mc-zoom-close { display: block; margin-left: auto; }
+html:has(.mc-zoom[open]) { overflow: hidden; }
+.mc-zoom {
+    --photo-height: max(120px, 100dvh - 156px);
+    width: min(1100px, calc(100% - 20px)); max-width: none; max-height: calc(100dvh - 16px);
+    padding: 0; border: 0; border-radius: var(--radius); color: var(--color-text); background: var(--color-surface);
+}
+.mc-zoom::backdrop { background: #100e0dd9; }
+.mc-zoom-bar, .mc-zoom-nav { display: flex; align-items: center; padding: 6px 12px; gap: 4px; font-size: 14px; }
+.mc-zoom-bar strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-zoom .btn-text { flex: none; padding: 10px; font-weight: 600; }
+.mc-zoom-nav { justify-content: center; gap: 18px; font-variant-numeric: tabular-nums; }
+.mc-zoom-stage { max-height: var(--photo-height); overflow: auto; background: #151310; overscroll-behavior: contain; }
+.mc-zoom .mc-figure {
+    cursor: default; width: min(100%, var(--photo-height) * var(--ratio, 1.3333)); margin: auto; border-radius: 0;
+}
+.mc-zoom .is-large .mc-figure { width: max(180%, 780px); }
 .mc-compare-item .mc-gained { text-align: left; }
 .theme-section { margin-top: 24px; }
 
@@ -5100,16 +5168,17 @@ body.puzzle-page {
 
 /* 2부 플레이 리뷰 반영 (V33): 바로 가기 · 안 물은 질문 · 수첩 찾기 · 안 열린 지목 칸 · 히든 귀띔 */
 .mc-jump {
-    position: sticky; top: 58px; z-index: 5; display: flex; gap: 4px; overflow-x: auto;
+    position: sticky; top: 57px; z-index: 5; display: flex; align-items: center; gap: 4px;
     margin: 0 0 12px; padding: 6px; border-radius: var(--radius);
     background: var(--color-surface); border: 1px solid var(--color-border);
 }
-.mc-jump a { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--color-text); text-decoration: none; }
+.mc-jump a, .mc-jump button { padding: 8px 12px; border-radius: 8px; font: inherit; font-weight: 600; font-size: 14px; color: var(--color-text); text-decoration: none; }
+.mc-jump button { margin-left: auto; border: 0; background: var(--color-primary-soft); color: var(--mc-accent); cursor: pointer; }
 .mc-jump a:hover, .mc-jump a:focus-visible { background: var(--color-bg); }
-#mc-people-title, #mc-talk-title, #mc-nb-title, #mc-compare, #mc-accuse { scroll-margin-top: 110px; }
-.mc-badge.is-ask { background: transparent; color: var(--color-primary); border: 1px solid currentColor; }
+#mc-people-title, #mc-talk-title, #mc-nb-title, #mc-compare, #mc-accuse, #mc-hidden-title, #mc-ending { scroll-margin-top: 126px; }
+.mc-badge.is-ask { background: var(--color-primary-soft); color: var(--mc-accent); }
 
-.mc-question.is-asked { opacity: .62; }
+.mc .mc-question.is-asked { color: var(--color-muted); border-color: var(--color-border); }
 .mc-clue-search { width: 100%; margin: 0 0 4px; }
 #mc-clue-count { margin: 0 0 8px; }
 .mc-slot.is-locked legend { opacity: .7; }
@@ -5123,3 +5192,25 @@ body.puzzle-page {
 .mc-person-text { flex: 1 1 auto; }
 .mc-person-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .mc-person-tags .mc-badge { margin-left: 0; }
+@media (max-width: 720px) {
+    .mys-wrap:has(.mc:not([hidden])) { padding: 0 0 24px; }
+    .mc .mys-hero { min-height: 154px; padding: 16px; align-content: flex-end; }
+    .mc .mys-bar-side { width: 100%; }
+    .mc .mys-hero .btn-text { padding: 6px 10px; }
+    .mc-overview { display: block; }
+    .mc-jump { padding: 4px; justify-content: space-between; gap: 0; }
+    .mc-jump a, .mc-jump button { font-size: clamp(11px, 3.4vw, 14px); white-space: nowrap; margin: 0; padding: 10px 1.15vw; }
+    .mc-grid { gap: 12px; margin-top: 12px; }
+    .mc-grid .mys-panel { padding: 12px; }
+    .mc-people-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 228px; overflow-y: auto; }
+    .mc-person { gap: 6px; padding: 5px 4px; height: 100%; }
+    .mc-person-text small { display: none; }
+    .mc-person-text b { font-size: 14px; }
+    .mc-person .mys-ava.has-pic { width: 34px; height: 34px; }
+    .mc-person-tags .mc-badge { padding: 1px 4px; }
+    .mc-people-list li:has(.mc-all) { grid-column: 1 / -1; }
+    .mc-msg-box { max-width: calc(100% - 42px); }
+    .mc-msg.is-mine .mc-msg-box { max-width: 92%; }
+    .mc-clue-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mc-clue-pics .mc-figure:only-child { grid-column: 1 / -1; }
+}

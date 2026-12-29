@@ -241,8 +241,10 @@
                     <button type="button" class="btn-text" id="mc-restart">처음부터</button>
                 </div>
             </div>
-            <div class="mys-intro" id="mc-intro" hidden></div>
-            <div class="mc-files" id="mc-files" hidden></div>
+            <div class="mc-overview">
+                <div class="mys-intro" id="mc-intro" hidden></div>
+                <div class="mc-files" id="mc-files" hidden></div>
+            </div>
 
             <nav class="mc-jump" id="mc-jump" aria-label="바로 가기">
                 <a href="#mc-people-title">대화 상대</a>
@@ -250,11 +252,12 @@
                 <a href="#mc-nb-title">수첩</a>
                 <a href="#mc-compare">맞대 보기</a>
                 <a href="#mc-accuse">지목</a>
+                <button type="button" id="mc-files-open" hidden>자료</button>
             </nav>
 
             <div class="mc-grid">
                 <nav class="mys-panel mc-people" aria-labelledby="mc-people-title">
-                    <h2 class="section-title" id="mc-people-title">대화</h2>
+                    <h2 class="section-title" id="mc-people-title">대화 상대</h2>
                     <ul class="mc-people-list" id="mc-people"></ul>
                 </nav>
 

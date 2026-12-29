@@ -35,12 +35,21 @@ const MysteryChat = (() => {
         m.classList.toggle('message-error', !!error);
     }
 
-    /** 여러 번 쓰는 그림 (인물 · 표지, V32): 판 API 로 한 번 받아 주소를 남겨 둔다 */
+    /** 같은 판에서 대화 · 수첩을 다시 그리거나 확대해도 그림은 한 번만 받는다. */
     const kept = new Map();
     function keptSrc(image) {
         const key = url(`/images/${image.id}`);
-        if (!kept.has(key)) kept.set(key, Api.blob(key).then((b) => URL.createObjectURL(b)));
+        if (!kept.has(key)) {
+            const request = Api.blob(key).then((b) => URL.createObjectURL(b));
+            kept.set(key, request);
+            request.catch(() => kept.delete(key)); // 일시적인 실패는 다음에 다시 시도
+        }
         return kept.get(key);
+    }
+
+    function clearImages() {
+        kept.forEach((request) => request.then((src) => URL.revokeObjectURL(src), () => {}));
+        kept.clear();
     }
 
     /** 인물 표시: 인물 그림(AVATAR)이 있으면 그 그림, 없으면 이름 첫 글자 */
@@ -73,7 +82,7 @@ const MysteryChat = (() => {
     }
 
     function gainedNote(name) {
-        return el('li', 'mc-gained', `📓 수첩에 '${name}' 이(가) 들어왔어요`);
+        return el('li', 'mc-gained', `수첩에 기록됨 · ${name}`);
     }
 
     /** '이름: 말' 줄은 말풍선, 아니면 문단 (시작 글 · 엔딩 글) */
@@ -96,19 +105,31 @@ const MysteryChat = (() => {
      * 그림 하나: 판 API 로 받아 그리고, 글자(TEXT)를 겹친다. hotspot = 숨은 자리를 누를 수 있게 할지 (엔딩 뒤 히든 입구).
      * 그림을 누르면 크게 (겹친 글자 그대로)
      */
-    function figure(image, { hotspot = false, small = false } = {}) {
-        const fig = el('figure', `mc-figure${small ? ' is-small' : ''}`);
+    function figure(image, { hotspot = false, group = [image], viewer = false } = {}) {
+        const fig = el('figure', 'mc-figure is-loading');
         const img = new Image();
         img.alt = image.alt;
         img.draggable = false;
         fig.append(img);
-        Api.blob(url(`/images/${image.id}`)).then(async (blob) => {
-            const src = URL.createObjectURL(blob);
-            img.src = src;
-            try { await img.decode(); } catch { /* 그대로 둔다 */ }
-            URL.revokeObjectURL(src);
-        }).catch(() => fig.replaceChildren(el('p', 'hint', '그림을 불러오지 못했어요.')));
+        const failed = () => {
+            fig.classList.remove('is-loading');
+            fig.replaceChildren(el('p', 'hint', '그림을 불러오지 못했어요.'));
+        };
+        img.onload = () => {
+            if (viewer) fig.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight);
+            fig.classList.remove('is-loading');
+        };
+        img.onerror = failed;
+        keptSrc(image).then((src) => { img.src = src; }, failed);
         if (hotspot) fig.classList.add('has-hotspot'); // 그림 전체가 같은 손가락 — 누를 자리를 드러내지 않는다
+        if (!viewer) {
+            // 확대와 숨은 자리는 겹치지 않는 별개의 키보드 조작 대상이다.
+            const open = el('button', 'mc-open-photo');
+            open.type = 'button';
+            open.setAttribute('aria-label', `${image.alt} 크게 보기`);
+            fig.append(open);
+            fig.addEventListener('click', () => openGallery(group, group.indexOf(image)));
+        }
         (image.overlays || []).forEach((o) => {
             if (o.kind === 'TEXT' && o.w && o.h) { // 글자 상자 (V32): 켜진 화면 같은 밝은 자리
                 const t = el('div', 'mc-overlay-box', o.text);
@@ -119,6 +140,9 @@ const MysteryChat = (() => {
                 fig.append(clockFace(o));
             } else if (o.kind === 'TEXT') {
                 const t = el('span', 'mc-overlay', o.text);
+                if (image.reveal === 'ALWAYS') t.classList.add('is-label');
+                else if (/^\d{1,2}:\d{2}$/.test(o.text)) t.classList.add('is-time');
+                else if (/^\d{1,2}\.\s*\d{1,2}\./.test(o.text)) t.classList.add('is-date');
                 t.style.left = `${o.x * 100}%`;
                 t.style.top = `${o.y * 100}%`;
                 if (o.size) t.style.setProperty('--size', String(o.size));
@@ -132,34 +156,63 @@ const MysteryChat = (() => {
                 Object.assign(b.style, { left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: `${o.w * 100}%`, height: `${o.h * 100}%` });
                 b.addEventListener('click', (e) => {
                     e.stopPropagation();
+                    fig.closest('dialog')?.close();
                     openHidden();
                 });
                 fig.append(b);
             }
         });
-        if (!hotspot) {
-            fig.tabIndex = 0;
-            fig.setAttribute('role', 'button');
-            fig.setAttribute('aria-label', `${image.alt} 크게 보기`);
-            const zoom = () => {
-                const d = el('dialog', 'mc-zoom');
-                const close = el('button', 'btn-text mc-zoom-close', '닫기');
-                close.type = 'button';
-                close.addEventListener('click', () => d.close());
-                d.append(close, figure(image, { hotspot: false }), el('p', 'hint', image.alt));
-                d.addEventListener('close', () => d.remove());
-                document.body.append(d);
-                d.showModal();
-            };
-            fig.addEventListener('click', zoom);
-            fig.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+        return fig;
+    }
+
+    /** 같은 단서의 사진을 한 창에서 비교한다. 확대할 때도 그림과 그 위의 표시는 함께 커진다. */
+    function openGallery(group, index = 0) {
+        const dialog = el('dialog', 'mc-zoom');
+        dialog.setAttribute('aria-label', '사건 자료');
+        const bar = el('div', 'mc-zoom-bar');
+        const title = el('strong');
+        title.setAttribute('aria-live', 'polite');
+        const stage = el('div', 'mc-zoom-stage');
+        const control = (label, action) => {
+            const b = el('button', 'btn-text', label);
+            b.type = 'button';
+            b.addEventListener('click', action);
+            return b;
+        };
+        const zoom = control('확대', () => {
+            const enlarged = stage.classList.toggle('is-large');
+            zoom.textContent = enlarged ? '맞춤' : '확대';
+            stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+            stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+        });
+        const show = (i) => {
+            index = (i + group.length) % group.length;
+            const pic = group[index];
+            title.textContent = pic.alt;
+            stage.classList.remove('is-large');
+            zoom.textContent = '확대';
+            const hotspot = s.hidden && !s.hidden.opened && hasHotspot(pic);
+            stage.replaceChildren(figure(pic, { viewer: true, hotspot }));
+            count.textContent = `${index + 1} / ${group.length}`;
+        };
+        const count = el('span');
+        bar.append(title, zoom, control('닫기', () => dialog.close()));
+        dialog.append(bar, stage);
+        if (group.length > 1) {
+            const nav = el('div', 'mc-zoom-nav');
+            nav.append(control('‹ 이전', () => show(index - 1)), count, control('다음 ›', () => show(index + 1)));
+            dialog.append(nav);
+            dialog.addEventListener('keydown', (e) => {
+                if (!stage.classList.contains('is-large') && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
                     e.preventDefault();
-                    zoom();
+                    show(index + (e.key === 'ArrowLeft' ? -1 : 1));
                 }
             });
         }
-        return fig;
+        dialog.addEventListener('close', () => dialog.remove());
+        document.body.append(dialog);
+        show(index);
+        dialog.showModal();
     }
 
     /**
@@ -294,10 +347,17 @@ const MysteryChat = (() => {
     /** 처음부터 보이는 사건 자료 (약도 같은 것) */
     function renderFiles() {
         const files = images('ALWAYS');
+        const open = $('mc-files-open');
+        open.hidden = files.length === 0;
+        open.textContent = files.length === 1 && files[0].alt?.endsWith('약도') ? '약도' : '자료';
+        open.onclick = () => openGallery(files);
         $('mc-files').hidden = files.length === 0;
-        $('mc-files').replaceChildren(...files.map((i) => {
+        $('mc-files').replaceChildren(...files.map((i, index) => {
             const box = el('div', 'mc-file');
-            box.append(figure(i, { small: true }), el('p', 'mc-file-name', i.alt));
+            const name = el('button', 'mc-file-name', i.alt);
+            name.type = 'button';
+            name.onclick = () => openGallery(files, index);
+            box.append(figure(i, { group: files }), name);
             return box;
         }));
     }
@@ -388,7 +448,7 @@ const MysteryChat = (() => {
         $('mc-talk-title').textContent = `${npc.name}${npc.role ? ` · ${npc.role}` : ''}`;
         const items = [];
         talks(npc.id).forEach((e) => {
-            items.push(bubble(null, e.kind === 'EVIDENCE' ? `📎 ${e.prompt} 을(를) 보여 줬다` : e.prompt, true));
+            items.push(bubble(null, e.kind === 'EVIDENCE' ? `단서 제시 · ${e.prompt}` : e.prompt, true));
             const reply = bubble(npc.name, e.line);
             if (e.plain) reply.classList.add('is-plain');
             items.push(reply);
@@ -396,7 +456,7 @@ const MysteryChat = (() => {
         });
         if (!items.length) items.push(el('li', 'mc-narration', `${npc.name} 씨와 연결됐어요.`));
         box.replaceChildren(...items);
-        box.lastElementChild?.scrollIntoView({ block: 'nearest' });
+        box.scrollTop = box.scrollHeight;
         seen.set(npc.id, talks(npc.id).length);
 
         ask.hidden = !playing();
@@ -438,7 +498,7 @@ const MysteryChat = (() => {
             const pics = (s.images || []).filter((i) => i.reveal === 'CLUE' && i.clueId === c.id);
             if (pics.length) {
                 const row = el('div', 'mc-clue-pics');
-                pics.forEach((p) => row.append(figure(p, { small: true })));
+                pics.forEach((p) => row.append(figure(p, { group: pics })));
                 li.append(row);
             }
             li.dataset.find = `${c.name} ${c.body}`.toLowerCase();
@@ -474,7 +534,7 @@ const MysteryChat = (() => {
         $('mc-compare-log').replaceChildren(...s.log.filter((e) => e.kind === 'COMPARE').slice(-5).reverse().map((e) => {
             const li = el('li', `mc-compare-item${e.correct ? ' is-hit' : ''}`);
             li.append(el('b', '', e.prompt), el('p', '', e.line));
-            if (e.gained) li.append(el('p', 'mc-gained', `📓 '${e.gained}'`));
+            if (e.gained) li.append(el('p', 'mc-gained', `수첩에 기록됨 · ${e.gained}`));
             return li;
         }));
     }
@@ -499,24 +559,23 @@ const MysteryChat = (() => {
         }
         const parts = [`오늘 남은 지목 ${a.remainingToday}번 (하루 ${a.dailyAttempts}번)`];
         if (last) parts.push(`지난 지목: ${last.total}칸 중 ${last.score}칸이 맞았어요`);
-        $('mc-accuse-state').textContent = parts.join(' · ');
         $('mc-accuse-form').hidden = false;
         const locked = a.slots.filter((x) => x.locked).length;
         if (locked) parts.push(`아직 고를 수 없는 칸 ${locked}개 — 단서를 더 모아 보세요`);
         $('mc-accuse-state').textContent = parts.join(' · ');
         $('mc-accuse-btn').disabled = a.remainingToday <= 0 || locked > 0;
-        const form = $('mc-slots');
-        if (form.dataset.built !== slotSignature(a)) buildSlots(a);
-        else refreshEvidence();
+        renderSlots(a.slots);
     }
 
-    const slotSignature = (a) => a.slots.map((x) => `${x.question}:${x.options.length}:${x.evidenceCount}:${x.locked ? 1 : 0}`).join('|');
-
-    function buildSlots(a) {
+    // 잠금이 풀린 칸만 교체해 다른 칸의 선택과 증거를 유지한다.
+    function renderSlots(slots) {
         const list = $('mc-slots');
-        list.dataset.built = slotSignature(a);
-        list.replaceChildren(...a.slots.map((slot, i) => {
+        slots.forEach((slot, i) => {
+            const previous = list.children[i];
+            const signature = JSON.stringify(slot);
+            if (previous?.dataset.built === signature) return;
             const li = el('li', 'mc-slot');
+            li.dataset.built = signature;
             const fs = el('fieldset');
             fs.append(el('legend', '', slot.question));
             if (slot.locked) { // 이 칸을 여는 단서를 아직 못 얻음 (V33): 보기를 미리 보이지 않는다
@@ -524,7 +583,7 @@ const MysteryChat = (() => {
                 fs.append(el('p', 'hint', '🔒 아직 고를 수 없어요. 단서를 더 모으면 열려요.'));
             }
             slot.options.forEach((o) => {
-                const label = el('label', 'mc-choice');
+                const label = el('label', 'mys-choice mc-choice');
                 const input = el('input');
                 input.type = slot.multiple ? 'checkbox' : 'radio';
                 input.name = `slot-${i}`;
@@ -539,8 +598,10 @@ const MysteryChat = (() => {
                 fs.append(sel);
             }
             li.append(fs);
-            return li;
-        }));
+            if (previous) previous.replaceWith(li);
+            else list.append(li);
+        });
+        while (list.children.length > slots.length) list.lastElementChild.remove();
         refreshEvidence();
     }
 
@@ -560,7 +621,7 @@ const MysteryChat = (() => {
         $('mc-ending-body').replaceChildren(storyLines((e.body || '').split(/\r?\n/)));
         const canOpen = !!(s.hidden && !s.hidden.opened);
         const scenes = images('ENDING');
-        $('mc-ending-images').replaceChildren(...scenes.map((i) => figure(i, { hotspot: canOpen && hasHotspot(i) })));
+        $('mc-ending-images').replaceChildren(...scenes.map((i) => figure(i, { group: scenes, hotspot: canOpen && hasHotspot(i) })));
         hiddenNudge(canOpen && scenes.some(hasHotspot));
         const review = $('mc-review');
         review.hidden = !!document.body.dataset.mysteryApi; // 관리자 체험에서는 후기 방을 감춘다
@@ -594,7 +655,8 @@ const MysteryChat = (() => {
         const h = s.hidden;
         $('mc-hidden').hidden = !h || !h.opened;
         if (!h || !h.opened) return;
-        $('mc-hidden-images').replaceChildren(...images('HIDDEN').map((i) => figure(i)));
+        const hiddenImages = images('HIDDEN');
+        $('mc-hidden-images').replaceChildren(...hiddenImages.map((i) => figure(i, { group: hiddenImages })));
         $('mc-hidden-question').textContent = h.question || '';
         $('mc-hidden-form').hidden = h.solved;
         $('mc-hidden-ending').hidden = !h.solved;
@@ -659,13 +721,13 @@ const MysteryChat = (() => {
             const b = e.target.closest('[data-question]');
             if (!b) return;
             const res = await act(() => Api.post(url('/questions'), { npcId: current, questionId: Number(b.dataset.question) }));
-            if (res && res.entry && res.entry.gained) Toast.show(`수첩에 '${res.entry.gained}' 이(가) 들어왔어요`);
+            if (res?.entry?.gained) Toast.show(`수첩에 기록했어요 · ${res.entry.gained}`);
         });
         $('mc-show-btn').addEventListener('click', async () => {
             const clueId = Number($('mc-show-clue').value);
             if (!clueId) return;
             const res = await act(() => Api.post(url('/evidence'), { npcId: current, clueId }));
-            if (res && res.entry && res.entry.gained) Toast.show(`수첩에 '${res.entry.gained}' 이(가) 들어왔어요`);
+            if (res?.entry?.gained) Toast.show(`수첩에 기록했어요 · ${res.entry.gained}`);
         });
         $('mc-compare-btn').addEventListener('click', async () => {
             const a = Number($('mc-compare-a').value);
@@ -675,7 +737,7 @@ const MysteryChat = (() => {
                 return;
             }
             const res = await act(() => Api.post(url('/comparisons'), { clueA: a, clueB: b }));
-            if (res && res.entry) Toast.show(res.entry.gained ? `수첩에 '${res.entry.gained}' 이(가) 들어왔어요` : res.entry.line);
+            if (res?.entry) Toast.show(res.entry.gained ? `수첩에 기록했어요 · ${res.entry.gained}` : res.entry.line);
         });
         $('mc-accuse-form').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -724,9 +786,12 @@ const MysteryChat = (() => {
             busy = true;
             try {
                 s = await Api.post(`${API}/cases/${caseId}/sessions?restart=true`);
+                clearImages();
+                cover(s.themeSlug);
+                $('mc-clue-search').value = '';
                 current = null;
                 seen.clear();
-                $('mc-slots').dataset.built = '';
+                $('mc-slots').replaceChildren();
                 render();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             } catch (err) {
