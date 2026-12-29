@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="muse-me" viewBox="0 0 64 64">
+    <circle cx="32" cy="17" r="10" fill="#fff0d3"/>
+    <path fill="#8ed8da" d="M9 52v-5c0-10 9-16 23-16s23 6 23 16v5a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4Z"/>
+    <path fill="#40849a" d="M9 52v-4c9 3 19 3 26 2 8-1 14-5 17-10 2 2 3 5 3 8v4a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4Z"/>
+    <path fill="#ffcf79" stroke="#153c51" stroke-width="3" stroke-linejoin="round" d="m32 33 9 10-9 10-9-10Z"/>
+  </symbol>
+  <symbol id="muse-person" viewBox="0 0 64 64">
+    <circle cx="32" cy="12" r="7.3" fill="#fff1d8"/>
+    <path fill="#8cd6db" d="M21 24q3-3 11-3t11 3l10 14a3.5 3.5 0 0 1-5.7 4L40 32v9H24v-9l-7.3 10a3.5 3.5 0 0 1-5.7-4Z"/>
+    <path fill="#eaf4ed" d="M24 38h16v18a3.5 3.5 0 0 1-7 0V44h-2v12a3.5 3.5 0 0 1-7 0Z"/>
+  </symbol>
+  <symbol id="muse-here" viewBox="0 0 64 64">
+    <path d="M18 44H12L6 56H58L52 44H46" stroke="#8cd6db" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    <path fill="#fed087" fill-rule="evenodd" d="M32 50C27 45 14 33 14 23a18 18 0 1 1 36 0c0 10-13 22-18 27Zm0-20a7 7 0 1 0 0-14 7 7 0 1 0 0 14Z"/>
+  </symbol>
+  <symbol id="muse-out" viewBox="0 0 64 64">
+    <path fill="none" stroke="#8cd6db" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M19 15H9V54h46V15H45"/>
+    <path fill="none" stroke="#ffdf9e" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" d="M32 39V6M21 17 32 6l11 11"/>
+  </symbol>
+  <symbol id="muse-home" viewBox="0 0 64 64">
+    <path fill="#fff0d5" d="M12 28 32 11l20 17v25a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3Z"/>
+    <path fill="#5ba0b2" d="M12 29 32 12l20 17v8L32 20 12 37Z"/>
+    <path fill="none" stroke="#9ce1df" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M6 30 32 8l26 22"/>
+    <path fill="#244358" d="M21 56V36h13v20Zm18-20h8v9h-8Z"/>
+    <path fill="#ffbf68" d="M40 37h6v7h-6Z"/>
+  </symbol>
+  <symbol id="muse-door" viewBox="0 0 64 64">
+    <path d="M11 54V9h42v45M7 56h50" fill="none" stroke="#ace3de" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path fill="#ffdf9f" d="M17 15h30v39H17Z"/>
+    <path fill="#ca8850" d="M43 15h4v39H17v-3h26Z"/>
+    <path fill="#88542f" d="M21 19h2v31h-2Z"/>
+    <path d="M36 34h6" fill="none" stroke="#243344" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="42" cy="34" r="2.6" fill="#243344"/>
+  </symbol>
+  <symbol id="muse-road" viewBox="0 0 64 64">
+    <path d="M25 7h14L60 56H4Z" fill="#41798c"/>
+    <path d="M6 56 25 8M58 56 39 8" fill="none" stroke="#b7eee5" stroke-width="4" stroke-linecap="round"/>
+    <path d="M31 9h2l.3 8h-2.6Zm-.6 14h3.2l.6 11h-4.4Zm-1.1 19h5.4L36 56h-8Z" fill="#ffe2a3"/>
+  </symbol>
+  <symbol id="muse-wall" viewBox="0 0 64 64">
+    <rect x="6" y="10" width="52" height="44" rx="4" fill="#e9b071"/>
+    <path fill="#ffe3a6" d="M10 10h44q4 0 4 4v8H6v-8q0-4 4-4ZM19 27h26v10H19ZM6 42h24v12H10q-4 0-4-4Z"/>
+    <path d="M6 24h52M6 40h52M32 10v14m-14 0v16m28-16v16m-14 0v14" stroke="#253848" stroke-width="3.5"/>
+  </symbol>
+  <symbol id="muse-water" viewBox="0 0 64 64">
+    <path fill="#87d7e7" d="M32 4C26 14 12 27 12 39a20 20 0 1 0 40 0C52 27 38 14 32 4Z"/>
+    <path fill="#4593ae" d="M18 53Q43 56 45 22C65 54 36 68 18 53Z"/>
+    <path d="M20 38q-1 7 6 11" fill="none" stroke="#effeff" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-key" viewBox="0 0 64 64">
+    <path fill="#fbc16f" d="M28 28h28q3 0 3 3v12h-7V37h-6v5h-6v-5H28Z"/>
+    <path fill="#ffdf97" fill-rule="evenodd" d="M33 32a14.5 14.5 0 1 1-29 0 14.5 14.5 0 0 1 29 0Zm-8 0a6.5 6.5 0 1 0-13 0 6.5 6.5 0 0 0 13 0Z"/>
+    <path d="M8 30q3-11 15-9m9 9h23" fill="none" stroke="#fff0c6" stroke-width="2.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-fire" viewBox="0 0 64 64">
+    <path fill="#ee965a" d="M29 58C9 55 7 36 16 24q1 8 7 10C17 20 35 15 29 5q17 5 16 24 5-3 5-10C65 43 48 61 29 58Z"/>
+    <path fill="#ffdb83" d="M32 58C14 53 25 40 34 29c-1 9 14 14 6 25q-3 4-8 4Z"/>
+  </symbol>
+  <symbol id="muse-light" viewBox="0 0 64 64">
+    <path fill="#ffe0a2" d="M32 3q3 26 29 29-26 3-29 29Q29 35 3 32 29 29 32 3Z"/>
+    <path d="m10 10 6 6m32 32 6 6M10 54l6-6m32-32 6-6" stroke="#9ad9db" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-box" viewBox="0 0 64 64">
+    <path fill="#f1b273" d="M7 20 32 7l25 13v25L32 58 7 45Z"/>
+    <path fill="#bd734a" d="m32 33 25-13v25L32 58Z"/>
+    <path fill="#ffdc9b" d="M7 20 32 7l25 13-25 13Z"/>
+    <path fill="#fff0c5" d="m17 15 7-4 25 13v11l-7 4V28Z"/>
+    <path d="m7 20 25 13 25-13M32 33v25" stroke="#5e402c" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+    <path d="m13 39 10 5" stroke="#ffe2ad" stroke-width="3.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-night" viewBox="0 0 64 64">
+    <path fill="#fff0c3" d="M35 7a25 25 0 1 0 22 31A20 20 0 0 1 35 7Z"/>
+    <path fill="#8ed8da" d="M48 5q1 10 11 11-10 1-11 11-1-10-11-11Q47 15 48 5Z"/>
+    <circle cx="55" cy="29" r="2.5" fill="#fff0c3"/>
+  </symbol>
+  <symbol id="muse-day" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="15" fill="#ffd486"/>
+    <path d="M32 5v6m0 42v6M5 32h6m42 0h6M13 13l4 4m30 30 4 4M13 51l4-4m30-30 4-4" stroke="#ffe9b7" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M22 30q2-8 10-8" fill="none" stroke="#fff6df" stroke-linecap="round" stroke-width="3"/>
+  </symbol>
+  <symbol id="muse-time" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="25" fill="#97d7d9"/>
+    <circle cx="32" cy="32" r="20" fill="#fff2d5"/>
+    <path d="M32 17v15l10 6" fill="none" stroke="#183449" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="32" cy="32" r="3.7" fill="#c08034"/>
+  </symbol>
+  <symbol id="muse-danger" viewBox="0 0 64 64">
+    <path fill="#ffca72" d="M28 9q4-7 8 0l24 42q3 6-5 6H9q-8 0-5-6Z"/>
+    <path fill="#964839" d="M28 22q4-2 8 0l-1.5 16h-5Z"/>
+    <circle cx="32" cy="46" r="3.6" fill="#964839"/>
+  </symbol>
+  <symbol id="muse-safe" viewBox="0 0 64 64">
+    <path fill="#9be0d6" d="M32 4 55 13v15q0 20-23 32Q9 48 9 28V13Z"/>
+    <path fill="#4c9da6" d="M32 10 50 17v11q0 17-18 26Z"/>
+    <path d="m21 31 8 8 15-17" fill="none" stroke="#163c4e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="muse-eye" viewBox="0 0 64 64">
+    <path fill="#fff0d4" d="M3 32Q32-6 61 32 32 70 3 32Z"/>
+    <circle cx="32" cy="32" r="14" fill="#67b9c3"/>
+    <circle cx="32" cy="32" r="8" fill="#142e41"/>
+    <circle cx="36" cy="28" r="3" fill="#f6fffb"/>
+  </symbol>
+  <symbol id="muse-speech" viewBox="0 0 64 64">
+    <path fill="#a8e3df" d="M16 9h32q10 0 10 10v19q0 10-10 10H32L17 58V48q-11 0-11-10V19Q6 9 16 9Z"/>
+    <g fill="#20465d">
+      <circle cx="19" cy="29" r="3.6"/>
+      <circle cx="32" cy="29" r="3.6"/>
+      <circle cx="45" cy="29" r="3.6"/>
+    </g>
+  </symbol>
+  <symbol id="muse-ear" viewBox="0 0 64 64">
+    <path d="M13 24a19 19 0 1 1 32 14q-5 4-6 11a11 11 0 0 1-22-1" fill="none" stroke="#ffdfac" stroke-width="6" stroke-linecap="round"/>
+    <path d="M40 27a9 9 0 1 0-17-5c-3 9 14 8 5 20" fill="none" stroke="#98d9d9" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-sleep" viewBox="0 0 64 64">
+    <path fill="#8fd4d7" d="M6 17h6v19h46v19h-6v-6H12v6H6Z"/>
+    <circle cx="22" cy="29" r="6" fill="#ffebc6"/>
+    <path fill="#fff1da" d="M31 25h16q10 0 10 10H31Z"/>
+    <path d="M32 5h12L32 18h12" stroke="#ffd58b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="muse-search" viewBox="0 0 64 64">
+    <path d="m40 40 16 16" stroke="#df9756" stroke-width="9" stroke-linecap="round"/>
+    <path d="m43 42 14 13" stroke="#ffd990" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="26.5" cy="26.5" r="18.5" fill="#457e99" stroke="#ffedc4" stroke-width="5.5"/>
+    <path d="M16 28q0-10 10-11" fill="none" stroke="#c0f2fa" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-hourglass" viewBox="0 0 64 64">
+    <path fill="#8acdd6" d="M14 10h36c0 14-12 15-12 22s12 8 12 22H14c0-14 12-15 12-22s-12-8-12-22Z"/>
+    <path fill="#ffecc1" d="M22 17h20L32 30ZM20 51l12-10 12 10Z"/>
+    <path stroke="#ffd088" stroke-width="6" stroke-linecap="round" d="M12 8h40M12 56h40"/>
+    <path d="M32 32v4" stroke="#ffefd0" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-lock" viewBox="0 0 64 64">
+    <path d="M18 31V21a14 14 0 1 1 28 0v10" stroke="#afdcdf" stroke-width="6.5" fill="none"/>
+    <rect x="10" y="24" width="44" height="33" rx="6" fill="#d5904b"/>
+    <rect x="10" y="24" width="44" height="29" rx="6" fill="#ffcf7c"/>
+    <path d="M16 27h32" stroke="#ffe8ae" stroke-width="3" stroke-linecap="round"/>
+    <path fill="#20364a" d="M29.5 41a5.7 5.7 0 1 1 5 0l1 7h-7Z"/>
+  </symbol>
+  <symbol id="muse-exit" viewBox="0 0 64 64">
+    <path d="M31 54H11V10h20" stroke="#a4dfdb" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25 32h33L46 20m12 12L46 44" stroke="#ffdc92" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="muse-steps" viewBox="0 0 64 64">
+    <path fill="#a4dfdd" d="M12 46c1-9-7-13-2-21 4-8 15-5 18 3q3 7-2 18Zm0 4h14q1 10-7 10-8 0-7-10Z"/>
+    <path fill="#ffdfa3" d="M38 30C34 18 31 11 41 6q11-5 14 6c2 7-4 12-3 18Zm0 4h14q0 10-7 10-8 0-7-10Z"/>
+  </symbol>
+  <symbol id="muse-hand" viewBox="0 0 64 64">
+    <path fill="#ffe2ae" d="M18 34V15a3.6 3.6 0 1 1 7.2 0v14H28V9a3.6 3.6 0 1 1 7.2 0v20H38V13a3.6 3.6 0 1 1 7.2 0v18H48V20a3.5 3.5 0 0 1 7 0v17Q55 56 37 56H32q-9 0-15-9L7 34c-4-6 2-10 7-5Z"/>
+    <path d="M20 35q9 0 11 9" stroke="#c98a59" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M24 51h24v7H24Z" fill="#82cbd2"/>
+  </symbol>
+  <symbol id="muse-gift" viewBox="0 0 64 64">
+    <path d="M32 22c-1-18-18-20-18-10q0 10 18 10c1-18 18-20 18-10q0 10-18 10Z" stroke="#ffdb90" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="11" y="25" width="42" height="31" rx="3" fill="#6db4be"/>
+    <rect x="6" y="20" width="52" height="12" rx="3" fill="#a8e3dd"/>
+    <path fill="#ffdb90" d="M27 20h10v36H27Z"/>
+  </symbol>
+  <symbol id="muse-closed_eye" viewBox="0 0 64 64">
+    <path d="M14 31 8 39m14-4-4 10m14-8v11m10-13 4 10m4-14 6 8" fill="none" stroke="#a5dfdf" stroke-width="4.8" stroke-linecap="round"/>
+    <path d="M6 22c11 17 41 17 52 0" fill="none" stroke="#ffe5ae" stroke-width="6" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="muse-food" viewBox="0 0 64 64">
+    <path fill="#ade3e2" d="M5 28h54Q56 51 32 51T5 28Z"/>
+    <path d="M22 55h20" stroke="#91ccd1" stroke-width="5" stroke-linecap="round"/>
+    <path d="M18 20C24 14 12 11 18 6m14 14C38 14 26 11 32 6m14 14C52 14 40 11 46 6" stroke="#ffdc98" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </symbol>
+</svg>

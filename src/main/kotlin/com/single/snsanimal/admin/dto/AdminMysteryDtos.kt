@@ -54,7 +54,7 @@ data class AdminMysteryContentRequest(
     @field:Schema(description = "맞대 보기: 수첩의 두 단서 → 새 단서")
     @field:Size(max = 100) @field:Valid
     val combinations: List<CombinationInput>? = null,
-    @field:Schema(description = "이 사건에서 더 쓰는 뮤즈어 그림 (V31) — 저장소 /img/muse-icons.svg 에 없는 것. svg = 64×64 선화 도형만 (path · circle · ellipse · line · polyline · polygon · rect)")
+    @field:Schema(description = "이 사건에서 더 쓰는 뮤즈어 그림 (V31) — 저장소 /img/inscription-icons.svg 에 없는 것. svg = 64×64 도형만 (path · circle · ellipse · line · polyline · polygon · rect), 색은 fill · stroke 에 #RGB(A) · none")
     @field:Size(max = 20) @field:Valid
     val icons: List<IconInput>? = null,
 ) {

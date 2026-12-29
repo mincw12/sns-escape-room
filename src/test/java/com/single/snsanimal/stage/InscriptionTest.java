@@ -55,14 +55,18 @@ class InscriptionTest {
         assertThat(Inscription.ICONS).hasSize(31).doesNotContain("cat", "mouse", "hole");
     }
 
-    @Test
-    void 그림_목록은_static_그림_파일과_같다() throws Exception {
-        String svg = new String(getClass().getResourceAsStream("/static/img/muse-icons.svg").readAllBytes(),
-                java.nio.charset.StandardCharsets.UTF_8);
+    @ParameterizedTest
+    @ValueSource(strings = {"inscription-icons.svg"})
+    void 석판과_사건_그림에_각_기호가_한_번씩_있다(String sprite) throws Exception {
+        String svg;
+        try (var input = getClass().getResourceAsStream("/static/img/" + sprite)) {
+            assertThat(input).as(sprite).isNotNull();
+            svg = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
         java.util.Set<String> ids = new java.util.HashSet<>();
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("<symbol id=\"muse-([a-z_]+)\"").matcher(svg);
         while (m.find()) {
-            ids.add(m.group(1));
+            assertThat(ids.add(m.group(1))).as("중복 기호 %s", m.group(1)).isTrue();
         }
         assertThat(ids).isEqualTo(Inscription.ICONS);
     }

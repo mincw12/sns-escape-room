@@ -2806,51 +2806,108 @@ textarea:focus {
     }
 }
 
-/* 3·5단계 석판. 문장 단위로 구분하고 묶음 사이는 더 넓게 띄운다. */
+/* 1부 그림 문자. 한 묶음을 한 조각에 담고, 같은 문장의 그림은 한 줄로 읽는다. */
 .tablet {
     container-type: inline-size;
-    width: min(100%, 440px);
+    width: min(100%, 496px);
     margin: 14px auto;
     border-radius: var(--radius);
-    background: #242c34 url("/img/inscription-slate.webp") center / 100% 100% no-repeat;
-    box-shadow: 0 6px 16px #0003;
-    color: #ffe0a0;
+    background: #c19571 url("/img/inscription-day.webp") center / cover no-repeat;
+    box-shadow: 0 5px 16px #13131a26;
+    color: #fff3d9;
     overflow-x: auto;
 }
 
-.tablet-block {
-    padding-inline: 9%;
-    min-width: max-content;
+.tablet:has(.tablet-block + .tablet-block) {
+    width: min(100%, 448px);
+    background-color: #795a4e;
+    background-image: url("/img/inscription-dusk.webp");
 }
 
-.tablet-block:first-child { padding-top: 9cqw; }
-.tablet-block:last-child { padding-bottom: 9cqw; }
-.tablet-block + .tablet-block { margin-top: 6cqw; }
-.tablet-block:first-child:not(:last-child) { padding-top: 13cqw; }
-.tablet-block:last-child:not(:first-child) { padding-bottom: 13cqw; }
+.tablet-block {
+    position: relative;
+    margin: 0 9cqw;
+    padding: 3.5cqw 4cqw;
+    border: 1px solid transparent;
+    border-radius: 2.4cqw;
+    /* 석재의 중앙 질감만 남겨서 조각 높이가 달라도 같은 테두리를 쓴다. */
+    background:
+        linear-gradient(135deg, #52677a35, #15263765 40%, #0a1c2c94) padding-box,
+        url("/img/inscription-slate.webp") center / 124% 128% padding-box,
+        linear-gradient(140deg, #ffe5ae, #998268 42%, #d1c1a0 67%, #695242) border-box;
+    box-shadow:
+        inset 0 .28cqw .25cqw #fff4d53b,
+        inset 0 -.6cqw .8cqw #0713218c,
+        0 .68cqw 0 #15202a,
+        .35cqw 1.4cqw 1.8cqw #24181166;
+}
+
+.tablet-block::before {
+    content: "";
+    position: absolute;
+    inset: 1.25cqw;
+    border-radius: 1.25cqw;
+    border: 1px solid #f3dcaa42;
+    pointer-events: none;
+}
+
+.tablet-block:first-child { margin-top: 9cqw; }
+.tablet-block:last-child { margin-bottom: 9cqw; }
+.tablet-block + .tablet-block { margin-top: 4cqw; }
 
 .tablet-line {
     display: flex;
     justify-content: center;
-    gap: 5.7cqw;
-    padding-block: 2cqw;
+    align-items: center;
+    gap: 6.75cqw;
+    padding-block: 1.4cqw;
 }
 
 .tablet-line + .tablet-line {
-    border-top: 1px solid #d8b47638;
+    background: linear-gradient(90deg, transparent, #eae3ce45 15% 85%, transparent) top / 100% 1px no-repeat;
 }
 
 .tablet .tile {
     flex: none;
-    width: 16.2cqw;
-    height: 16.2cqw;
+    width: 16cqw;
+    height: 16cqw;
     overflow: visible;
-    filter: drop-shadow(0 -2px 1px #070b10) drop-shadow(0 1px 0 #ffdf9c55);
+    filter: drop-shadow(0 .32cqw .06cqw #071523b3) drop-shadow(0 .36cqw .42cqw #050b124d);
+}
+
+/* 한 줄에 최대 여덟 글자. 줄을 바꾸지 않고 기호와 간격을 함께 줄인다. */
+.tablet-line:has(> :nth-child(4)) {
+    gap: 2.5cqw;
+}
+
+.tablet-line:has(> :nth-child(4)) .tile {
+    flex-shrink: 1;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
 }
 
 .tile-badge circle:first-child {
     stroke: currentColor;
     stroke-width: 1.3;
+}
+
+.tablet .tile-badge,
+.mc-muse .tile-badge {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(1.2);
+}
+
+.tablet .tile-badge circle:first-child,
+.mc-muse .tile-badge circle:first-child {
+    stroke: #ffe8ba;
+    stroke-width: 1.1;
+}
+
+.tablet .tile-tense circle,
+.mc-muse .tile-tense circle {
+    fill: #245673;
 }
 
 /* ---------- 답글 (V15): 댓글 밑에 한 단계 들여서 ---------- */
@@ -5008,14 +5065,14 @@ body.puzzle-page {
 .mc-compare-item .mc-gained { text-align: left; }
 .theme-section { margin-top: 24px; }
 
-/* 그림 위 뮤즈어 한 줄 (V31): 1부 석판처럼 금빛 선화, 크기는 그림 너비 기준 */
+/* 2부 사건 그림 위 뮤즈어 한 줄 (V31): 1부 석판과 같은 색 그림 · 모서리 표시, 크기는 그림 너비 기준. color 는 색이 없는 사건 아이콘의 선 색 */
 .mc-muse {
     position: absolute; transform: translate(-50%, -50%); display: flex; gap: calc(var(--size, 0.08) * 30cqw);
     color: #e8c27a; pointer-events: none;
 }
 .mc-muse .tile {
     flex: none; width: calc(var(--size, 0.08) * 100cqw); height: calc(var(--size, 0.08) * 100cqw); overflow: visible;
-    filter: drop-shadow(0 -2px 1px #070b10) drop-shadow(0 1px 0 #ffdf9c55);
+    filter: drop-shadow(0 .32cqw .06cqw #071523b3) drop-shadow(0 .36cqw .42cqw #050b124d);
 }
 
 /* 사건 그림 V32: 인물 그림 · 글자 상자 · 바늘 시계 · 표지 */

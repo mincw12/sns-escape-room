@@ -213,7 +213,7 @@ const MysteryChat = (() => {
         path: ['d'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'], line: ['x1', 'y1', 'x2', 'y2'],
         polyline: ['points'], polygon: ['points'], rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
     };
-    const SAFE_VALUE = /^[0-9a-zA-Z\s.,-]*$/;
+    const SAFE_VALUE = /^[0-9a-zA-Z\s.,#-]*$/; // 색은 #RGB(A) · none (석판 그림과 같은 색 그림)
 
     /** 서버가 허용한 도형만 다시 골라 만든다 (퍼즐 문양과 같은 방식) */
     function shapes(svgText) {
@@ -223,7 +223,7 @@ const MysteryChat = (() => {
             const allowed = SHAPES[node.localName];
             if (!allowed) return [];
             const shape = document.createElementNS(NS, node.localName);
-            [...allowed, 'stroke-width'].forEach((a) => {
+            [...allowed, 'stroke-width', 'fill', 'stroke', 'stroke-linecap', 'stroke-linejoin'].forEach((a) => {
                 const v = node.getAttribute(a);
                 if (v != null && SAFE_VALUE.test(v)) shape.setAttribute(a, v);
             });
@@ -231,7 +231,7 @@ const MysteryChat = (() => {
         });
     }
 
-    /** 사건 아이콘 모음 (<symbol id="mc-icon-ID">, 저장소 아이콘과 같은 금빛 선화) */
+    /** 사건 아이콘 모음 (<symbol id="mc-icon-ID">). 도형에 색(fill · stroke)이 있으면 석판 그림처럼 그 색, 없으면 금빛 선 */
     function buildIcons() {
         let sprite = $('mc-icons');
         if (!sprite) {
@@ -256,7 +256,7 @@ const MysteryChat = (() => {
         }));
     }
 
-    /** 그림 위 뮤즈어 한 줄: 'cat sleep:past' → 타일 (1부 석판과 같은 모서리 표시). 사건 아이콘이 있으면 그것 */
+    /** 그림 위 뮤즈어 한 줄: 'cat sleep:past' → 타일 (1부 석판과 같은 색 그림 · 모서리 표시). 사건 아이콘이 있으면 그것 */
     function museRow(o) {
         const row = el('div', 'mc-muse');
         row.style.left = `${o.x * 100}%`;

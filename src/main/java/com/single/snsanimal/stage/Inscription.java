@@ -12,7 +12,7 @@ import java.util.Set;
  * 토큰: {그림 id} 또는 {그림 id}:{past|future|ban}
  *   past = 모서리 ↖, future = 모서리 ↗, ban = 모서리 ※ (문장 끝 그림에만, 하나만)
  * </pre>
- * 1부에서 쓸 수 있는 그림은 {@link #ICONS} 뿐이다 (static/img/muse-icons.svg 와 같은 목록).
+ * 1부에서 쓸 수 있는 그림은 {@link #ICONS} 뿐이다 (static/img/inscription-icons.svg 와 같은 목록).
  * 고양이 · 쥐 · 구멍 그림은 1부에 쓰지 않으므로 목록에 없다 (7단계 반전).
  */
 public record Inscription(List<List<List<Tile>>> blocks) {
@@ -22,7 +22,7 @@ public record Inscription(List<List<List<Tile>>> blocks) {
     public static final int MAX_LINES_PER_BLOCK = 12;
     public static final int MAX_TILES_PER_LINE = 8;
 
-    /** 1부 그림 31개 (static/img/muse-icons.svg 의 symbol id = "muse-" + 이 id) */
+    /** 1부 그림 31개 (static/img/inscription-icons.svg 의 symbol id = "muse-" + 이 id) */
     public static final Set<String> ICONS = Set.of(
             "me", "person", "here", "out", "home", "door", "road", "wall", "water", "key", "fire", "light", "box",
             "night", "day", "time", "danger", "safe", "eye", "speech", "ear", "sleep", "search", "hourglass", "lock",

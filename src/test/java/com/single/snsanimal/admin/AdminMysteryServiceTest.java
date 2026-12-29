@@ -229,4 +229,16 @@ class AdminMysteryServiceTest {
         org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("Cat")).isFalse();
         org.assertj.core.api.Assertions.assertThat(com.single.snsanimal.mystery.MuseTokens.isTokens("<b>")).isFalse();
     }
+
+    @Test
+    void 사건_아이콘은_도형과_색만() {
+        var safe = (java.util.function.Predicate<String>) com.single.snsanimal.mystery.MuseTokens::isSafeSvg;
+        org.assertj.core.api.Assertions.assertThat(safe.test("<circle cx=\"32\" cy=\"32\" r=\"9\"/>")).isTrue(); // 색 없음 = 금빛 선
+        org.assertj.core.api.Assertions.assertThat(safe.test(
+                "<path fill=\"#ffc978\" d=\"M12 30L14 8Z\"/><path d=\"M4 38L18 40\" stroke=\"#153c51\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/>")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(safe.test("<circle r=\"9\" fill=\"url(#x)\"/>")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(safe.test("<circle r=\"9\" style=\"fill:red\"/>")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(safe.test("<circle r=\"9\" onload=\"x\"/>")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(safe.test("<image href=\"x\"/>")).isFalse();
+    }
 }

@@ -63,7 +63,7 @@ data class RoomResponse(
 }
 
 /**
- * 그림 칸 하나. icon = 그림 id (static/img/muse-icons.svg 의 symbol "muse-{icon}"),
+ * 그림 칸 하나. icon = 그림 id (static/img/inscription-icons.svg 의 symbol "muse-{icon}"),
  * mark = 모서리 표시 "past"(↖ 왼쪽 위) / "future"(↗ 오른쪽 위) / "ban"(※ 왼쪽 아래) / null
  */
 data class InscriptionTileResponse(
