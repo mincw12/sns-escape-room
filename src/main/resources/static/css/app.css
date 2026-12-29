@@ -5038,5 +5038,5 @@ body.puzzle-page {
 .mc-clock-hour { stroke-width: 7; }
 .mc-clock-min { stroke-width: 4; }
 .mc-clock-dot { fill: #2b2620; }
-.esc-part-cover { margin: -4px 0 12px; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 7; background: #111; }
-.esc-part-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.esc-part-cover { margin: -4px 0 12px; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 7; max-height: 240px; width: 100%; background: #111; }
+.esc-part-cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; display: block; }
