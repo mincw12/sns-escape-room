@@ -202,6 +202,17 @@ public class MysteryService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
     }
 
+    /** 사건 표지 (V32, reveal COVER): 그 사건을 시작할 수 있는 사람만. 없으면 MYSTERY_005 */
+    @Transactional(readOnly = true)
+    public MysteryImage cover(Long memberId, Long caseId) {
+        MysteryCase mysteryCase = caseRepository.findById(caseId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_CASE_NOT_FOUND));
+        assertCanPlay(memberId, mysteryCase);
+        return imageRepository.findMetaByCaseId(caseId).stream().filter(m -> m.reveal() == ImageReveal.COVER).findFirst()
+                .flatMap(m -> imageRepository.findByIdAndCaseId(m.id(), caseId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE));
+    }
+
     private LocalDateTime seoulNow() {
         return LocalDateTime.ofInstant(clock.instant(), SEOUL);
     }

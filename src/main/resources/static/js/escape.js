@@ -207,6 +207,17 @@
         top.append(txt, actionButton(part));
         box.append(top);
         if (part.mysteryCaseId) { // 사건이 붙은 부 (V29, 열세 시 2부): 단계 칸 없이 사건으로
+            const art = el('div', 'esc-part-cover');
+            art.hidden = true;
+            box.prepend(art);
+            Api.blob(`/api/mystery/cases/${part.mysteryCaseId}/cover`).then((blob) => { // 사건 표지 (V32), 없으면 그대로
+                const img = new Image();
+                img.alt = '';
+                img.onload = () => URL.revokeObjectURL(img.src);
+                img.src = URL.createObjectURL(blob);
+                art.replaceChildren(img);
+                art.hidden = false;
+            }).catch(() => { /* 표지 없음 */ });
             $('esc-part').replaceChildren(box);
             if (!quiet) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             return;

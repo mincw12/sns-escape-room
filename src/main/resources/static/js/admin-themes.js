@@ -439,18 +439,18 @@
         const file = input('file', '', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
         const key = input('key', '', { maxlength: 30, placeholder: '예: G-04' });
         const reveal = el('select');
-        ['ALWAYS', 'CLUE', 'ENDING', 'HIDDEN', 'SOLVED'].forEach((v) => {
-            const o = el('option', { ALWAYS: '처음부터', CLUE: '단서를 얻으면', ENDING: '진실 엔딩 뒤', HIDDEN: '히든 문제를 연 뒤', SOLVED: '히든을 푼 뒤' }[v]);
+        ['ALWAYS', 'CLUE', 'ENDING', 'HIDDEN', 'SOLVED', 'COVER', 'AVATAR'].forEach((v) => {
+            const o = el('option', { COVER: '사건 표지', AVATAR: '인물 그림', ALWAYS: '처음부터', CLUE: '단서를 얻으면', ENDING: '진실 엔딩 뒤', HIDDEN: '히든 문제를 연 뒤', SOLVED: '히든을 푼 뒤' }[v]);
             o.value = v;
             reveal.append(o);
         });
-        const clue = input('clue', '', { maxlength: 30, placeholder: '단서 key (단서를 얻으면일 때)' });
+        const clue = input('clue', '', { maxlength: 30, placeholder: '단서 key (단서 그림) · 인물 key (인물 그림, 뮤즈는 muse)' });
         const alt = input('alt', '', { maxlength: 200, placeholder: '그림 설명 (화면 읽기용, 정답을 쓰지 않기)' });
         const overlays = input('overlays', '', { textarea: true, rows: 3,
             placeholder: '[{"kind":"TEXT","x":0.9,"y":0.06,"text":"05:11","size":0.04}, {"kind":"HOTSPOT","x":0.4,"y":0.5,"w":0.1,"h":0.1}]' });
         const grid = el('div', null, 'theme-grid');
         grid.append(field('그림 (PNG · JPEG · WebP, 2MB)', file), field('key (같은 key 면 바꾸기)', key), field('보이는 때', reveal),
-            field('단서 key', clue), field('설명', alt, true), field('겹치는 것 (JSON, 비워도 됨)', overlays, true));
+            field('단서 · 인물 key', clue), field('설명', alt, true), field('겹치는 것 (JSON, 비워도 됨)', overlays, true));
         const send = el('button', '올리기', 'btn btn-primary');
         send.type = 'submit';
         form.append(grid, send);

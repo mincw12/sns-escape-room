@@ -355,4 +355,39 @@ class AdminMysteryServiceDbTest {
                 java.util.List.of(new com.single.snsanimal.mystery.dto.MysteryImageOverlay("MUSE", 0.5, 0.5, null, null, "<b>고양이</b>", null))), png()))
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
     }
+
+    @Test
+    void 표지와_인물_그림은_처음부터_보이고_인물_그림은_말하는_사람_이름이_붙는다() throws IOException {
+        Long themeId = newMysteryTheme();
+        Long caseId = mysteryAdmin.replace(themeId, chatExample()).getMystery().getCaseId();
+        Long sandbox = previewService.mysterySandbox(member("admcov"));
+        assertThatThrownBy(() -> mysteryService.cover(sandbox, caseId))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
+
+        var cover = imageService.upload(caseId, meta("cover", com.single.snsanimal.mystery.ImageReveal.COVER, null, null), png());
+        imageService.upload(caseId, meta("ava-rider", com.single.snsanimal.mystery.ImageReveal.AVATAR, "rider", null), png());
+        imageService.upload(caseId, meta("ava-muse", com.single.snsanimal.mystery.ImageReveal.AVATAR, "muse", null), png());
+        // 바늘 시계 · 글자 상자 (V32)
+        imageService.upload(caseId, meta("desk", com.single.snsanimal.mystery.ImageReveal.SOLVED, null, java.util.List.of(
+                new com.single.snsanimal.mystery.dto.MysteryImageOverlay("CLOCK", 0.5, 0.2, null, null, "3:00 15", 0.08),
+                new com.single.snsanimal.mystery.dto.MysteryImageOverlay("TEXT", 0.3, 0.4, 0.4, 0.3, "새 제안\n확인 대기", 0.02))), png());
+
+        MysterySessionResponse s = mysteryService.start(sandbox, caseId, false);
+        assertThat(s.getImages()).extracting("key").containsExactly("ava-muse", "ava-rider", "cover");
+        assertThat(s.getImages()).extracting("speaker").containsExactly("뮤즈", "배달원", null);
+        assertThat(s.getImages()).extracting("clueId").containsOnlyNulls();
+        assertThat(mysteryService.cover(sandbox, caseId).getId()).isEqualTo(cover.getId());
+        assertThat(mysteryService.image(sandbox, s.getSessionId(), cover.getId()).getContentType()).isEqualTo("image/png");
+
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.AVATAR, "nobody", null), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.COVER, "rider", null), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.SOLVED, null, java.util.List.of(
+                new com.single.snsanimal.mystery.dto.MysteryImageOverlay("CLOCK", 0.5, 0.2, null, null, "14:00", 0.08))), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+        assertThatThrownBy(() -> imageService.upload(caseId, meta("x", com.single.snsanimal.mystery.ImageReveal.SOLVED, null, java.util.List.of(
+                new com.single.snsanimal.mystery.dto.MysteryImageOverlay("TEXT", 0.8, 0.4, 0.4, 0.3, "넘침", null))), png()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MYSTERY);
+    }
 }

@@ -514,7 +514,7 @@ public final class MysteryPlay {
                 places(visible), clues, notes, log, ending(), session.isRetried(), content.themeSlug(),
                 session.getStartStage(), chat, broadcasts(visible), memoView(), accusationView(visible), hiddenView(),
                 visibleImages(visible).stream().map(i -> new com.single.snsanimal.mystery.dto.MysteryImageResponse(i.id(), i.key(), i.reveal(),
-                        clueIdOf(i.clueKey()), i.alt(), i.overlays())).toList(),
+                        i.reveal() == ImageReveal.CLUE ? clueIdOf(i.clueKey()) : null, i.alt(), i.overlays(), speakerOf(i))).toList(),
                 content.icons());
     }
 
@@ -529,7 +529,7 @@ public final class MysteryPlay {
     private List<CaseImage> visibleImages(Set<Long> held) {
         boolean truth = session.getEndingKind() == EndingKind.TRUE;
         return content.images().stream().filter(i -> switch (i.reveal()) {
-            case ALWAYS -> true;
+            case ALWAYS, COVER, AVATAR -> true;
             case CLUE -> {
                 Long clueId = clueIdOf(i.clueKey());
                 yield clueId != null && held.contains(clueId);
@@ -539,6 +539,21 @@ public final class MysteryPlay {
             case SOLVED -> truth && hiddenSolved();
         }).toList();
     }
+
+    /** 인물 그림(V32)의 말하는 사람 이름: 인물 key → 이름, 'muse' → 뮤즈 */
+    private String speakerOf(CaseImage image) {
+        if (image.reveal() != ImageReveal.AVATAR) {
+            return null;
+        }
+        if (MUSE_AVATAR.equals(image.clueKey())) {
+            return "뮤즈";
+        }
+        return content.npcs().stream().filter(n -> image.clueKey().equals(n.getContentKey()))
+                .map(MysteryNpc::getName).findFirst().orElse(null);
+    }
+
+    /** 뮤즈의 인물 그림 key (V32) */
+    public static final String MUSE_AVATAR = "muse";
 
     private Long clueIdOf(String clueKey) {
         return clueKey == null ? null : content.clues().stream().filter(c -> clueKey.equals(c.getContentKey()))

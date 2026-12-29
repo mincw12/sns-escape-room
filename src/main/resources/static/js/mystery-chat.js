@@ -35,10 +35,29 @@ const MysteryChat = (() => {
         m.classList.toggle('message-error', !!error);
     }
 
+    /** 여러 번 쓰는 그림 (인물 · 표지, V32): 판 API 로 한 번 받아 주소를 남겨 둔다 */
+    const kept = new Map();
+    function keptSrc(image) {
+        const key = url(`/images/${image.id}`);
+        if (!kept.has(key)) kept.set(key, Api.blob(key).then((b) => URL.createObjectURL(b)));
+        return kept.get(key);
+    }
+
+    /** 인물 표시: 인물 그림(AVATAR)이 있으면 그 그림, 없으면 이름 첫 글자 */
     function avatar(name) {
         const i = s.npcs.findIndex((n) => n.name === name);
         const a = el('span', `mys-ava${i >= 0 ? ` is-c${i % 6}` : ''}`, (name || '?').trim().charAt(0));
         a.setAttribute('aria-hidden', 'true');
+        const pic = (s.images || []).find((im) => im.reveal === 'AVATAR' && im.speaker === name);
+        if (pic) {
+            a.classList.add('has-pic');
+            keptSrc(pic).then((src) => {
+                const img = new Image();
+                img.alt = '';
+                img.src = src;
+                a.replaceChildren(img);
+            }).catch(() => { /* 첫 글자 그대로 */ });
+        }
         return a;
     }
 
@@ -89,8 +108,16 @@ const MysteryChat = (() => {
             try { await img.decode(); } catch { /* 그대로 둔다 */ }
             URL.revokeObjectURL(src);
         }).catch(() => fig.replaceChildren(el('p', 'hint', '그림을 불러오지 못했어요.')));
+        if (hotspot) fig.classList.add('has-hotspot'); // 그림 전체가 같은 손가락 — 누를 자리를 드러내지 않는다
         (image.overlays || []).forEach((o) => {
-            if (o.kind === 'TEXT') {
+            if (o.kind === 'TEXT' && o.w && o.h) { // 글자 상자 (V32): 켜진 화면 같은 밝은 자리
+                const t = el('div', 'mc-overlay-box', o.text);
+                Object.assign(t.style, { left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: `${o.w * 100}%`, height: `${o.h * 100}%` });
+                if (o.size) t.style.setProperty('--size', String(o.size));
+                fig.append(t);
+            } else if (o.kind === 'CLOCK') {
+                fig.append(clockFace(o));
+            } else if (o.kind === 'TEXT') {
                 const t = el('span', 'mc-overlay', o.text);
                 t.style.left = `${o.x * 100}%`;
                 t.style.top = `${o.y * 100}%`;
@@ -133,6 +160,46 @@ const MysteryChat = (() => {
             });
         }
         return fig;
+    }
+
+    /**
+     * 바늘 시계 (V32): 그림에는 바늘 · 숫자 없는 시계판만 있어 사이트가 그린다. text = '3:00' (+ ' 15' = 그 시 자리에 흐리게 겹칠 숫자).
+     * (x, y) 가운데, size = 반지름 / 그림 너비
+     */
+    function clockFace(o) {
+        const [hm, extra] = (o.text || '').trim().split(/\s+/);
+        const [h, m] = (hm || '0:00').split(':').map(Number);
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'mc-clock');
+        svg.setAttribute('viewBox', '-100 -100 200 200');
+        svg.setAttribute('aria-hidden', 'true');
+        Object.assign(svg.style, { left: `${o.x * 100}%`, top: `${o.y * 100}%` });
+        svg.style.setProperty('--size', String(o.size || 0.08));
+        const at = (hour, r) => [Math.sin(hour * Math.PI / 6) * r, -Math.cos(hour * Math.PI / 6) * r];
+        const text = (str, hour, cls) => {
+            const [x, y] = at(hour, 72);
+            const t = document.createElementNS(NS, 'text');
+            t.setAttribute('x', x.toFixed(1));
+            t.setAttribute('y', y.toFixed(1));
+            t.setAttribute('class', cls);
+            t.textContent = str;
+            return t;
+        };
+        const hour = ((h % 12) || 12);
+        if (extra && /^\d{1,2}$/.test(extra)) svg.append(text(extra, hour, 'mc-clock-ghost')); // 숫자 뒤에 가려져 있던 수
+        for (let n = 1; n <= 12; n++) svg.append(text(String(n), n, 'mc-clock-num'));
+        const hand = (angleHour, len, cls) => {
+            const [x, y] = at(angleHour, len);
+            const l = document.createElementNS(NS, 'line');
+            [['x1', 0], ['y1', 0], ['x2', x.toFixed(1)], ['y2', y.toFixed(1)], ['class', cls]].forEach(([k, v]) => l.setAttribute(k, String(v)));
+            return l;
+        };
+        svg.append(hand((h % 12) + m / 60, 42, 'mc-clock-hour'), hand(m / 5, 62, 'mc-clock-min'));
+        const dot = document.createElementNS(NS, 'circle');
+        dot.setAttribute('r', '5');
+        dot.setAttribute('class', 'mc-clock-dot');
+        svg.append(dot);
+        return svg;
     }
 
     const images = (reveal) => (s.images || []).filter((i) => i.reveal === reveal);
@@ -590,6 +657,15 @@ const MysteryChat = (() => {
     function cover(slug) {
         const host = $('mc-hero-art');
         host.replaceChildren();
+        const pic = (s.images || []).find((i) => i.reveal === 'COVER'); // 사건 표지 (V32)가 있으면 테마 표지 대신
+        if (pic) {
+            const own = new Image();
+            own.alt = '';
+            own.style.objectPosition = '50% 62%'; // 사건 표지는 가운데 (테마 표지의 오른쪽 위 기준 대신)
+            keptSrc(pic).then((src) => { own.src = src; }).catch(() => own.remove());
+            host.append(own);
+            return;
+        }
         if (!slug || !/^[a-z0-9-]+$/.test(slug)) return;
         const img = new Image();
         img.alt = '';

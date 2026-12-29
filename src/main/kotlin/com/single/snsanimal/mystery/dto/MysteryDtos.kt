@@ -282,10 +282,12 @@ data class MysteryElapsedRequest(
  * - TEXT: (x, y) 를 가운데로 text 를 쓴다. size = 그림 너비 대비 글자 크기 (없으면 화면 기본)
  * - HOTSPOT: (x, y) 왼쪽 위 · w × h 영역을 누르면 히든 문제를 연다 (진실 엔딩 뒤 그림에만). 화면에 표시하지 않는다
  * - MUSE (V31): (x, y) 를 가운데로 뮤즈어 한 줄 — text = "cat sleep:past" 처럼 그림 id 또는 id:past|future|ban 을 공백으로. size = 그림 너비 대비 타일 한 칸 크기
+ * - TEXT 에 w · h 가 있으면 (V32): (x, y) 왼쪽 위 · w × h 상자 안에 어두운 글자로 (켜진 화면 같은 밝은 자리). 줄바꿈은 그대로 둔다
+ * - CLOCK (V32): (x, y) 가운데 · size = 반지름 / 그림 너비인 바늘 시계. text = "3:00" (시:분), 뒤에 " 15" 처럼 숫자를 하나 더 적으면 그 시 자리에 흐리게 겹친다
  */
 data class MysteryImageOverlay @JvmOverloads constructor(
     @field:jakarta.validation.constraints.NotBlank
-    @field:jakarta.validation.constraints.Pattern(regexp = "TEXT|HOTSPOT|MUSE")
+    @field:jakarta.validation.constraints.Pattern(regexp = "TEXT|HOTSPOT|MUSE|CLOCK")
     val kind: String?,
     @field:jakarta.validation.constraints.NotNull @field:jakarta.validation.constraints.DecimalMin("0") @field:jakarta.validation.constraints.DecimalMax("1")
     val x: Double?,
@@ -311,6 +313,8 @@ data class MysteryImageResponse(
     val clueId: Long?,
     val alt: String,
     val overlays: List<MysteryImageOverlay>,
+    /** 인물 그림(AVATAR, V32)이면 그 인물 이름 (뮤즈는 '뮤즈') — 화면이 말한 사람 이름으로 찾는다 */
+    val speaker: String? = null,
 )
 
 /** 사건의 뮤즈어 그림 하나 (V31): id 와 64×64 선화 도형 (서버가 허용한 도형만, 화면도 한 번 더 거른다) */

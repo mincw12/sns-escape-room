@@ -176,6 +176,14 @@ public class MysteryController {
         return imageResponse(mysteryService.image(me.memberId(), sessionId, imageId));
     }
 
+    @Operation(summary = "사건 표지 (V32)", description = """
+            reveal COVER 그림 (방탈출 목록의 그 부 · 사건 화면 머리). 그 사건을 시작할 수 있는 사람만.
+            MYSTERY_001 없는 사건 · MYSTERY_005 표지가 없음""")
+    @GetMapping("/cases/{caseId}/cover")
+    public ResponseEntity<byte[]> cover(@AuthenticationPrincipal AuthMember me, @PathVariable Long caseId) {
+        return imageResponse(mysteryService.cover(me.memberId(), caseId));
+    }
+
     /** 그림 응답 (본인 판에서만 보이는 그림이라 private 캐시) */
     public static ResponseEntity<byte[]> imageResponse(MysteryImage image) {
         return ResponseEntity.ok()

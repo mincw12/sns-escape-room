@@ -5000,7 +5000,7 @@ body.puzzle-page {
     font-size: calc(var(--size, 0.04) * 100cqw); line-height: 1.1; font-variant-numeric: tabular-nums;
     color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none;
 }
-.mc-hotspot { position: absolute; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.mc-hotspot { position: absolute; padding: 0; background: transparent; border: 0; cursor: inherit; }
 .mc-hotspot:focus-visible { outline: 2px solid var(--color-primary); }
 .mc-zoom { width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 12px; border: 0; border-radius: var(--radius); }
 .mc-zoom .mc-figure { cursor: default; }
@@ -5017,3 +5017,26 @@ body.puzzle-page {
     flex: none; width: calc(var(--size, 0.08) * 100cqw); height: calc(var(--size, 0.08) * 100cqw); overflow: visible;
     filter: drop-shadow(0 -2px 1px #070b10) drop-shadow(0 1px 0 #ffdf9c55);
 }
+
+/* 사건 그림 V32: 인물 그림 · 글자 상자 · 바늘 시계 · 표지 */
+.mys-ava.has-pic { padding: 0; overflow: hidden; background: #1a1d24; }
+.mys-ava.has-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mc .mys-ava { width: 32px; height: 32px; }
+.mc-figure.has-hotspot { cursor: pointer; }
+.mc-overlay-box {
+    position: absolute; box-sizing: border-box; padding: 2.5% 4%; overflow: hidden; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: center; text-align: center;
+    font-size: calc(var(--size, 0.022) * 100cqw); line-height: 1.5; white-space: pre-line; color: #2b2620;
+}
+.mc-clock {
+    position: absolute; transform: translate(-50%, -50%); pointer-events: none; overflow: visible;
+    width: calc(var(--size, 0.08) * 200cqw); height: calc(var(--size, 0.08) * 200cqw);
+}
+.mc-clock-num { font: 600 19px/1 Georgia, "Times New Roman", serif; fill: #2b2620; text-anchor: middle; dominant-baseline: central; }
+.mc-clock-ghost { font: 600 40px/1 Georgia, "Times New Roman", serif; fill: #8a6a2a; opacity: 0.32; text-anchor: middle; dominant-baseline: central; }
+.mc-clock-hour, .mc-clock-min { stroke: #2b2620; stroke-linecap: round; }
+.mc-clock-hour { stroke-width: 7; }
+.mc-clock-min { stroke-width: 4; }
+.mc-clock-dot { fill: #2b2620; }
+.esc-part-cover { margin: -4px 0 12px; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 7; background: #111; }
+.esc-part-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
