@@ -387,13 +387,13 @@ const MysteryChat = (() => {
         const unseen = count - (seen.get(id) || 0);
         if (unseen > 0 && current !== id) tags.append(el('span', 'mc-badge', '새 말'));
         const npc = id === 'all' ? null : npcById(id);
-        const open = npc && playing() ? unasked(npc) : 0;
+        const open = npc && playing() && hints ? unasked(npc) : 0;
         if (open > 0) {
             const q = el('span', 'mc-badge is-ask', `질문 ${open}`);
             q.title = `아직 안 물은 질문 ${open}개`;
             tags.append(q);
         }
-        const changed = npc && playing() ? changedCount(npc) : 0;
+        const changed = npc && playing() && hints ? changedCount(npc) : 0;
         if (changed > 0) {
             const c = el('span', 'mc-badge is-changed', `새 답 ${changed}`);
             c.title = `다시 물으면 답이 달라질 질문 · 단서 ${changed}개`;
@@ -413,6 +413,18 @@ const MysteryChat = (() => {
     /** 이 인물에게 이미 물은 질문 · 보여 준 단서 (글로 맞춘다 — 기록에는 질문 글 · 단서 이름이 남는다) */
     const asked = (id, q) => talks(id).some((e) => e.kind === 'QUESTION' && e.prompt === q.text);
     const shown = (id, c) => talks(id).some((e) => e.kind === 'EVIDENCE' && e.prompt === c.name);
+
+    /**
+     * 도움 표시 (질문 N · 새 답, 새 질문을 앞으로): 누가 반응할지 스스로 추리하고 싶은 사람은 끈다. 브라우저에 기억 (판과 상관없이)
+     */
+    const HINTS_KEY = 'mc-hints';
+    let hints = (() => {
+        try {
+            return localStorage.getItem(HINTS_KEY) !== 'off';
+        } catch {
+            return true;
+        }
+    })();
 
     /** 다시 물으면 · 보여 주면 답이 달라질 질문 · 단서 수 (서버가 마지막에 들은 말과 비교) */
     const changedCount = (npc) => (npc.changedQuestionIds || []).length + (npc.changedClueIds || []).length;
@@ -463,11 +475,11 @@ const MysteryChat = (() => {
         if (!playing()) return;
         const qs = (npc.questionIds || []).map((id) => s.questions.find((q) => q.id === id)).filter(Boolean);
         // 답이 바뀐 질문 → 안 물은 질문 → 물은 질문(✓, 흐리게) 순서. 다시 물을 수는 늘 있다
-        const changedQs = new Set(npc.changedQuestionIds || []);
+        const changedQs = new Set(hints ? npc.changedQuestionIds || [] : []); // 도움 표시를 끄면 '새 답' 도 숨긴다
         const state = (q) => (changedQs.has(q.id) ? 'changed' : asked(npc.id, q) ? 'done' : 'new');
         const order = { changed: 0, new: 1, done: 2 };
         const label = { changed: (t) => `↻ ${t} · 새 답`, new: (t) => t, done: (t) => `✓ ${t}` };
-        $('mc-questions').replaceChildren(...[...qs].sort((x, y) => order[state(x)] - order[state(y)]).map((q) => {
+        $('mc-questions').replaceChildren(...(hints ? [...qs].sort((x, y) => order[state(x)] - order[state(y)]) : qs).map((q) => { // 도움 표시를 끄면 원래 순서 (새 질문을 앞으로 올리지 않는다)
             const st = state(q);
             const b = el('button', `btn btn-secondary btn-sm mc-question${st === 'done' ? ' is-asked' : st === 'changed' ? ' is-changed' : ''}`,
                 label[st](q.text));
@@ -478,7 +490,7 @@ const MysteryChat = (() => {
         $('mc-questions-empty').hidden = qs.length > 0;
         const sel = $('mc-show-clue');
         const keep = sel.value;
-        const changedCs = new Set(npc.changedClueIds || []);
+        const changedCs = new Set(hints ? npc.changedClueIds || [] : []);
         sel.replaceChildren(...s.clues.map((c) => option(c.id, changedCs.has(c.id) ? `↻ ${c.name} (새 답)`
             : shown(npc.id, c) ? `✓ ${c.name} (보여 줌)` : c.name)));
         if (keep && s.clues.some((c) => String(c.id) === keep)) sel.value = keep;
@@ -564,7 +576,25 @@ const MysteryChat = (() => {
         if (locked) parts.push(`아직 고를 수 없는 칸 ${locked}개 — 단서를 더 모아 보세요`);
         $('mc-accuse-state').textContent = parts.join(' · ');
         $('mc-accuse-btn').disabled = a.remainingToday <= 0 || locked > 0;
+        const tip = $('mc-accuse-hint');
+        tip.hidden = a.remainingToday > 0;
+        if (a.remainingToday <= 0) tip.textContent = exhaustedTip();
         renderSlots(a.slots);
+    }
+
+    /**
+     * 오늘 지목을 다 쓴 뒤의 귀띔: 어디를 더 볼지만 (아직 안 물은 질문 · 답이 바뀐 사람). 어느 칸이 틀렸는지는 알리지 않는다.
+     * 도움 표시를 꺼도 보인다 — 내일까지 막힌 사람에게 할 일을 남긴다
+     */
+    function exhaustedTip() {
+        const head = '오늘 지목은 다 썼어요. 내일(서울 시각 0시 뒤) 다시 낼 수 있어요.';
+        const open = s.npcs.filter((n) => unasked(n) > 0).map((n) => n.name);
+        const changed = s.npcs.filter((n) => changedCount(n) > 0).map((n) => n.name);
+        const parts = [];
+        if (open.length) parts.push(`아직 묻지 않은 질문이 있는 사람: ${open.join(' · ')}`);
+        if (changed.length) parts.push(`다시 물으면 답이 달라질 사람: ${changed.join(' · ')}`);
+        if (!parts.length) parts.push('물어볼 것은 다 물었어요. 수첩의 단서를 다른 사람에게 보여 주거나 두 단서를 맞대 보세요.');
+        return `${head} 그 사이 — ${parts.join(' / ')}`;
     }
 
     // 잠금이 풀린 칸만 교체해 다른 칸의 선택과 증거를 유지한다.
@@ -710,6 +740,17 @@ const MysteryChat = (() => {
         if (bound) return;
         bound = true;
         $('mc-clue-search').addEventListener('input', filterClues);
+        $('mc-hints').checked = hints;
+        $('mc-hints').addEventListener('change', (e) => {
+            hints = e.target.checked;
+            try {
+                localStorage.setItem(HINTS_KEY, hints ? 'on' : 'off');
+            } catch {
+                // 기억하지 못해도 이번 화면에는 반영한다
+            }
+            renderPeople();
+            renderTalk();
+        });
         $('mc-people').addEventListener('click', (e) => {
             const b = e.target.closest('[data-person]');
             if (!b) return;

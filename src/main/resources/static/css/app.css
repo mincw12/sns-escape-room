@@ -5214,3 +5214,8 @@ html:has(.mc-zoom[open]) { overflow: hidden; }
     .mc-clue-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mc-clue-pics .mc-figure:only-child { grid-column: 1 / -1; }
 }
+/* 도움 표시 끄기 · 지목을 다 쓴 뒤의 귀띔 */
+.mc-hints { display: flex; align-items: center; gap: 6px; margin: -4px 0 10px; font-size: 13px; color: var(--color-muted); cursor: pointer; white-space: nowrap; }
+.mc-hints input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--color-primary); }
+.mc-hints small { font-size: 12px; }
+.mc-accuse-hint { padding: 8px 10px; border-radius: var(--radius); background: var(--color-primary-soft); color: var(--color-text); line-height: 1.6; }

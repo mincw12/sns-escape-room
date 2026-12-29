@@ -258,6 +258,7 @@
             <div class="mc-grid">
                 <nav class="mys-panel mc-people" aria-labelledby="mc-people-title">
                     <h2 class="section-title" id="mc-people-title">대화 상대</h2>
+                    <label class="mc-hints"><input type="checkbox" id="mc-hints" checked> 도움 표시 <small>(질문 N · 새 답)</small></label>
                     <ul class="mc-people-list" id="mc-people"></ul>
                 </nav>
 
@@ -327,6 +328,7 @@
                     <section class="mc-accuse" id="mc-accuse" aria-labelledby="mc-accuse-title" hidden>
                         <h3 class="mys-sub" id="mc-accuse-title">최종 지목</h3>
                         <p class="hint" id="mc-accuse-state"></p>
+                        <p class="hint mc-accuse-hint" id="mc-accuse-hint" role="status" hidden></p>
                         <p class="hint" id="mc-accuse-memo" hidden></p>
                         <form id="mc-accuse-form" hidden>
                             <ol class="mc-slots" id="mc-slots"></ol>
