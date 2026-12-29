@@ -323,15 +323,23 @@ const MysteryChat = (() => {
         txt.append(el('b', '', name));
         if (role) txt.append(el('small', '', role));
         b.append(txt);
+        const tags = el('span', 'mc-person-tags'); // 표시는 이름 아래 한 줄 (좁은 칸에서 이름이 찌그러지지 않게)
         const unseen = count - (seen.get(id) || 0);
-        if (unseen > 0 && current !== id) b.append(el('span', 'mc-badge', '새 말'));
+        if (unseen > 0 && current !== id) tags.append(el('span', 'mc-badge', '새 말'));
         const npc = id === 'all' ? null : npcById(id);
         const open = npc && playing() ? unasked(npc) : 0;
         if (open > 0) {
             const q = el('span', 'mc-badge is-ask', `질문 ${open}`);
             q.title = `아직 안 물은 질문 ${open}개`;
-            b.append(q);
+            tags.append(q);
         }
+        const changed = npc && playing() ? changedCount(npc) : 0;
+        if (changed > 0) {
+            const c = el('span', 'mc-badge is-changed', `새 답 ${changed}`);
+            c.title = `다시 물으면 답이 달라질 질문 · 단서 ${changed}개`;
+            tags.append(c);
+        }
+        if (tags.childElementCount) txt.append(tags);
         li.append(b);
         return li;
     }
@@ -345,6 +353,9 @@ const MysteryChat = (() => {
     /** 이 인물에게 이미 물은 질문 · 보여 준 단서 (글로 맞춘다 — 기록에는 질문 글 · 단서 이름이 남는다) */
     const asked = (id, q) => talks(id).some((e) => e.kind === 'QUESTION' && e.prompt === q.text);
     const shown = (id, c) => talks(id).some((e) => e.kind === 'EVIDENCE' && e.prompt === c.name);
+
+    /** 다시 물으면 · 보여 주면 답이 달라질 질문 · 단서 수 (서버가 마지막에 들은 말과 비교) */
+    const changedCount = (npc) => (npc.changedQuestionIds || []).length + (npc.changedClueIds || []).length;
 
     /** 아직 안 물은 질문 수 — 새 질문이 열리면 늘어난다 (14명을 돌며 확인하지 않게) */
     function unasked(npc) {
@@ -391,10 +402,15 @@ const MysteryChat = (() => {
         ask.hidden = !playing();
         if (!playing()) return;
         const qs = (npc.questionIds || []).map((id) => s.questions.find((q) => q.id === id)).filter(Boolean);
-        // 안 물은 질문을 먼저, 물은 질문은 ✓ 와 흐리게 (다시 물을 수는 있다)
-        const done = (q) => asked(npc.id, q);
-        $('mc-questions').replaceChildren(...[...qs.filter((q) => !done(q)), ...qs.filter(done)].map((q) => {
-            const b = el('button', `btn btn-secondary btn-sm mc-question${done(q) ? ' is-asked' : ''}`, done(q) ? `✓ ${q.text}` : q.text);
+        // 답이 바뀐 질문 → 안 물은 질문 → 물은 질문(✓, 흐리게) 순서. 다시 물을 수는 늘 있다
+        const changedQs = new Set(npc.changedQuestionIds || []);
+        const state = (q) => (changedQs.has(q.id) ? 'changed' : asked(npc.id, q) ? 'done' : 'new');
+        const order = { changed: 0, new: 1, done: 2 };
+        const label = { changed: (t) => `↻ ${t} · 새 답`, new: (t) => t, done: (t) => `✓ ${t}` };
+        $('mc-questions').replaceChildren(...[...qs].sort((x, y) => order[state(x)] - order[state(y)]).map((q) => {
+            const st = state(q);
+            const b = el('button', `btn btn-secondary btn-sm mc-question${st === 'done' ? ' is-asked' : st === 'changed' ? ' is-changed' : ''}`,
+                label[st](q.text));
             b.type = 'button';
             b.dataset.question = String(q.id);
             return b;
@@ -402,7 +418,9 @@ const MysteryChat = (() => {
         $('mc-questions-empty').hidden = qs.length > 0;
         const sel = $('mc-show-clue');
         const keep = sel.value;
-        sel.replaceChildren(...s.clues.map((c) => option(c.id, shown(npc.id, c) ? `✓ ${c.name} (보여 줌)` : c.name)));
+        const changedCs = new Set(npc.changedClueIds || []);
+        sel.replaceChildren(...s.clues.map((c) => option(c.id, changedCs.has(c.id) ? `↻ ${c.name} (새 답)`
+            : shown(npc.id, c) ? `✓ ${c.name} (보여 줌)` : c.name)));
         if (keep && s.clues.some((c) => String(c.id) === keep)) sel.value = keep;
         $('mc-show-btn').disabled = s.clues.length === 0;
     }

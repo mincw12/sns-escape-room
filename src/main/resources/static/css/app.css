@@ -5108,7 +5108,7 @@ body.puzzle-page {
 .mc-jump a:hover, .mc-jump a:focus-visible { background: var(--color-bg); }
 #mc-people-title, #mc-talk-title, #mc-nb-title, #mc-compare, #mc-accuse { scroll-margin-top: 110px; }
 .mc-badge.is-ask { background: transparent; color: var(--color-primary); border: 1px solid currentColor; }
-.mc-badge + .mc-badge { margin-left: 4px; }
+
 .mc-question.is-asked { opacity: .62; }
 .mc-clue-search { width: 100%; margin: 0 0 4px; }
 #mc-clue-count { margin: 0 0 8px; }
@@ -5117,3 +5117,9 @@ body.puzzle-page {
 .mc-figure.is-nudged { animation: mc-nudge 2.4s ease-in-out 3; }
 @keyframes mc-nudge { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .mc-figure.is-nudged { animation: none; outline: 2px solid var(--color-primary); } }
+/* 답이 바뀐 질문 · 단서: 새 단서를 얻어 다시 물으면 다른 말이 나온다 */
+.mc-badge.is-changed { background: var(--color-primary); color: #fff; }
+.mc-question.is-changed { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.mc-person-text { flex: 1 1 auto; }
+.mc-person-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.mc-person-tags .mc-badge { margin-left: 0; }

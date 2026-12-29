@@ -410,6 +410,37 @@ public final class MysteryPlay {
      * 인물이 그 대상에 하는 말: 지금 단계 이하에서 열렸고 여는 조건(V28)을 채운 말 중 가장 늦게 열린 것.
      * 같으면 조건이 있는 말이 먼저 (처음 말 → 단서를 더 모은 뒤의 말), 그다음 나중에 넣은 말
      */
+    /**
+     * 이미 물은 질문 중 지금 물으면 마지막과 다른 말이 나오는 것 (1대1 대화 방식). 말 id 로 비교 — 기본 말은 0.
+     * 내용을 다시 넣어도 같은 자리의 말은 id 를 살리므로 (AdminMysteryService) 글만 고친 말은 바뀐 것으로 치지 않는다
+     */
+    private List<Long> changedQuestions(MysteryNpc npc, List<Long> askableIds, Set<Long> held) {
+        Map<Long, Long> last = lastLines(npc, EventKind.QUESTION, SessionEvent::getQuestionId);
+        return askableIds.stream().filter(last::containsKey)
+                .filter(q -> !lineId(line(npc, d -> q.equals(d.getQuestionId()), held)).equals(last.get(q)))
+                .toList();
+    }
+
+    /** 이미 보여 준 단서 중 지금 보여 주면 마지막과 다른 말이 나오는 것 (적은 말을 보여 준 것은 빼고) */
+    private List<Long> changedClues(MysteryNpc npc, Set<Long> held) {
+        Map<Long, Long> last = lastLines(npc, EventKind.EVIDENCE, SessionEvent::getClueId);
+        return last.keySet().stream().filter(held::contains)
+                .filter(c -> !lineId(line(npc, d -> c.equals(d.getClueId()), held)).equals(last.get(c)))
+                .toList();
+    }
+
+    /** 이 인물에게 한 행동(질문 · 보여 주기)마다 마지막에 들은 말 id (기본 말 = 0) */
+    private Map<Long, Long> lastLines(MysteryNpc npc, EventKind kind, Function<SessionEvent, Long> target) {
+        Map<Long, Long> last = new java.util.LinkedHashMap<>();
+        events.stream().filter(e -> e.getKind() == kind && npc.getId().equals(e.getNpcId()) && target.apply(e) != null)
+                .forEach(e -> last.put(target.apply(e), e.getDialogueId() == null ? 0L : e.getDialogueId()));
+        return last;
+    }
+
+    private static Long lineId(Optional<MysteryDialogue> said) {
+        return said.map(MysteryDialogue::getId).orElse(0L);
+    }
+
     private Optional<MysteryDialogue> line(MysteryNpc npc, Predicate<MysteryDialogue> target, Set<Long> held) {
         return content.dialogues().stream()
                 .filter(d -> npc.getId().equals(d.getNpcId()) && target.test(d) && d.getOpensAtStage() <= stage()
@@ -510,7 +541,10 @@ public final class MysteryPlay {
                 .map(q -> new MysteryQuestionResponse(q.getId(), q.getText(), List.copyOf(q.getKeywords())))
                 .toList();
         List<MysteryNpcResponse> npcs = content.npcs().stream()
-                .map(n -> new MysteryNpcResponse(n.getId(), n.getName(), n.getRole(), askable.getOrDefault(n.getId(), List.of())))
+                .map(n -> chat
+                        ? new MysteryNpcResponse(n.getId(), n.getName(), n.getRole(), askable.getOrDefault(n.getId(), List.of()),
+                                changedQuestions(n, askable.getOrDefault(n.getId(), List.of()), visible), changedClues(n, visible))
+                        : new MysteryNpcResponse(n.getId(), n.getName(), n.getRole(), List.of()))
                 .toList();
         return new MysterySessionResponse(session.getId(), c.getId(), c.getTitle(), c.introLines(), c.getReporterName(),
                 session.getStatus(), stage(), session.getElapsedMs(), stages(), npcs, questions, openLocations(),

@@ -118,12 +118,18 @@ data class MysteryStageResponse @JvmOverloads constructor(
 
 data class MysteryOptionResponse(val id: Long, val label: String)
 
-/** questionIds: 1대1 대화 방식에서 이 인물에게 지금 물을 수 있는 질문 (V28, 아니면 비움) */
+/**
+ * questionIds: 1대1 대화 방식에서 이 인물에게 지금 물을 수 있는 질문 (V28, 아니면 비움).
+ * changedQuestionIds · changedClueIds: 이미 물은 질문 · 보여 준 단서 중 지금 다시 하면 마지막과 다른 말이 나오는 것
+ * (새 단서를 얻어 답이 바뀜 — 무슨 말인지는 보내지 않는다)
+ */
 data class MysteryNpcResponse @JvmOverloads constructor(
     val id: Long,
     val name: String,
     val role: String?,
     val questionIds: List<Long> = emptyList(),
+    val changedQuestionIds: List<Long> = emptyList(),
+    val changedClueIds: List<Long> = emptyList(),
 )
 
 data class MysteryQuestionResponse(val id: Long, val text: String, val keywords: List<String>)

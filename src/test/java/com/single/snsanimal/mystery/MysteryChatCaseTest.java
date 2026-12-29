@@ -60,7 +60,8 @@ class MysteryChatCaseTest {
                 id(MysteryDialogue.toClue(40L, 2L, 1, "그 끈, 제 거예요.").giving(7L)
                         .requiring(List.of(Set.of(5L), Set.of(6L))), 64L),
                 id(MysteryDialogue.toQuestion(40L, 52L, 1, "기록을 보낼게요.", null).giving(6L), 65L),
-                id(MysteryDialogue.toQuestion(41L, 52L, 1, "집이요.", null), 66L));
+                id(MysteryDialogue.toQuestion(41L, 52L, 1, "집이요.", null), 66L),
+                id(MysteryDialogue.toQuestion(41L, 51L, 1, "사실은 녹음하러 나갔어요.", null).requiring(List.of(Set.of(4L))), 67L));
         MysteryStage s1 = id(MysteryStage.of(1L, 1, "최종 지목", "가져간 사람은?", false, 0, null).asSlot(1, 5L, 2), 10L);
         MysteryStage s2 = id(MysteryStage.of(1L, 1, "최종 지목", "그 사람이 거기 있었다는 증거는?", false, 1, null).asSlot(2, 5L, 2), 11L);
         MysteryStage s3 = id(MysteryStage.of(1L, 1, "최종 지목", "왜 그날이었나?", false, 1, null).asSlot(3, 5L, 2), 12L);
@@ -170,6 +171,28 @@ class MysteryChatCaseTest {
 
         assertError(() -> play.compare(3L, 3L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
         assertError(() -> play.compare(3L, 7L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE); // 갖지 않은 단서
+    }
+
+    @Test
+    void 이미_물은_질문과_보여_준_단서의_답이_바뀌면_알리고_다시_하면_지운다() {
+        saved(play.ask(41L, 51L)); // "집에 있었어요."
+        saved(play.show(40L, 2L, null)); // "그냥 사진이네요."
+        assertThat(npcView(41L).getChangedQuestionIds()).isEmpty();
+        assertThat(npcView(40L).getChangedClueIds()).isEmpty();
+
+        gatherUntilCompare(); // 녹음(4) · 시각 대조(5): 둘 다 다른 말이 열린다
+        assertThat(npcView(41L).getChangedQuestionIds()).containsExactly(51L);
+        assertThat(npcView(40L).getChangedClueIds()).containsExactly(2L);
+        assertThat(npcView(42L).getChangedQuestionIds()).isEmpty(); // 물은 질문의 말이 그대로면 아니다
+
+        assertThat(play.entry(saved(play.ask(41L, 51L))).getLine()).isEqualTo("사실은 녹음하러 나갔어요.");
+        assertThat(play.entry(saved(play.show(40L, 2L, null))).getLine()).isEqualTo("그 끈, 제 거예요.");
+        assertThat(npcView(41L).getChangedQuestionIds()).isEmpty();
+        assertThat(npcView(40L).getChangedClueIds()).isEmpty();
+    }
+
+    private com.single.snsanimal.mystery.dto.MysteryNpcResponse npcView(Long npcId) {
+        return play.view().getNpcs().stream().filter(n -> n.getId() == npcId).findFirst().orElseThrow();
     }
 
     @Test
