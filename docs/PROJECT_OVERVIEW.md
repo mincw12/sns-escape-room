@@ -1,6 +1,6 @@
 # 프로젝트 전체 정리 — 열세 시 (SNS 방탈출)
 
-> 2026-12-19 기준, 코드 · 문서 전체를 읽고 정리한 지도. 결정의 원본은 `PLAN.md`(기획) · `SCHEMA.md`(DB) 이고, 이 문서는 "어디에 무엇이 있는지" 를 한눈에 보려는 요약이다.
+> 2026-12-30 기준 (V34, 열세 시 2부까지), 코드 · 문서 전체를 읽고 정리한 지도. 클래스 · 흐름 단위의 구조는 `STRUCTURE.md`. 결정의 원본은 `PLAN.md`(기획) · `SCHEMA.md`(DB) 이고, 이 문서는 "어디에 무엇이 있는지" 를 한눈에 보려는 요약이다.
 > 정답 · 진상 · 퍼즐 내용은 저장소에 없다 (`story/` 는 gitignore, 실제 내용은 DB). 이 문서에도 넣지 않는다.
 
 ---
@@ -13,9 +13,9 @@
 | 항목 | 내용 |
 |---|---|
 | 형태 | 1인 개발 포트폴리오 (2026-11 ~), 배포 전 (AWS 배포는 마지막) |
-| 브랜치 | `feature/escape-room` (main 으로 아직 합치지 않음) |
+| 브랜치 | `feature/escape-room` (main 으로 아직 합치지 않음 — PR 준비 끝, `NEXT_STEPS.md`) |
 | 패키지 / DB 이름 | `com.single.snsanimal` / `snsanimal` — 처음 주제(동물 성향 SNS)의 흔적, 바꾸지 않기로 함 |
-| 규모 (대략) | Java 15,100줄 · Kotlin DTO 1,900줄 · 테스트 8,100줄(483개) · JS 7,600줄 · CSS 4,900줄 · 템플릿 1,800줄 · 마이그레이션 V1~V26 · 커밋 95개 |
+| 규모 (대략) | Java 18,100줄 · Kotlin DTO 2,200줄 · 테스트 9,100줄(526개) · JS 8,900줄 · CSS 5,600줄 · 템플릿 1,800줄 · 마이그레이션 V1~V34 · 커밋 120여 개 |
 
 ---
 
@@ -42,7 +42,7 @@
 
 | 테마 | 종류 | 엔진 패키지 | 구조 | 화면 |
 |---|---|---|---|---|
-| 열세 시 | ESCAPE | `stage` | 부(部) → 단계. 1부 7단계 (튜토리얼 · 바다거북 스프 · 방탈출 퍼즐 · 마무리), 3부작 계획 | `/room` |
+| 열세 시 | ESCAPE | `stage` (+ 2부는 `mystery`) | 부(部) → 단계. 1부 7단계 (튜토리얼 · 바다거북 스프 · 석판 · 마무리). 2부는 방 대신 **머더 미스터리 사건 하나**를 부에 잇는다 (1대1 대화 방식, 1부를 깨야 열림). 3부작 계획 | `/room` · 2부 `/mystery/{caseId}` |
 | 꺼진 등대 | MYSTERY | `mystery` | 사건 하나. 현장 보고 · 심문 · 수첩 · 단계별 추리 · 엔딩 여러 개 | `/mystery/{caseId}` |
 | 이름 없는 숫자 | PUZZLE | `puzzle` | 묶음 하나. 문양 퍼즐 4단계 | `/puzzle/{setId}` |
 
@@ -74,8 +74,8 @@
 | 방 종류 | 생기는 때 | 입장 조건 |
 |---|---|---|
 | STAGE 단계 방 | 방탈출 단계를 넣는 마이그레이션 | 튜토리얼을 깼고 그 단계에 들어간 적 있는 사람 |
-| PLAYING 함께 푸는 방 | 사건 · 퍼즐 묶음을 만들 때 자동 | 테마를 **시작한** 사람 |
-| REVIEW 후기 방 | 방탈출 부 · 사건 · 퍼즐 묶음을 만들 때 자동 | 테마(부)를 **끝낸** 사람 |
+| PLAYING 함께 푸는 방 | 사건 · 퍼즐 묶음 · 사건이 붙은 방탈출 부를 만들 때 자동 | 테마(또는 그 부의 사건)를 **시작한** 사람 |
+| REVIEW 후기 방 | 방탈출 부 · 사건 · 퍼즐 묶음을 만들 때 자동 | 테마(부)를 **끝낸** 사람 (사건 부 = 진실 엔딩) |
 | CUSTOM 관리자 방 | 관리자가 만듦 | 고름: 시작한 사람 / 끝낸 사람 / 튜토리얼을 깬 누구나 |
 
 - **입장 · 스포 규칙은 한 곳** — `BoardAccessPolicy`: `canEnter` · `hasStarted` · `hasFinished` · `knowsAnswer` · `writesSpoiler`. 방탈출 방과 '누구나' 방은 튜토리얼 전이면 막고, 머더 미스터리 · 퍼즐 방은 튜토리얼과 상관없다. 숨긴 방은 아무도 못 들어간다.
@@ -90,7 +90,13 @@
 - 규칙은 DB 를 모르는 순수 클래스 `MysteryPlay`. 판(`play_session`)과 행동 기록(`session_event`)만 저장하고 단서 · 대화 · 수첩은 기록으로 되살린다.
 - 서버는 정답을 먼저 보내지 않는다 — 행동마다 결과 한 줄 + 지금까지 얻은 것만.
 - 엔딩: 진실 / 증거 부족(같은 판에서 한 번 재도전) / 누명, 지목한 사람 전용 엔딩. 엔딩 모음 · 결과 공유 · '마지막 단계부터 다시'(진실을 본 사람만).
-- 사건 내용은 관리자가 JSON 으로 통째로 넣는다 (`CaseContentLoader`, 예시: `docs/mystery-content-example.json` — 가짜 내용).
+- 사건 내용은 관리자가 JSON 으로 통째로 넣는다 (예시: `docs/mystery-content-example.json` — 가짜 내용). 다시 넣어도 같은 `content_key` 의 행은 고쳐서 판 기록이 이어진다 (V27).
+- **1대1 대화 방식 (V28~V34, 열세 시 2부)**: 같은 엔진에 사건 내용에 있을 때만 켜지는 방식을 더했다 — 앞서 만든 사건(꺼진 등대)은 그대로 돈다. 예시: `docs/mystery-chat-content-example.json` (가짜).
+  - 인물마다 지금 물을 수 있는 질문만, 말에 조건(단서 묶음)과 주는 단서, 모두에게 보내는 질문, 의심 메모
+  - 수첩의 두 단서 맞대 보기 (새 단서 또는 추리 문구만), 칸 나눈 최종 지목 (칸마다 여는 단서 · 서울 날짜로 하루 횟수 · 틀리면 맞은 칸 수만)
+  - 진실 엔딩 뒤 그림의 숨은 자리로 여는 히든 문제, 답이 바뀐 질문 표시, 인물의 기본 말 여러 줄
+  - 사건 그림 (`mystery_image`): 표지 · 인물 · 단서 · 엔딩 · 히든. 그림에는 글자를 그리지 않고 화면이 글자 · 시계 · 그림 글자 · 누르는 자리를 겹친다. 그림은 그 판에서 지금 볼 수 있는 것만 받는다
+  - 방탈출 부에 붙이기 (`mystery_case.part_no`, `PartProgress`): 부의 진행 = 진실 엔딩, 부마다 함께 푸는 방 · 후기 방
 
 ### 4-4. 퍼즐 엔진 (`puzzle`, V22 · V23)
 - 묶음 내용(문양 SVG · 판 · 정답 · 수식)은 `puzzle_set.content` JSON 하나. 서버만 읽고, 화면에는 지금 단계의 판만 내려 준다. 숫자는 화면에 나오지 않는다.
@@ -118,13 +124,13 @@
 | `global` | config · entity · error · security | Security · JWT 필터 · CSP, 공통 시각 엔티티, `ErrorCode`(도메인_번호) · 전역 예외 처리, `Clock` 주입(서울 시간) |
 | `member` | 15 | 회원 · 가입 · 내 정보 · 탈퇴 · 제재 정책 · 테스트 계정 판별 |
 | `auth` | 16 | 로그인 · 재발급 · 로그아웃 · 이메일 인증 · 계정 찾기 · 로그인 시도 제한 |
-| `stage` | 47 | 열세 시 엔진: 방 · 정답 · 힌트 · 이미지 · 바다거북 스프(`TurtleSoupJudge` 인터페이스) · 대본 대화 · 보관함 · 7단계 시계 · 진행 이동 |
-| `escape` | 7 | 테마 · 부 · 방탈출 목록 |
-| `mystery` | 33 | 머더 미스터리 엔진 |
+| `stage` | 47 | 열세 시 엔진: 방 · 정답 · 힌트 · 이미지 · 바다거북 스프(`TurtleSoupJudge` 인터페이스) · 대본 대화 · 석판 · 보관함 · 7단계 시계 · 진행 이동 |
+| `escape` | 11 | 테마 · 부 · 방탈출 목록 · 표지 · 숨김 판단(`ThemeAccess`) · 부 진행(`PartProgress`) |
+| `mystery` | 41 | 머더 미스터리 엔진 (1대1 대화 방식 · 맞대 보기 · 칸 나눈 지목 · 히든 · 사건 그림 포함) |
 | `puzzle` | 14 | 퍼즐 엔진 |
 | `board` | 25 | 전체 게시판 · 채팅방 · 글 · 댓글(한 단계 답글) · 좋아요 · 조회수 · 스포 필터 · 접근 정책 |
 | `achievement` | 9 | 업적 · 칭호 |
-| `admin` | 29 | 통계 · 회원 · 제재 · 글 관리 · 방 콘텐츠 · 테마 · 사건 · 퍼즐 · 채팅방 관리 · 체험(그림자 계정) · 재확인 · 작업 기록 |
+| `admin` | 37 | 통계 · 회원 · 제재 · 글 관리 · 테마 · 콘텐츠(넣기 · 검사 · 내려받기 · 버전) · 사건 부 · 사건 그림 · 퍼즐 · 채팅방 관리 · 체험(그림자 계정) · 재확인 · 작업 기록 |
 | `devtools` | 2 | 로컬 전용: 테스트 계정을 원하는 단계로 옮기기 |
 | `web` | 1 | `PageController` — 화면 템플릿만 돌려줌 |
 
@@ -139,12 +145,12 @@ DTO 는 같은 이름의 Kotlin 패키지(`src/main/kotlin/.../dto`)에 data cla
 | `/login` · `/signup` · `/account/find-*` · `/account/withdraw` | login · signup · find-account · withdraw | 같은 이름 | 회원 |
 | `/` · `/board/{id}` | board · board-post | board.js · board-post.js · comment-thread.js | 전체 게시판 |
 | `/home` | home | home.js · achievements.js | 내 정보 · 업적 · 칭호 |
-| `/escape` | escape | escape.js · theme.js | 방탈출 목록 |
-| `/room` | room | room*.js · inventory.js · keywords.js · meta-clock.js · inscription.js · image-viewer.js | 열세 시 방 (스프 · 대화 · 보관함 · 시계) |
-| `/mystery/{id}` | mystery | mystery.js | 머더 미스터리 |
+| `/escape` | escape | escape.js · stages.js | 방탈출 목록 (사건 부는 사건 표지 · '사건 시작하기') |
+| `/room` | room | room*.js · inventory.js · keywords.js · meta-clock.js · inscription.js · image-viewer.js · stages.js | 열세 시 방 (스프 · 대화 · 석판 · 보관함 · 시계) |
+| `/mystery/{id}` | mystery | mystery.js → 1대1 대화 사건이면 mystery-chat.js (+ inscription.js) | 머더 미스터리 (꺼진 등대 · 열세 시 2부) |
 | `/puzzle/{id}` | puzzle | puzzle.js | 퍼즐 |
-| `/chat` | chat (+ fragments/feed) | chat.js · feed.js | 채팅방 (테마 탭 · 방 탭, 잠긴 테마는 🔒 + 여는 방법) |
-| `/admin` · `/admin/rooms` · `/admin/themes` | admin · admin-rooms · admin-themes | admin*.js | 관리자 (회원 · 글 · 기록 / 방 공개 · 콘텐츠 / 테마 · 사건 · 퍼즐 · 채팅방 관리 · 체험) |
+| `/chat` | chat (+ fragments/community · feed) | chat.js · community.js · feed.js | 채팅방 (테마 탭 · 방 탭, 잠긴 테마는 🔒 + 여는 방법) |
+| `/admin` · `/admin/themes` | admin · admin-themes | admin.js · admin-reauth.js · admin-themes.js · admin-images.js | 관리자 (회원 · 글 · 기록 / 테마마다 정보 · 콘텐츠 · 공개 · 채팅방 · 체험, 사건 부 · 사건 그림). 옛 `/admin/rooms` 는 `/admin/themes` 로 넘긴다 |
 
 - 공통: `fragments/layout.html`(머리 · 상단 메뉴 — 방탈출 | 게시판(튜토리얼 뒤) · 채팅방 | 계정), `api.js`(Access 토큰은 메모리에만, 401 이면 재발급), `nav.js`, `toast.js`.
 - 서버 값은 모두 `textContent` 로만 넣는다. 방탈출 화면만 검정 + 주홍 색, 들어올 때마다 어둡게 시작.
@@ -159,18 +165,18 @@ DTO 는 같은 이름의 Kotlin 패키지(`src/main/kotlin/.../dto`)에 data cla
 | 인증 | `POST /api/auth/{signup, login, logout, reissue, email-verifications(/verify), recovery/*}` · `GET /api/auth/recovery-questions` |
 | 회원 | `GET /api/members/me` · `check-{login-id,email,nickname}` · `POST /api/members/me/withdraw` |
 | 방탈출 | `GET /api/escape/themes` · `/api/rooms/current` (+ `answers` · `hints` · `questions` · `dialogue` · `images/{seq}`) · `/api/inventory` |
-| 머더 미스터리 | `/api/mystery/cases/{id}/{sessions, sessions/final, endings}` · `/api/mystery/sessions/{id}/{reports, questions, evidence, notes, deductions, retry, elapsed}` |
+| 머더 미스터리 | `/api/mystery/cases/{id}/{sessions, sessions/final, endings, cover}` · `/api/mystery/sessions/{id}/{reports, questions, evidence, notes, deductions, retry, elapsed}` · 1대1 대화: `…/{comparisons, memo, accusations, hidden, hidden/answers, images/{imageId}}` |
 | 퍼즐 | `POST /api/puzzles/{id}/{play, stages/1~3, equation/guesses, equation/next, ending}` |
 | 게시판 · 채팅방 | `/api/boards/all/posts` · `GET /api/chat-rooms` · `/api/chat-rooms/{id}/posts` · `/api/posts/{id}` (+ `like` · `comments`) · `DELETE /api/comments/{id}` |
 | 업적 | `GET /api/achievements` · `POST /api/achievements/new` · `PUT/DELETE /api/achievements/title` |
-| 관리자 | `stats` · `members` · `sanctions` · `posts` · `logs` · `withdrawn-members` · `stages/*`(콘텐츠 · 정답 · 스프 · 대본 · 이미지 · 보상 · 공개) · `themes/*` · `mystery/*` · `puzzle/*` · `chat-rooms` · `preview/*` · `reauth` |
+| 관리자 | `stats` · `members` · `sanctions` · `posts` · `logs` · `withdrawn-members` · `content/{stage\|mystery\|puzzle\|case}/{id}`(넣기 · `check` · `export` · `versions`) · `stages/{id}/images` · `themes/*`(정보 · 부 · 숨김 · 표지) · `mystery/*`(공개 · 부를 사건으로 · 사건 그림) · `puzzle/*` · `chat-rooms` · `preview/*` · `reauth` |
 | 개발용 | `/api/dev/rooms/*` (로컬만) |
 
 오류 응답은 `{code, message}` — 코드는 `COMMON_` · `AUTH_` · `MEMBER_` · `ROOM_` · `BOARD_` · `ADMIN_` · `MYSTERY_` · `PUZZLE_` 등 (`ErrorCode`). 전체 명세는 Swagger UI.
 
 ---
 
-## 8. DB 마이그레이션 흐름 (V1~V26)
+## 8. DB 마이그레이션 흐름 (V1~V34)
 
 | 범위 | 내용 |
 |---|---|
@@ -180,17 +186,21 @@ DTO 는 같은 이름의 Kotlin 패키지(`src/main/kotlin/.../dto`)에 data cla
 | V18~V21 | 머더 미스터리 (사건 · 판 · 행동 기록, 재도전, 후기 방, 시작 단계) |
 | V22~V23 | 퍼즐 (묶음 · 판 · 4단계 기록, 히든 엔딩 시도 칸) |
 | V24~V26 | 채팅방 표 · `post.room_id` 로 이전, 갈 곳 없는 튜토리얼 글 정리, 함께 푸는 방 · 관리자 방 · 숨김 |
+| V27 | 콘텐츠 관리 정리: 테마 숨김 · 표지 그림 · 콘텐츠 버전 · 머더 미스터리 표들의 `content_key` |
+| V28~V34 | 열세 시 2부: 1대1 대화 사건 (V28), 방탈출 부에 사건 (V29), 사건 그림 (V30), 사건 뮤즈어 그림 (V31), 표지 · 인물 그림 (V32), 문구만 주는 맞대 보기 (V33), 기본 말 여러 줄 (V34) |
 
-표마다 자세한 설명은 `SCHEMA.md`. 로컬 DB 를 맞추는 방법은 `LOCAL_DB_UPDATE.md`.
+빈 DB 에 V1~V34 를 처음부터 적용해 확인함 (2026-12-30). 표마다 자세한 설명은 `SCHEMA.md`. 로컬 DB 를 맞추는 방법은 `LOCAL_DB_UPDATE.md`.
 
 ---
 
 ## 9. 콘텐츠 넣는 방법
 
 - **원칙**: 정답 · 진상 · 대본 · 퍼즐 판은 저장소에 없다. 시드는 틀(부 · 단계 · 종류)만. 원고는 `story/`(gitignore), 실제 값은 DB.
-- 열세 시: 관리자 API `PUT /api/admin/stages/{id}/content` → `answers` → `images` → `turtle-soup` → `dialogue` … (README '방 콘텐츠 등록' 표), 공개는 `/admin/rooms`.
-- 머더 미스터리 · 퍼즐: `/admin/themes` 에서 JSON 통째로 넣기 → 검증 → 공개 토글. 공개 중에는 못 바꾸고, 바꾸면 그 테마의 판 기록이 지워진다.
-- 관리자 '체험': 관리자의 그림자 계정으로 실제와 똑같이 풀어 본다 (내 진행과 분리).
+- 세 테마 모두 관리자 화면 `/admin/themes` → 테마 고르기 → '콘텐츠' 탭에서 **JSON 통째로** (V27): 방탈출은 단계 하나, 머더 미스터리는 사건 하나, 사건이 붙은 부는 그 사건(대상 `case`), 퍼즐은 묶음 하나. API `/api/admin/content/{stage|mystery|puzzle|case}/{id}`.
+  - '검사만 하기'(넣어 본 뒤 되돌림), 넣기(저절로 준비 중 → '공개' 탭에서 공개), 버전 · 되돌리기, 내려받기(요청마다 비밀번호)
+  - 다시 넣어도 판 기록은 이어진다: 방탈출은 진행 그대로, 머더 미스터리는 같은 `content_key` 의 행을 고치고 사라진 key 를 가리키는 판만 처음부터, 퍼즐은 4단계의 지금 문제만 다시
+- 따로 올리는 그림: 방 이미지(단계를 고르면 나오는 이미지 칸), 사건 그림(사건 부의 '사건 그림'), 테마 표지('정보' 탭).
+- 관리자 '체험': 관리자의 그림자 계정으로 실제와 똑같이 풀어 본다 (내 진행과 분리, 준비 중 콘텐츠도).
 
 ---
 
@@ -204,18 +214,16 @@ DTO 는 같은 이름의 Kotlin 패키지(`src/main/kotlin/.../dto`)에 data cla
 
 ---
 
-## 11. 지금 상태와 남은 일 (2026-12-19)
+## 11. 지금 상태와 남은 일 (2026-12-30)
 
-**완료**: 회원 · 인증 · 관리자 · 1부 7단계 틀과 화면 · 전체 게시판 · 업적/칭호 · 방탈출 목록 · 머더 미스터리 엔진/화면 · 퍼즐 엔진/화면 · 테마별 채팅방(함께 푸는 방 · 관리자 방 포함).
+**완료**: 회원 · 인증 · 관리자 · 열세 시 1부 7단계 · 열세 시 2부(사건 · 그림 · 두 번의 플레이 리뷰 반영) · 전체 게시판 · 업적/칭호 · 방탈출 목록 · 머더 미스터리(꺼진 등대) · 퍼즐(히든 엔딩 포함) · 테마별 채팅방(함께 푸는 방 · 관리자 방) · 콘텐츠 관리(V27) · 테마 표지. 로컬 DB 에서 세 테마 모두 공개. `main` PR 준비 끝.
 
-**작업 폴더에만 있는 것** (커밋 전): V25 · V26 과 채팅방 테마 탭 · 함께 푸는 방 · 관리자 채팅방 관리, 퍼즐 히든 엔딩 화면 · 서비스 작업.
-
-**남은 일 / 미정**
-- 문서 맞추기: `README.md` 가 아직 '1부 채팅방' · '테스트 약 200개' 기준.
-- 두 번째 방탈출 테마를 만들 때 `stage.theme_id` 추가 (지금은 부 번호로 테마를 잇는다).
-- 바다거북 스프 AI 판정관(로컬 LLM, `TurtleSoupJudge` 구현체), AI 스포 검수 · 단계적 제재 · 이의 신청 (PLAN 7장) — 보류.
-- 1부 나머지 콘텐츠, 2부 · 3부, 테마 표지 그림 업로드.
-- AWS 배포 (prod 프로필: JWT 키 환경변수, Swagger 끔, 메일 발송).
+**남은 일 / 미정** — 자세한 목록은 `NEXT_STEPS.md`
+- 사람 눈으로 화면 확인 (`BROWSER_CHECK.md`), 2부 문구 확정 (검토표는 git 밖 `story/`)
+- `main` PR 만들기 → AWS 배포 (prod 프로필: `JWT_SECRET` · `MAIL_PASSWORD` 환경 변수, Swagger 끔), 운영 DB 로 콘텐츠 옮기는 절차
+- 열세 시 3부
+- 두 번째 방탈출 테마를 만들 때 `stage.theme_id` 추가 (지금은 부 번호로 테마를 잇는다)
+- 바다거북 스프 AI 판정관(로컬 LLM, `TurtleSoupJudge` 구현체), AI 스포 검수 · 단계적 제재 · 이의 신청 (PLAN 7장) — 보류
 
 ---
 
@@ -226,8 +234,11 @@ DTO 는 같은 이름의 Kotlin 패키지(`src/main/kotlin/.../dto`)에 data cla
 | `README.md` | 서비스 소개 · 핵심 구현 · 보안 · 실행 방법 |
 | `docs/PLAN.md` | 기획의 기준 문서 (결정 · 제안 · 진행 표) |
 | `docs/SCHEMA.md` | 마이그레이션별 표 설명 · 제약 |
-| `docs/BROWSER_CHECK.md` | 브라우저 확인 체크리스트 |
+| `docs/STRUCTURE.md` | 패키지 · 클래스 · 흐름 · 화면 구조, 새 기능을 넣을 때 건드릴 곳 |
+| `docs/NEXT_STEPS.md` | 다음 할 일 (확인 · 검토 · 배포 준비) |
+| `docs/BROWSER_CHECK.md` | 브라우저 확인 체크리스트와 결과 |
 | `docs/LOCAL_DB_UPDATE.md` | 로컬 DB 를 맞추는 방법 |
-| `docs/RESUME_NOTES.md` | 이력서용 정리 |
-| `docs/mystery-content-example.json` | 사건 JSON 형식 예시 (가짜) |
+| `docs/RESUME_NOTES.md` · `docs/RESUME_MATERIAL.md` | 이력서용 정리 · 자료 |
+| `docs/STUDY_QUIZ.md` | 코드 공부 문제 |
+| `docs/mystery-content-example.json` · `docs/mystery-chat-content-example.json` | 사건 JSON 형식 예시 (가짜) — 6-5 방식 · 1대1 대화 방식 |
 | `docs/archive/` | 주제 전환 전(A안) 기록 |
