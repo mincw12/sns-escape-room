@@ -73,7 +73,8 @@ class MysteryChatCaseTest {
                 id(MysteryEnding.of(1L, EndingKind.TRUE, null, "돌아온 화분", "관리인이 털어놓았다."), 70L),
                 id(MysteryEnding.of(1L, EndingKind.HIDDEN, null, "이름표", "화분에게도 이름이 있었다."), 71L));
         List<MysteryCombination> combinations = List.of(
-                id(MysteryCombination.of(1L, 4L, 3L, 5L, "두 시각이 똑같아요."), 80L));
+                id(MysteryCombination.of(1L, 4L, 3L, 5L, "두 시각이 똑같아요."), 80L),
+                id(MysteryCombination.of(1L, 2L, 3L, null, "받침대 모양이 영상 속과 같아요."), 81L)); // 단서 없이 문구만 (V33)
         content = new CaseContent(c, List.of(s3, s1, s2), options, evidence, npcs, clues, questions, dialogues, endings,
                 null, combinations);
         session = id(PlaySession.start(1L, 7L), 500L);
@@ -169,6 +170,36 @@ class MysteryChatCaseTest {
 
         assertError(() -> play.compare(3L, 3L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE);
         assertError(() -> play.compare(3L, 7L), ErrorCode.MYSTERY_TARGET_NOT_AVAILABLE); // 갖지 않은 단서
+    }
+
+    @Test
+    void 관련_있는_짝은_새_단서_없이_추리_문구만_준다() {
+        saved(play.ask(42L, 50L)); // 영상(3)
+        SessionEvent hint = saved(play.compare(3L, 2L));
+
+        assertThat(hint.getGainedClueId()).isNull();
+        assertThat(play.entry(hint).getLine()).isEqualTo("받침대 모양이 영상 속과 같아요.");
+        assertThat(play.entry(hint).getPlain()).isFalse();
+        assertThat(play.entry(hint).getCorrect()).isTrue();
+        assertThat(play.entry(hint).getGained()).isNull();
+    }
+
+    @Test
+    void 칸을_여는_단서를_얻기_전에는_그_칸의_보기를_보내지_않고_지목도_막는다() {
+        content.slots(1).get(2).asSlot(3, 7L, 2); // 셋째 칸은 끈 사진(7)을 얻어야 (V33)
+        gatherUntilCompare();
+
+        var slots = play.view().getAccusation().getSlots();
+        assertThat(slots).extracting("locked").containsExactly(false, false, true);
+        assertThat(slots.get(2).getOptions()).isEmpty();
+        assertThat(slots.get(2).getEvidenceCount()).isZero();
+        assertThat(slots.get(2).getQuestion()).isEqualTo("왜 그날이었나?");
+        assertError(() -> play.accuse(RIGHT, NOW), ErrorCode.MYSTERY_ACCUSATION_LOCKED);
+
+        saved(play.show(40L, 2L, null)); // 끈 사진(7)
+        assertThat(play.view().getAccusation().getSlots()).extracting("locked").containsOnly(false);
+        assertThat(play.view().getAccusation().getSlots().get(2).getOptions()).hasSize(2);
+        assertThat(saved(play.accuse(RIGHT, NOW)).getCorrect()).isTrue();
     }
 
     @Test

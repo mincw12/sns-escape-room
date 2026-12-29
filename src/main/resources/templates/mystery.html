@@ -244,6 +244,14 @@
             <div class="mys-intro" id="mc-intro" hidden></div>
             <div class="mc-files" id="mc-files" hidden></div>
 
+            <nav class="mc-jump" id="mc-jump" aria-label="바로 가기">
+                <a href="#mc-people-title">대화 상대</a>
+                <a href="#mc-talk-title">대화</a>
+                <a href="#mc-nb-title">수첩</a>
+                <a href="#mc-compare">맞대 보기</a>
+                <a href="#mc-accuse">지목</a>
+            </nav>
+
             <div class="mc-grid">
                 <nav class="mys-panel mc-people" aria-labelledby="mc-people-title">
                     <h2 class="section-title" id="mc-people-title">대화</h2>
@@ -269,6 +277,7 @@
                         <h2 class="board-title" id="mc-ending-title" tabindex="-1"></h2>
                         <div class="mc-ending-body" id="mc-ending-body"></div>
                         <div class="mc-scene" id="mc-ending-images"></div>
+                        <p class="hint mc-nudge" id="mc-ending-nudge" hidden>💡 엔딩 그림 속에도 눌러 볼 수 있는 곳이 있어요.</p>
                         <p class="mc-ending-links">
                             <a class="btn btn-secondary btn-sm" id="mc-review" hidden>후기 방</a>
                             <a class="btn-text" href="/escape">방탈출 목록으로</a>
@@ -295,6 +304,9 @@
 
                 <aside class="mys-panel mc-side" aria-labelledby="mc-nb-title">
                     <h2 class="section-title" id="mc-nb-title">수첩</h2>
+                    <label for="mc-clue-search" class="sr-only">수첩에서 찾기</label>
+                    <input type="search" class="mc-clue-search" id="mc-clue-search" placeholder="수첩에서 찾기 (이름 · 내용)" autocomplete="off">
+                    <p class="hint" id="mc-clue-count" aria-live="polite"></p>
                     <ul class="mc-clues" id="mc-clues"></ul>
                     <div class="mc-compare" id="mc-compare">
                         <h3 class="mys-sub">맞대 보기</h3>

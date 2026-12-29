@@ -296,16 +296,18 @@ public class AdminMysteryService implements ContentHandler {
             int slotNo = 0;
             for (SlotInput slot : slots) {
                 ++slotNo;
+                // 둘째 칸부터는 그 칸을 여는 단서 (V33, 없으면 지목과 함께 열림). 첫 칸은 지목 전체를 여는 단서
+                Long slotOpen = slotNo == 1 || slot.getOpenClue() == null ? (slotNo == 1 ? openClueId : null) : clueIds.get(slot.getOpenClue());
                 int evidenceCount = slot.getEvidenceCount() == null ? 0 : slot.getEvidenceCount();
                 boolean multiple = Boolean.TRUE.equals(slot.getMultiple());
                 MysteryStage stage = oldStages.remove(stageNo + ":" + slotNo);
                 if (stage == null) {
                     stage = stageRepository.save(MysteryStage.of(caseId, stageNo, s.getTitle().strip(), slot.getQuestion().strip(),
-                            multiple, evidenceCount, blankToNull(s.getSolvedLine())).asSlot(slotNo, openClueId, daily));
+                            multiple, evidenceCount, blankToNull(s.getSolvedLine())).asSlot(slotNo, slotOpen, daily));
                 } else {
                     stage.update(s.getTitle().strip(), slot.getQuestion().strip(), multiple, evidenceCount,
                             blankToNull(s.getSolvedLine()));
-                    stage.asSlot(slotNo, openClueId, daily);
+                    stage.asSlot(slotNo, slotOpen, daily);
                 }
                 int optionSeq = 0;
                 for (OptionInput o : list(slot.getOptions())) {
@@ -406,7 +408,7 @@ public class AdminMysteryService implements ContentHandler {
                 key -> stageEvidenceRepository.save(MysteryStageEvidence.of(stageId, clueIds.get(key)))));
         for (CombinationInput m : list(r.getCombinations())) {
             combinationRepository.save(MysteryCombination.of(caseId, clueIds.get(m.getA()), clueIds.get(m.getB()),
-                    clueIds.get(m.getResult()), m.getLine().strip()));
+                    blankToNull(m.getResult()) == null ? null : clueIds.get(m.getResult().strip()), m.getLine().strip()));
         }
         // 2부 방식 설정 (V28): 의심 메모를 여는 단서 · 히든 문제
         HiddenInput hidden = r.getHidden();
@@ -554,7 +556,9 @@ public class AdminMysteryService implements ContentHandler {
                         optionsOf.apply(s), evidenceOf.apply(s));
             }
             List<SlotInput> slots = rows.stream().map(slot -> new SlotInput(slot.getQuestion(), slot.isMultiple(),
-                    slot.getEvidenceCount(), optionsOf.apply(slot), evidenceOf.apply(slot))).toList();
+                    slot.getEvidenceCount(), optionsOf.apply(slot), evidenceOf.apply(slot),
+                    slot == s || slot.getOpenClueId() == null || slot.getOpenClueId().equals(s.getOpenClueId())
+                            ? null : clueKey.get(slot.getOpenClueId()))).toList();
             return new StageInput(s.getTitle(), s.getQuestion(), false, 0, s.getSolvedLine(), List.of(), List.of(),
                     slots, clueKey.get(s.getOpenClueId()), s.getDailyAttempts());
         }).toList();
@@ -588,7 +592,7 @@ public class AdminMysteryService implements ContentHandler {
                 c.hasHidden() ? new HiddenInput(c.getHiddenQuestion(), List.copyOf(c.getHiddenAnswers())) : null,
                 combinationRepository.findByCaseId(caseId).stream().sorted(java.util.Comparator.comparing(MysteryCombination::getId))
                         .map(m -> new CombinationInput(clueKey.get(m.getClueA()), clueKey.get(m.getClueB()),
-                                clueKey.get(m.getResultClueId()), m.getLine())).toList(),
+                                m.getResultClueId() == null ? null : clueKey.get(m.getResultClueId()), m.getLine())).toList(),
                 c.getIcons() == null ? null : List.of(contentJson.read(c.getIcons(), AdminMysteryContentRequest.IconInput[].class)));
     }
 
@@ -699,6 +703,12 @@ public class AdminMysteryService implements ContentHandler {
                 if (slotOptions.isEmpty() && need == 0) {
                     throw invalid(at + ": 고를 것이나 함께 낼 증거 중 하나는 있어야 합니다.");
                 }
+                if (slot.getOpenClue() != null) { // 칸을 여는 단서 (V33): 둘째 칸부터
+                    if (!accusation || j == 0) {
+                        throw invalid(at + ": 칸을 여는 단서(openClue)는 칸 나눈 지목의 둘째 칸부터 둘 수 있습니다 (첫 칸은 단계의 openClue).");
+                    }
+                    clueExists.accept(at + "(openClue)", slot.getOpenClue());
+                }
                 if (!slotOptions.isEmpty()) {
                     long correct = slotOptions.stream().filter(o -> Boolean.TRUE.equals(o.getCorrect())).count();
                     if (correct == 0 || (!Boolean.TRUE.equals(slot.getMultiple()) && correct != 1)) {
@@ -733,7 +743,7 @@ public class AdminMysteryService implements ContentHandler {
             if (m.getA().equals(m.getB())) {
                 throw invalid(where + ": 서로 다른 두 단서여야 합니다.");
             }
-            if (clues.get(m.getResult()) != ClueKind.GIVEN) {
+            if (blankToNull(m.getResult()) != null && clues.get(m.getResult().strip()) != ClueKind.GIVEN) {
                 throw invalid(where + ": result '" + m.getResult() + "' 는 GIVEN 단서여야 합니다.");
             }
             String pair = m.getA().compareTo(m.getB()) < 0 ? m.getA() + "+" + m.getB() : m.getB() + "+" + m.getA();

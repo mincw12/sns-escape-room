@@ -325,6 +325,13 @@ const MysteryChat = (() => {
         b.append(txt);
         const unseen = count - (seen.get(id) || 0);
         if (unseen > 0 && current !== id) b.append(el('span', 'mc-badge', '새 말'));
+        const npc = id === 'all' ? null : npcById(id);
+        const open = npc && playing() ? unasked(npc) : 0;
+        if (open > 0) {
+            const q = el('span', 'mc-badge is-ask', `질문 ${open}`);
+            q.title = `아직 안 물은 질문 ${open}개`;
+            b.append(q);
+        }
         li.append(b);
         return li;
     }
@@ -333,6 +340,16 @@ const MysteryChat = (() => {
     function talks(id) {
         const npc = npcById(id);
         return npc ? s.log.filter((e) => (e.kind === 'QUESTION' || e.kind === 'EVIDENCE') && e.speaker === npc.name) : [];
+    }
+
+    /** 이 인물에게 이미 물은 질문 · 보여 준 단서 (글로 맞춘다 — 기록에는 질문 글 · 단서 이름이 남는다) */
+    const asked = (id, q) => talks(id).some((e) => e.kind === 'QUESTION' && e.prompt === q.text);
+    const shown = (id, c) => talks(id).some((e) => e.kind === 'EVIDENCE' && e.prompt === c.name);
+
+    /** 아직 안 물은 질문 수 — 새 질문이 열리면 늘어난다 (14명을 돌며 확인하지 않게) */
+    function unasked(npc) {
+        return (npc.questionIds || []).map((qid) => s.questions.find((q) => q.id === qid))
+            .filter((q) => q && !asked(npc.id, q)).length;
     }
 
     function renderTalk() {
@@ -374,8 +391,10 @@ const MysteryChat = (() => {
         ask.hidden = !playing();
         if (!playing()) return;
         const qs = (npc.questionIds || []).map((id) => s.questions.find((q) => q.id === id)).filter(Boolean);
-        $('mc-questions').replaceChildren(...qs.map((q) => {
-            const b = el('button', 'btn btn-secondary btn-sm mc-question', q.text);
+        // 안 물은 질문을 먼저, 물은 질문은 ✓ 와 흐리게 (다시 물을 수는 있다)
+        const done = (q) => asked(npc.id, q);
+        $('mc-questions').replaceChildren(...[...qs.filter((q) => !done(q)), ...qs.filter(done)].map((q) => {
+            const b = el('button', `btn btn-secondary btn-sm mc-question${done(q) ? ' is-asked' : ''}`, done(q) ? `✓ ${q.text}` : q.text);
             b.type = 'button';
             b.dataset.question = String(q.id);
             return b;
@@ -383,7 +402,7 @@ const MysteryChat = (() => {
         $('mc-questions-empty').hidden = qs.length > 0;
         const sel = $('mc-show-clue');
         const keep = sel.value;
-        sel.replaceChildren(...s.clues.map((c) => option(c.id, c.name)));
+        sel.replaceChildren(...s.clues.map((c) => option(c.id, shown(npc.id, c) ? `✓ ${c.name} (보여 줌)` : c.name)));
         if (keep && s.clues.some((c) => String(c.id) === keep)) sel.value = keep;
         $('mc-show-btn').disabled = s.clues.length === 0;
     }
@@ -404,8 +423,23 @@ const MysteryChat = (() => {
                 pics.forEach((p) => row.append(figure(p, { small: true })));
                 li.append(row);
             }
+            li.dataset.find = `${c.name} ${c.body}`.toLowerCase();
             return li;
         }));
+        filterClues();
+    }
+
+    /** 수첩 찾기: 이름 · 내용에 낱말이 든 단서만 (띄어 쓴 낱말은 모두 들어 있어야) */
+    function filterClues() {
+        const words = ($('mc-clue-search').value || '').toLowerCase().split(/\s+/).filter(Boolean);
+        const items = [...$('mc-clues').children];
+        let shownCount = 0;
+        items.forEach((li) => {
+            const hit = words.every((w) => li.dataset.find.includes(w));
+            li.hidden = !hit;
+            if (hit) shownCount++;
+        });
+        $('mc-clue-count').textContent = words.length ? `${items.length}개 중 ${shownCount}개` : `단서 ${items.length}개`;
     }
 
     function renderCompare() {
@@ -449,13 +483,16 @@ const MysteryChat = (() => {
         if (last) parts.push(`지난 지목: ${last.total}칸 중 ${last.score}칸이 맞았어요`);
         $('mc-accuse-state').textContent = parts.join(' · ');
         $('mc-accuse-form').hidden = false;
-        $('mc-accuse-btn').disabled = a.remainingToday <= 0;
+        const locked = a.slots.filter((x) => x.locked).length;
+        if (locked) parts.push(`아직 고를 수 없는 칸 ${locked}개 — 단서를 더 모아 보세요`);
+        $('mc-accuse-state').textContent = parts.join(' · ');
+        $('mc-accuse-btn').disabled = a.remainingToday <= 0 || locked > 0;
         const form = $('mc-slots');
         if (form.dataset.built !== slotSignature(a)) buildSlots(a);
         else refreshEvidence();
     }
 
-    const slotSignature = (a) => a.slots.map((x) => `${x.question}:${x.options.length}:${x.evidenceCount}`).join('|');
+    const slotSignature = (a) => a.slots.map((x) => `${x.question}:${x.options.length}:${x.evidenceCount}:${x.locked ? 1 : 0}`).join('|');
 
     function buildSlots(a) {
         const list = $('mc-slots');
@@ -464,6 +501,10 @@ const MysteryChat = (() => {
             const li = el('li', 'mc-slot');
             const fs = el('fieldset');
             fs.append(el('legend', '', slot.question));
+            if (slot.locked) { // 이 칸을 여는 단서를 아직 못 얻음 (V33): 보기를 미리 보이지 않는다
+                li.classList.add('is-locked');
+                fs.append(el('p', 'hint', '🔒 아직 고를 수 없어요. 단서를 더 모으면 열려요.'));
+            }
             slot.options.forEach((o) => {
                 const label = el('label', 'mc-choice');
                 const input = el('input');
@@ -500,13 +541,36 @@ const MysteryChat = (() => {
         $('mc-ending-title').textContent = e.title || '사건을 마쳤어요';
         $('mc-ending-body').replaceChildren(storyLines((e.body || '').split(/\r?\n/)));
         const canOpen = !!(s.hidden && !s.hidden.opened);
-        $('mc-ending-images').replaceChildren(...images('ENDING').map((i) => figure(i, { hotspot: canOpen && hasHotspot(i) })));
+        const scenes = images('ENDING');
+        $('mc-ending-images').replaceChildren(...scenes.map((i) => figure(i, { hotspot: canOpen && hasHotspot(i) })));
+        hiddenNudge(canOpen && scenes.some(hasHotspot));
         const review = $('mc-review');
         review.hidden = !!document.body.dataset.mysteryApi; // 관리자 체험에서는 후기 방을 감춘다
         review.href = `/mystery/${caseId}/review`;
     }
 
     const hasHotspot = (i) => (i.overlays || []).some((o) => o.kind === 'HOTSPOT');
+
+    /**
+     * 히든 입구 귀띔: 엔딩을 본 지 3분이 지나도 숨은 자리를 안 눌렀으면 "그림을 눌러 볼 수 있다" 는 것만 알린다
+     * (어느 자리인지는 알리지 않는다 — 퍼즐의 3분 풀이 힌트와 같은 방식). 누르면 · 화면을 떠나면 끝
+     */
+    let nudgeTimer = null;
+    const NUDGE_MS = 3 * 60 * 1000;
+    function hiddenNudge(on) {
+        const hint = $('mc-ending-nudge');
+        if (!on) {
+            clearTimeout(nudgeTimer);
+            nudgeTimer = null;
+            hint.hidden = true;
+            return;
+        }
+        if (nudgeTimer || !hint.hidden) return;
+        nudgeTimer = setTimeout(() => {
+            hint.hidden = false;
+            document.querySelectorAll('#mc-ending-images .mc-figure.has-hotspot').forEach((f) => f.classList.add('is-nudged'));
+        }, NUDGE_MS);
+    }
 
     function renderHidden() {
         const h = s.hidden;
@@ -565,6 +629,7 @@ const MysteryChat = (() => {
     function bind() {
         if (bound) return;
         bound = true;
+        $('mc-clue-search').addEventListener('input', filterClues);
         $('mc-people').addEventListener('click', (e) => {
             const b = e.target.closest('[data-person]');
             if (!b) return;

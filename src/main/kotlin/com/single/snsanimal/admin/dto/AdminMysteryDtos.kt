@@ -72,7 +72,8 @@ data class AdminMysteryContentRequest(
     data class CombinationInput(
         @field:NotBlank val a: String?,
         @field:NotBlank val b: String?,
-        @field:NotBlank val result: String?,
+        /** 생기는 단서 key (GIVEN). 없으면 단서 없이 line 만 — 관련 있는 짝에 주는 짧은 추리 (V33) */
+        val result: String?,
         @field:NotBlank @field:Size(max = 500) val line: String?,
     )
 
@@ -149,12 +150,14 @@ data class AdminMysteryContentRequest(
     )
 
     /** 칸 하나: 보기(options, 없으면 증거만 내는 칸)와 함께 낼 증거 수 · 인정하는 단서 */
-    data class SlotInput(
+    data class SlotInput @JvmOverloads constructor(
         @field:NotBlank @field:Size(max = 200) val question: String?,
         val multiple: Boolean?,
         @field:Min(0) @field:Max(10) val evidenceCount: Int?,
         @field:Size(max = 20) @field:Valid val options: List<OptionInput>?,
         @field:Size(max = 50) val evidence: List<String>?,
+        /** 이 칸의 보기 · 증거를 여는 단서 (V33, 둘째 칸부터). 얻기 전에는 칸 질문만 보이고 지목을 낼 수 없다 */
+        val openClue: String? = null,
     )
 
     data class OptionInput(

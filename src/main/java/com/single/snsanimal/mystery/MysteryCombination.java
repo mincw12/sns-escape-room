@@ -33,7 +33,8 @@ public class MysteryCombination {
     @Column(name = "clue_b_id", nullable = false)
     private Long clueB;
 
-    @Column(name = "result_clue_id", nullable = false)
+    /** 맞대 보면 생기는 단서. null = 단서 없이 문구만 (V33, 관련 있는 짝의 짧은 추리) */
+    @Column(name = "result_clue_id")
     private Long resultClueId;
 
     @Column(nullable = false, length = 500)

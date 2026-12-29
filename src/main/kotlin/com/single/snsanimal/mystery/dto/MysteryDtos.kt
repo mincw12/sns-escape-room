@@ -102,7 +102,7 @@ data class MysteryHiddenResponse(
  * 추리 단계. 지난 단계와 지금 단계만 question · options 가 있다 (다음 단계는 제목만).
  * conclusion: 맞힌 단계의 결론 (맞힌 사람에게만)
  */
-data class MysteryStageResponse(
+data class MysteryStageResponse @JvmOverloads constructor(
     val stageNo: Int,
     val title: String,
     val solved: Boolean,
@@ -112,6 +112,8 @@ data class MysteryStageResponse(
     val evidenceCount: Int,
     val options: List<MysteryOptionResponse>,
     val conclusion: List<String>,
+    /** 칸 나눈 지목에서 이 칸을 여는 단서를 아직 못 얻음 (V33) — options 를 비우고, 지목을 낼 수 없다 */
+    val locked: Boolean = false,
 )
 
 data class MysteryOptionResponse(val id: Long, val label: String)

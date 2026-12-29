@@ -39,7 +39,8 @@
     { "npc": "neighbor", "question": "after", "line": "집이요." }
   ],
   "combinations": [
-    { "a": "video", "b": "voice", "result": "match", "line": "두 시각이 똑같아요." }
+    { "a": "video", "b": "voice", "result": "match", "line": "두 시각이 똑같아요." },
+    { "a": "photo", "b": "video", "line": "받침대 모양이 영상 속과 같아요. 같은 자리를 찍은 거예요." }
   ],
   "stages": [
     {
@@ -53,7 +54,7 @@
           { "key": "a-neighbor", "label": "이웃" }
         ] },
         { "question": "그 사람이 거기 있었다는 증거는?", "evidenceCount": 1, "evidence": ["strap"] },
-        { "question": "왜 그날이었나?", "evidenceCount": 1, "evidence": ["match", "record"], "options": [
+        { "question": "왜 그날이었나?", "evidenceCount": 1, "evidence": ["match", "record"], "openClue": "strap", "options": [
           { "key": "r-hide", "label": "들키지 않으려고", "correct": true },
           { "key": "r-sell", "label": "팔려고" }
         ] }

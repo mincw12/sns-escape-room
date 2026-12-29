@@ -5097,3 +5097,23 @@ body.puzzle-page {
 .mc-clock-dot { fill: #2b2620; }
 .esc-part-cover { margin: -4px 0 12px; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 7; max-height: 240px; width: 100%; background: #111; }
 .esc-part-cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; display: block; }
+
+/* 2부 플레이 리뷰 반영 (V33): 바로 가기 · 안 물은 질문 · 수첩 찾기 · 안 열린 지목 칸 · 히든 귀띔 */
+.mc-jump {
+    position: sticky; top: 58px; z-index: 5; display: flex; gap: 4px; overflow-x: auto;
+    margin: 0 0 12px; padding: 6px; border-radius: var(--radius);
+    background: var(--color-surface); border: 1px solid var(--color-border);
+}
+.mc-jump a { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--color-text); text-decoration: none; }
+.mc-jump a:hover, .mc-jump a:focus-visible { background: var(--color-bg); }
+#mc-people-title, #mc-talk-title, #mc-nb-title, #mc-compare, #mc-accuse { scroll-margin-top: 110px; }
+.mc-badge.is-ask { background: transparent; color: var(--color-primary); border: 1px solid currentColor; }
+.mc-badge + .mc-badge { margin-left: 4px; }
+.mc-question.is-asked { opacity: .62; }
+.mc-clue-search { width: 100%; margin: 0 0 4px; }
+#mc-clue-count { margin: 0 0 8px; }
+.mc-slot.is-locked legend { opacity: .7; }
+.mc-nudge { margin-top: 8px; }
+.mc-figure.is-nudged { animation: mc-nudge 2.4s ease-in-out 3; }
+@keyframes mc-nudge { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .mc-figure.is-nudged { animation: none; outline: 2px solid var(--color-primary); } }

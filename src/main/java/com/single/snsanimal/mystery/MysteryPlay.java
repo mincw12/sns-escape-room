@@ -197,6 +197,9 @@ public final class MysteryPlay {
             throw new BusinessException(ErrorCode.MYSTERY_ACCUSATION_LIMIT);
         }
         List<MysteryStage> slots = content.slots(head.getStageNo());
+        if (slots.stream().anyMatch(s -> slotLocked(s, held))) { // 아직 안 열린 칸이 있으면 (V33)
+            throw new BusinessException(ErrorCode.MYSTERY_ACCUSATION_LOCKED);
+        }
         if (answers == null || answers.size() != slots.size()) {
             throw new BusinessException(ErrorCode.MYSTERY_INVALID_DEDUCTION);
         }
@@ -585,6 +588,11 @@ public final class MysteryPlay {
                 memo.map(SessionEvent::getNpcId).orElse(null));
     }
 
+    /** 칸 나눈 지목의 칸이 아직 안 열렸는지 (V33): 그 칸을 여는 단서가 있는데 못 얻음. 첫 칸의 여는 단서는 지목 전체를 연다 */
+    private static boolean slotLocked(MysteryStage slot, Set<Long> held) {
+        return slot.getOpenClueId() != null && !held.contains(slot.getOpenClueId());
+    }
+
     private com.single.snsanimal.mystery.dto.MysteryAccusationResponse accusationView(Set<Long> held) {
         Optional<MysteryStage> head = content.accusation();
         if (head.isEmpty()) {
@@ -593,10 +601,13 @@ public final class MysteryPlay {
         MysteryStage h = head.get();
         boolean open = session.isPlaying() && (h.getOpenClueId() == null || held.contains(h.getOpenClueId()));
         List<MysteryStageResponse> slots = open ? content.slots(h.getStageNo()).stream()
-                .map(s -> new MysteryStageResponse(s.getStageNo(), s.getTitle(), false, s.getQuestion(), s.isMultiple(),
-                        s.getEvidenceCount(),
-                        content.options(s).stream().map(o -> new MysteryOptionResponse(o.getId(), o.getLabel())).toList(),
-                        List.of()))
+                .map(s -> slotLocked(s, held) // 안 열린 칸 (V33): 질문만 — 보기를 미리 보이면 답의 실마리가 된다
+                        ? new MysteryStageResponse(s.getStageNo(), s.getTitle(), false, s.getQuestion(), s.isMultiple(),
+                                0, List.of(), List.of(), true)
+                        : new MysteryStageResponse(s.getStageNo(), s.getTitle(), false, s.getQuestion(), s.isMultiple(),
+                                s.getEvidenceCount(),
+                                content.options(s).stream().map(o -> new MysteryOptionResponse(o.getId(), o.getLabel())).toList(),
+                                List.of()))
                 .toList() : List.of();
         int daily = h.getDailyAttempts();
         int remaining = today == null ? daily : (int) Math.max(0, daily - usedOn(today));
