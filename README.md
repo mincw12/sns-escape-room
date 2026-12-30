@@ -184,4 +184,3 @@ UPDATE member SET role = 'ADMIN' WHERE login_id = '<아이디>';
 | [docs/BROWSER_CHECK.md](docs/BROWSER_CHECK.md) | 기능 확인 목록과 결과 |
 | [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) | 다음 할 일 (확인 · 검토 · 배포 준비) |
 | [docs/LOCAL_DB_UPDATE.md](docs/LOCAL_DB_UPDATE.md) | 데이터를 지키면서 로컬 DB 를 새 스키마로 맞추는 방법 |
-| [docs/RESUME_NOTES.md](docs/RESUME_NOTES.md) | 작업 정리, 보안 설계, 면접 예상 질문 |

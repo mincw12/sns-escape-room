@@ -238,7 +238,6 @@ DTO 는 같은 이름의 Kotlin 패키지(`src/main/kotlin/.../dto`)에 data cla
 | `docs/NEXT_STEPS.md` | 다음 할 일 (확인 · 검토 · 배포 준비) |
 | `docs/BROWSER_CHECK.md` | 브라우저 확인 체크리스트와 결과 |
 | `docs/LOCAL_DB_UPDATE.md` | 로컬 DB 를 맞추는 방법 |
-| `docs/RESUME_NOTES.md` · `docs/RESUME_MATERIAL.md` | 이력서용 정리 · 자료 |
 | `docs/STUDY_QUIZ.md` | 코드 공부 문제 |
 | `docs/mystery-content-example.json` · `docs/mystery-chat-content-example.json` | 사건 JSON 형식 예시 (가짜) — 6-5 방식 · 1대1 대화 방식 |
 | `docs/archive/` | 주제 전환 전(A안) 기록 |
