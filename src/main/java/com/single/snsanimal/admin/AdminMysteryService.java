@@ -75,6 +75,7 @@ public class AdminMysteryService implements ContentHandler {
     private final com.single.snsanimal.mystery.MysteryCombinationRepository combinationRepository;
     private final JdbcTemplate jdbc;
     private final ChatRoomService chatRoomService;
+    private final com.single.snsanimal.board.SpoilerWords spoilerWords;
     private final ContentJson contentJson;
 
     // ---------------------------------------------------------------- 콘텐츠 처리기 (PLAN.md 6-7)
@@ -420,8 +421,15 @@ public class AdminMysteryService implements ContentHandler {
         List<AdminMysteryContentRequest.IconInput> icons = list(r.getIcons());
         caseRepository.findById(caseId).ifPresent(c -> c.updateIcons(icons.isEmpty() ? null : contentJson.write(icons.stream()
                 .map(i -> new AdminMysteryContentRequest.IconInput(i.getId().strip(), i.getSvg().strip())).toList())));
+        // 스포 필터 낱말 (V35): 사건의 (테마, 부) 낱말을 통째로
+        caseRepository.findById(caseId).ifPresent(c -> spoilerWords.replace(c.getThemeId(), partOf(c), r.getSpoilerWords()));
         stageRepository.flush(); // 같은 트랜잭션에서 이어 읽는 준비 정도(JDBC) 전에 DB 로
         return resetPlays;
+    }
+
+    /** 사건이 붙은 부 — 머더 미스터리 테마의 사건은 1 (채팅방의 partNo 와 같은 뜻) */
+    private static int partOf(MysteryCase c) {
+        return c.getPartNo() == null ? 1 : c.getPartNo();
     }
 
     /** 내용에서 사라진 행 id 들 (이것을 가리키는 판은 이어 할 수 없다) + 새 단계 수 */
@@ -596,7 +604,8 @@ public class AdminMysteryService implements ContentHandler {
                 combinationRepository.findByCaseId(caseId).stream().sorted(java.util.Comparator.comparing(MysteryCombination::getId))
                         .map(m -> new CombinationInput(clueKey.get(m.getClueA()), clueKey.get(m.getClueB()),
                                 m.getResultClueId() == null ? null : clueKey.get(m.getResultClueId()), m.getLine())).toList(),
-                c.getIcons() == null ? null : List.of(contentJson.read(c.getIcons(), AdminMysteryContentRequest.IconInput[].class)));
+                c.getIcons() == null ? null : List.of(contentJson.read(c.getIcons(), AdminMysteryContentRequest.IconInput[].class)),
+                spoilerWords.export(c.getThemeId(), partOf(c)));
     }
 
     /** 표에는 종류 칸이 없어서 되살린다: 수첩에 적어 생기는 단서는 STATEMENT, 1대1 대화 방식의 나머지는 GIVEN */
@@ -619,6 +628,7 @@ public class AdminMysteryService implements ContentHandler {
      * - 엔딩의 option 은 마지막 단계의 고를 것
      */
     void validate(AdminMysteryContentRequest r) {
+        com.single.snsanimal.board.SpoilerWords.clean(r.getSpoilerWords()); // 스포 필터 낱말 (V35)
         int stageCount = r.getStages().size();
         Set<String> npcs = keys("인물", r.getNpcs().stream().map(AdminMysteryContentRequest.NpcInput::getKey).toList());
         for (var n : r.getNpcs()) { // 기본 말 여러 줄 (V34): 한 칸에 줄바꿈으로 이어 두므로 한 줄 안에는 줄바꿈이 없어야

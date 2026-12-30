@@ -57,6 +57,8 @@ data class AdminMysteryContentRequest(
     @field:Schema(description = "이 사건에서 더 쓰는 뮤즈어 그림 (V31) — 저장소 /img/inscription-icons.svg 에 없는 것. svg = 64×64 도형만 (path · circle · ellipse · line · polyline · polygon · rect), 색은 fill · stroke 에 #RGB(A) · none")
     @field:Size(max = 20) @field:Valid
     val icons: List<IconInput>? = null,
+    @field:Schema(description = "스포 필터 낱말 (V35): 전체 게시판 · 함께 푸는 방 · 관리자 방에서 아직 안 끝낸 사람의 글에 건다. 낱말마다 2~50자, 50개까지", example = "[\"예시 낱말\"]")
+    val spoilerWords: List<String>? = null,
 ) {
     data class HiddenInput(
         @field:NotBlank @field:Size(max = 500) val question: String?,

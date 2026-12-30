@@ -1,6 +1,6 @@
 # 프로젝트 구조 — 열세 시 (SNS 방탈출)
 
-> 2026-12-30 기준 (Flyway V34, 테스트 526개). 열세 시 2부(방탈출 부에 머더 미스터리 사건을 잇기, V28~V34)까지의 구조입니다.
+> 2026-12-31 기준 (Flyway V35, 테스트 537개). 열세 시 2부(방탈출 부에 머더 미스터리 사건을 잇기, V28~V34)까지의 구조입니다.
 > 기능 설명은 [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md), 표 정의는 [SCHEMA.md](SCHEMA.md), 계획과 결정은 [PLAN.md](PLAN.md)를 보세요.
 > 이 문서는 "어디에 무엇이 있고, 무엇이 무엇을 부르는가"만 다룹니다.
 
@@ -23,7 +23,7 @@ Controller (패키지별, 얇게)  →  Service (규칙 · 트랜잭션)  →  R
    │                                │
    │                                └─ ApplicationEvent → AchievementEventListener (업적)
    ▼
-DTO (Kotlin data class, 패키지/dto)       MySQL 8.4 (Flyway V1~V34, ddl validate)
+DTO (Kotlin data class, 패키지/dto)       MySQL 8.4 (Flyway V1~V35, ddl validate)
 ```
 
 | 층 | 위치 | 규칙 |
@@ -241,7 +241,7 @@ RoomService / MysteryService / BoardService …
 
 ---
 
-## 5. DB (Flyway V1~V34)
+## 5. DB (Flyway V1~V35)
 
 | 묶음 | 버전 | 주요 표 |
 |---|---|---|
@@ -255,13 +255,14 @@ RoomService / MysteryService / BoardService …
 | 채팅방 | V24~V26 | `chat_room`(kind · access · hidden · slot 유니크), `post.room_id` |
 | 콘텐츠 관리 | V27 | `theme.hidden`, `theme_cover`, `content_version`, 미스터리 표들의 `content_key` |
 | 열세 시 2부 | V28~V34 | V28 1대1 대화 사건 (대사 조건 · 주는 단서 · 맞대 보기 · 칸 나눈 지목 · 히든 문제), V29 방탈출 부에 사건 (`mystery_case.part_no`), V30 사건 그림 `mystery_image`, V31 사건 뮤즈어 그림, V32 표지 · 인물 그림, V33 문구만 주는 맞대 보기, V34 기본 말 여러 줄 |
+| 스포 필터 낱말 | V35 | `spoiler_word` (테마, 부, 낱말) — 사건 · 퍼즐 내용의 `spoilerWords`, 전체 게시판 · 함께 푸는 방 · 관리자 방 필터 |
 
 - 빈 DB 에 V1~V34 를 처음부터 적용해 확인함 (2026-12-30).
 - 주의: MySQL DDL은 트랜잭션이 안 된다. 마이그레이션이 중간에 실패하면 이미 바뀐 부분을 손으로 되돌린 뒤 `flyway_schema_history` 행을 지우고 다시 돌려야 한다 (V26 에서 겪음). 외래키가 쓰는 인덱스를 지울 때는 새 인덱스를 먼저 만든다.
 
 ---
 
-## 6. 테스트 (`src/test`, 526개)
+## 6. 테스트 (`src/test`, 537개)
 
 | 종류 | 예 | 방식 |
 |---|---|---|

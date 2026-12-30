@@ -103,6 +103,14 @@ public class Post extends BaseTimeEntity {
         this.editedAt = now;
     }
 
+    /**
+     * 스포글로 올린다 (스포글을 일반 글로 내리지는 않는다): 작성자가 '스포 포함' 을 켰거나,
+     * 끝내기 전에 쓴 글을 끝낸 뒤에 고칠 때 (단계 방이 아닌 채팅방 — 단계 방은 깨는 순간 그 글이 숨겨진다)
+     */
+    public void markSpoiler() {
+        this.spoiler = true;
+    }
+
     public void delete(LocalDateTime now) {
         this.deletedAt = now;
     }

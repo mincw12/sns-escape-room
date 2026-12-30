@@ -1237,6 +1237,29 @@ textarea:focus {
     margin-top: 8px;
 }
 
+.composer-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.composer-spoiler {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.composer-spoiler input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--color-spoiler);
+}
+
 .char-count {
     font-size: 13px;
     color: var(--color-muted);

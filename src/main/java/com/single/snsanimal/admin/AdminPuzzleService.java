@@ -37,11 +37,13 @@ public class AdminPuzzleService implements ContentHandler {
     private final JdbcTemplate jdbc;
     private final ChatRoomService chatRoomService;
     private final ContentJson contentJson;
+    private final com.single.snsanimal.board.SpoilerWords spoilerWords;
 
     @Transactional
     public AdminPuzzleContentResponse replace(Long themeId, PuzzleContent content) {
         themeId(themeId);
         PuzzleContentValidator.validate(content);
+        com.single.snsanimal.board.SpoilerWords.clean(content.getSpoilerWords()); // 스포 필터 낱말 (V35)
         String json = contentReader.write(content);
         String title = content.getTitle().strip();
 
@@ -55,6 +57,7 @@ public class AdminPuzzleService implements ContentHandler {
             deletedPlays = clearCurrentRounds(set.getId());
             set.replaceContent(title, json);
         }
+        spoilerWords.replace(themeId, 1, content.getSpoilerWords()); // 퍼즐 테마의 방은 부 1
         setRepository.flush();
         return new AdminPuzzleContentResponse(readiness(List.of(themeId)).get(themeId), deletedPlays);
     }

@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -69,6 +70,7 @@ class BoardServiceTest {
     @Mock com.single.snsanimal.escape.ThemeAccess themeAccess;
     @Mock BoardViewAssembler assembler;
     @Mock StageAnswerRepository stageAnswerRepository;
+    @Mock SpoilerWordRepository spoilerWordRepository;
     @Mock MemberSanctionRepository memberSanctionRepository;
 
     BoardService boardService;
@@ -78,7 +80,7 @@ class BoardServiceTest {
         Clock clock = Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL);
         boardService = new BoardService(postRepository, postLikeRepository, postViewRepository, memberRepository,
                 new BoardAccessPolicy(stageProgressRepository, playSessionRepository, mysteryCaseRepository, chatRoomRepository, themeAccess),
-                new SpoilerRuleFilter(stageAnswerRepository), new SanctionPolicy(memberSanctionRepository, clock),
+                new SpoilerRuleFilter(stageAnswerRepository, spoilerWordRepository), new SanctionPolicy(memberSanctionRepository, clock),
                 assembler, clock, events);
         // 기본: 나와 OTHER 모두 1단계를 깼고, ROOM 단계를 진행 중이다. 그 밖의 (회원, 단계) 는 들어간 적 없다
         lenient().when(stageProgressRepository.hasClearedTutorial(anyLong())).thenReturn(true);
@@ -551,5 +553,111 @@ class BoardServiceTest {
         boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, "안녕");
 
         verify(events).publishEvent(new PostWrittenEvent(ME, NOW));
+    }
+
+    // ---------- 스포 필터 낱말 (V35) · 스포 포함 (PLAN.md 6-2) ----------
+
+    @Test
+    void 전체_게시판은_사건_퍼즐의_스포_필터_낱말로도_막는다() {
+        given(spoilerWordRepository.findAllWords()).willReturn(List.of("예시낱말"));
+
+        assertError(() -> boardService.write(ME, BoardRef.all(), "제목", "범인은 예시 낱말"), ErrorCode.SPOILER_BLOCKED);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void 함께_푸는_방은_아직_못_끝낸_사람의_글에_그_부의_낱말을_건다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        given(spoilerWordRepository.findWords(ChatRooms.PUZZLE_THEME, 1)).willReturn(List.of("예시낱말"));
+
+        assertError(() -> boardService.write(ME, BoardRef.of(ChatRooms.playing(ChatRooms.PUZZLE_THEME)), null, "예시낱말 맞죠?"),
+                ErrorCode.SPOILER_BLOCKED);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void 함께_푸는_방에서_끝낸_사람의_글은_낱말을_걸지_않고_스포글이다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        given(chatRoomRepository.hasClearedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        lenient().when(spoilerWordRepository.findWords(ChatRooms.PUZZLE_THEME, 1)).thenReturn(List.of("예시낱말"));
+
+        boardService.write(ME, BoardRef.of(ChatRooms.playing(ChatRooms.PUZZLE_THEME)), null, "예시낱말 였어요");
+
+        assertThat(savedPost().isSpoiler()).isTrue();
+    }
+
+    @Test
+    void 관리자_방은_테마의_모든_낱말과_단계_정답을_건다() {
+        given(spoilerWordRepository.findThemeWords(ChatRooms.ESCAPE_THEME)).willReturn(List.of("둘째낱말"));
+        given(stageAnswerRepository.findAnswersByTheme(ChatRooms.ESCAPE_THEME, null)).willReturn(List.of("등불"));
+        ChatRoom anyone = ChatRooms.custom(ChatRooms.ESCAPE_THEME, ChatRoomAccess.ANYONE, 1);
+
+        assertError(() -> boardService.write(ME, BoardRef.of(anyone), null, "둘째 낱말"), ErrorCode.SPOILER_BLOCKED);
+        assertError(() -> boardService.write(ME, BoardRef.of(anyone), null, "등불이었어"), ErrorCode.SPOILER_BLOCKED);
+    }
+
+    @Test
+    void 후기_방은_낱말을_걸지_않는다() {
+        given(chatRoomRepository.hasClearedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+
+        boardService.write(ME, BoardRef.of(ChatRooms.puzzleReview()), null, "예시낱말 였네요");
+
+        verify(spoilerWordRepository, never()).findWords(anyLong(), anyInt());
+    }
+
+    @Test
+    void 스포_포함을_켜면_끝내기_전이라도_스포글로_저장하고_필터를_걸지_않는다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        lenient().when(spoilerWordRepository.findWords(ChatRooms.PUZZLE_THEME, 1)).thenReturn(List.of("예시낱말"));
+
+        boardService.write(ME, BoardRef.of(ChatRooms.playing(ChatRooms.PUZZLE_THEME)), null, "예시낱말 같아요", true);
+
+        assertThat(savedPost().isSpoiler()).isTrue();
+    }
+
+    @Test
+    void 단계_방에서도_스포_포함을_켜면_스포글이다() {
+        lenient().when(stageAnswerRepository.findAnswersByStageId(ROOM)).thenReturn(List.of("등불"));
+
+        boardService.write(ME, BoardRef.of(ChatRooms.stage(ROOM)), null, "등불 아닐까", true);
+
+        assertThat(savedPost().isSpoiler()).isTrue();
+    }
+
+    @Test
+    void 전체_게시판은_스포_포함을_무시하고_필터를_건다() {
+        given(stageAnswerRepository.findAllAnswers()).willReturn(List.of("등불"));
+
+        assertError(() -> boardService.write(ME, BoardRef.all(), "제목", "등불", true), ErrorCode.SPOILER_BLOCKED);
+    }
+
+    @Test
+    void 끝내기_전에_쓴_글을_끝낸_뒤에_고치면_스포글로_올린다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        given(chatRoomRepository.hasClearedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        lenient().when(spoilerWordRepository.findWords(ChatRooms.PUZZLE_THEME, 1)).thenReturn(List.of("예시낱말"));
+        Post mine = Post.writeToRoom(ChatRooms.playing(ChatRooms.PUZZLE_THEME), member(ME), "어렵네요", false);
+        ReflectionTestUtils.setField(mine, "id", 10L);
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(mine));
+
+        boardService.edit(ME, 10L, null, "답은 예시낱말");
+
+        assertThat(mine.isSpoiler()).isTrue();
+        assertThat(mine.getContent()).isEqualTo("답은 예시낱말");
+    }
+
+    @Test
+    void 아직_못_끝낸_사람이_고칠_때는_낱말을_걸고_스포_포함을_켜면_스포글로_올린다() {
+        given(chatRoomRepository.hasStartedPuzzle(ME, ChatRooms.PUZZLE_THEME)).willReturn(true);
+        given(spoilerWordRepository.findWords(ChatRooms.PUZZLE_THEME, 1)).willReturn(List.of("예시낱말"));
+        Post mine = Post.writeToRoom(ChatRooms.playing(ChatRooms.PUZZLE_THEME), member(ME), "어렵네요", false);
+        ReflectionTestUtils.setField(mine, "id", 10L);
+        given(postRepository.findActiveById(10L)).willReturn(Optional.of(mine));
+
+        assertError(() -> boardService.edit(ME, 10L, null, "예시낱말 인가"), ErrorCode.SPOILER_BLOCKED);
+        assertThat(mine.isSpoiler()).isFalse();
+
+        boardService.edit(ME, 10L, null, "예시낱말 인가", true);
+        assertThat(mine.isSpoiler()).isTrue();
     }
 }

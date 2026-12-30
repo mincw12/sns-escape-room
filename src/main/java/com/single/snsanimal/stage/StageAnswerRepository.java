@@ -39,6 +39,13 @@ public interface StageAnswerRepository extends JpaRepository<StageAnswer, Long> 
     @Query("select distinct sa.answer from StageAnswer sa where sa.blankNo = 0")
     List<String> findAllAnswers();
 
+    /** 테마의 단계 방들의 모든 표기 (함께 푸는 방 · 관리자 방 스포 필터용). partNo = null 이면 테마의 모든 부 */
+    @Query("""
+            select distinct sa.answer from StageAnswer sa, ChatRoom r
+            where r.stage = sa.stage and r.theme.id = :themeId and (:partNo is null or r.partNo = :partNo) and sa.blankNo = 0
+            """)
+    List<String> findAnswersByTheme(@Param("themeId") Long themeId, @Param("partNo") Integer partNo);
+
     /** 관리자 등록 시 중복 확인 (DB UNIQUE 와 같은 정렬 규칙으로 비교). 빈칸 표현은 따로 관리한다 */
     @Query("""
             select count(sa) > 0 from StageAnswer sa

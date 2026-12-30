@@ -93,6 +93,8 @@ data class PostRequest(
     @field:NotBlank(message = "내용을 입력해주세요.")
     @field:Size(max = 500, message = "글은 500자까지 쓸 수 있어요.")
     val content: String?,
+    @field:Schema(description = "스포 포함: 채팅방 글을 끝내기 전이라도 스포글로 (아직 모르는 사람에게 가린다). 고칠 때 켜면 스포글로 올리고, 끌 수는 없다. 전체 게시판은 무시")
+    val spoiler: Boolean? = null,
 )
 
 data class CommentResponse(

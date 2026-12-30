@@ -77,7 +77,8 @@ public class BoardController {
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse writeToRoom(@AuthenticationPrincipal AuthMember me, @PathVariable Long roomId,
                                     @Valid @RequestBody PostRequest request) {
-        return boardService.write(me.memberId(), BoardRef.of(chatRoomService.getRoom(roomId)), null, request.getContent());
+        return boardService.write(me.memberId(), BoardRef.of(chatRoomService.getRoom(roomId)), null, request.getContent(),
+                Boolean.TRUE.equals(request.getSpoiler()));
     }
 
     // ---------- 전체 게시판 ----------
@@ -115,7 +116,7 @@ public class BoardController {
     @PatchMapping("/posts/{postId}")
     public PostResponse edit(@AuthenticationPrincipal AuthMember me, @PathVariable Long postId,
                              @Valid @RequestBody PostRequest request) {
-        return boardService.edit(me.memberId(), postId, request.getTitle(), request.getContent());
+        return boardService.edit(me.memberId(), postId, request.getTitle(), request.getContent(), Boolean.TRUE.equals(request.getSpoiler()));
     }
 
     @Operation(summary = "글 삭제", description = "작성자 본인 또는 관리자")

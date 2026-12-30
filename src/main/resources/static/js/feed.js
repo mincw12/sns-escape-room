@@ -309,11 +309,13 @@ const Feed = (() => {
         if (!content) return;
         $('composer-submit').disabled = true;
         try {
-            const post = await Api.post(`${state.base}/posts`, { content });
+            const spoiler = $('composer-spoiler').checked;
+            const post = await Api.post(`${state.base}/posts`, { content, spoiler });
             if (typeof Achievements !== 'undefined') Achievements.check();
             $('feed').prepend(renderPost(post));
             $('feed-empty').hidden = true;
             composerText.value = '';
+            $('composer-spoiler').checked = false;
             $('composer-count').textContent = '0 / 500';
             showError('');
         } catch (e) {

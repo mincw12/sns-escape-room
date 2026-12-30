@@ -234,9 +234,26 @@ class AdminMysteryServiceDbTest {
         assertThat(again.getDeletedPlays()).isZero();
         assertThat(mysteryAdmin.export(themeId)).isEqualTo(exported);
         assertThat(exported).contains("\"chatMode\"", "\"slots\"", "\"requires\"", "\"broadcastClue\"", "\"combinations\"",
-                "\"GIVEN\"", "\"HIDDEN\"", "\"icons\"");
+                "\"GIVEN\"", "\"HIDDEN\"", "\"icons\"", "\"spoilerWords\"");
         assertThat(mysteryService.session(sandbox, s.getSessionId()).getIcons()).extracting("id").containsExactly("pot");
         assertThat(mysteryService.session(sandbox, s.getSessionId()).getClues()).extracting("name").contains("영상");
+    }
+
+    @Autowired com.single.snsanimal.board.SpoilerWordRepository spoilerWordRepository;
+    @Autowired com.single.snsanimal.board.SpoilerRuleFilter spoilerRuleFilter;
+
+    @Test
+    void 스포_필터_낱말은_사건의_테마에_들어가_전체_게시판을_거르고_다시_넣으면_통째로_바뀐다() throws IOException {
+        Long themeId = newMysteryTheme();
+        mysteryAdmin.replace(themeId, chatExample());
+
+        assertThat(spoilerWordRepository.findWords(themeId, 1)).containsExactly("초록이", "들키지 않으려고");
+        assertThatThrownBy(() -> spoilerRuleFilter.assertNoAllBoardSpoiler("이름이 초 록 이 래요"))
+                .isInstanceOf(com.single.snsanimal.global.error.BusinessException.class);
+
+        mysteryAdmin.replace(themeId, example()); // 낱말이 없는 내용
+        assertThat(spoilerWordRepository.findWords(themeId, 1)).isEmpty();
+        assertThat(JSON.readValue(mysteryAdmin.export(themeId), AdminMysteryContentRequest.class).getSpoilerWords()).isNull();
     }
 
     // ---------------------------------------------------------------- 방탈출 테마의 부에 붙은 사건 (V29, 열세 시 2부)

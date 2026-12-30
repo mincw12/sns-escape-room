@@ -11,7 +11,7 @@ package com.single.snsanimal.puzzle.dto
  * - nonogram : 3단계. 줄 단서 (단서 하나 = 문양 키 문자열), answer = 칸마다 '1' 칠함 / '0'
  * - equation : 4단계. problems = 참인 수식 (비공개, 숫자와 + − × ÷ ^ =), attempts = 한 문제의 기회, keyboard = 문양 자판 순서
  */
-data class PuzzleContent(
+data class PuzzleContent @JvmOverloads constructor(
     val title: String,
     val glyphs: List<PuzzleGlyph>,
     val values: Map<String, Int>,
@@ -19,6 +19,8 @@ data class PuzzleContent(
     val sums: SumsContent,
     val nonogram: NonogramContent,
     val equation: EquationContent,
+    /** 스포 필터 낱말 (V35, 2~50자 · 50개까지). 전체 게시판 · 함께 푸는 방 · 관리자 방에서 아직 안 끝낸 사람의 글에 건다. 화면에는 내려주지 않는다 */
+    val spoilerWords: List<String>? = null,
 )
 
 /** 문양 하나. svg = <svg viewBox="0 0 24 24"> 안에 들어갈 path · circle 등 (화면이 허용한 요소 · 속성만 그린다) */

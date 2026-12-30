@@ -101,7 +101,7 @@ class PuzzleServiceTest {
         var ending = new EndingContent("0123");
         given(contentReader.read(set)).willReturn(c.copy(c.getTitle(), c.getGlyphs(), c.getValues(),
                 c.getSudoku(), c.getSums(), c.getNonogram(),
-                new EquationContent(q.getProblems(), q.getAttempts(), q.getKeyboard(), ending)));
+                new EquationContent(q.getProblems(), q.getAttempts(), q.getKeyboard(), ending), null));
         given(setRepository.countNamelessTheme(5L)).willReturn(1);
         given(playRepository.findLockedBySetIdAndMemberId(1L, 7L)).willReturn(Optional.of(play));
     }

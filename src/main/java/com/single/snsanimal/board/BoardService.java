@@ -104,11 +104,21 @@ public class BoardService {
     /**
      * 글 쓰기. 단계 방에서 그 단계를 이미 깬 사람의 글은 자동으로 스포글이 된다 (PLAN.md 6-2).
      * 스포 규칙 필터: 전체 게시판 = 모든 방 정답 (제목·본문), 단계 방 = 진행 중인 사람의 글에만 그 방 정답,
+     * 함께 푸는 방 = 아직 안 끝낸 사람의 글에 그 부의 낱말, 관리자 방 = 테마의 모든 낱말 (V35),
      * 후기 방 = 걸지 않음 (끝낸 사람만 들어온다. 머더 미스터리 후기 방 글은 늘 스포)
      * @param title 전체 게시판은 필수 (TITLE_REQUIRED). 채팅방은 무시한다
      */
     @Transactional
     public PostResponse write(Long memberId, BoardRef board, String title, String content) {
+        return write(memberId, board, title, content, false);
+    }
+
+    /**
+     * @param markSpoiler 작성자가 '스포 포함' 을 켰다 — 채팅방 글은 끝내기 전이라도 스포글로 저장하고 (아직 모르는 사람에게 가린다)
+     *                    필터를 걸지 않는다. 전체 게시판은 스포글이 없어서 무시한다
+     */
+    @Transactional
+    public PostResponse write(Long memberId, BoardRef board, String title, String content, boolean markSpoiler) {
         accessPolicy.assertCanAccess(memberId, board);
         sanctionPolicy.assertCanWrite(memberId); // 관리자 제재 (글쓰기 금지·계정 정지)
         Member author = memberRepository.getReferenceById(memberId);
@@ -116,17 +126,16 @@ public class BoardService {
         Post post;
         if (board.isAll()) {
             String heading = requireTitle(title);
-            spoilerFilter.assertNoSpoiler(null, heading);
-            spoilerFilter.assertNoSpoiler(null, text);
+            spoilerFilter.assertNoAllBoardSpoiler(heading);
+            spoilerFilter.assertNoAllBoardSpoiler(text);
             post = Post.writeToAllBoard(author, heading, text);
-        } else if (board.isStage()) {
-            boolean spoiler = accessPolicy.hasCleared(memberId, board.stageId());
+        } else {
+            // 단계 방 = 그 단계를 깼는지, 다른 방 = 끝냈는지 (BoardAccessPolicy.writesSpoiler)
+            boolean spoiler = markSpoiler || accessPolicy.writesSpoiler(memberId, board.room());
             if (!spoiler) {
-                spoilerFilter.assertNoSpoiler(board.stageId(), text);
+                spoilerFilter.assertNoSpoiler(board.room(), text);
             }
             post = Post.writeToRoom(board.room(), author, text, spoiler);
-        } else {
-            post = Post.writeToRoom(board.room(), author, text, accessPolicy.writesSpoiler(memberId, board.room())); // 단계 방이 아니면 필터 없음
         }
         Post saved = postRepository.save(post);
         events.publishEvent(new PostWrittenEvent(memberId, now()));
@@ -136,6 +145,16 @@ public class BoardService {
     /** 수정은 작성자 본인만. 게시판 접근 권한도 다시 확인한다. 전체 게시판 글은 제목도 같이 (필수) */
     @Transactional
     public PostResponse edit(Long memberId, Long postId, String title, String content) {
+        return edit(memberId, postId, title, content, false);
+    }
+
+    /**
+     * 고치는 순간 스포글 여부를 다시 본다 (스포글을 일반 글로 내리지는 않는다):
+     * '스포 포함' 을 켰거나, 단계 방이 아닌 채팅방에서 끝내기 전에 쓴 글을 끝낸 뒤에 고치면 스포글로 올린다.
+     * 그래도 일반 글이면 쓸 때와 같은 필터를 건다 (고치면서 정답을 넣을 수도 있다)
+     */
+    @Transactional
+    public PostResponse edit(Long memberId, Long postId, String title, String content, boolean markSpoiler) {
         Post post = findAccessiblePost(memberId, postId);
         if (!post.isWrittenBy(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR);
@@ -143,10 +162,16 @@ public class BoardService {
         sanctionPolicy.assertCanWrite(memberId);
         String text = content.strip();
         String heading = post.isAllBoard() ? requireTitle(title) : null;
-        if (heading != null) {
-            assertNoSpoiler(post, heading);
+        if (!post.isAllBoard() && !post.isSpoiler() && (markSpoiler
+                || !post.getRoom().isStage() && accessPolicy.writesSpoiler(memberId, post.getRoom()))) {
+            post.markSpoiler();
         }
-        assertNoSpoiler(post, text); // 고치면서 정답을 넣을 수도 있다
+        if (post.isAllBoard() || !post.isSpoiler()) {
+            if (heading != null) {
+                assertNoSpoiler(post, heading);
+            }
+            assertNoSpoiler(post, text);
+        }
         post.edit(heading, text, now());
         return assembler.post(post, memberId);
     }
@@ -207,13 +232,15 @@ public class BoardService {
         return post;
     }
 
-    /** 글 수정·댓글에 거는 스포 규칙 필터: 스포글·후기 방은 걸지 않는다 */
+    /**
+     * 스포글이 아닌 글 수정 · 스포가 아닌 댓글에 거는 스포 규칙 필터 (쓴 사람이 아직 답을 모를 때만 부른다).
+     * 댓글은 스포글에 달아도 건다 — 가려진 글을 펼쳐 보고 가리지 않은 댓글로 옮길 수 있어서. 후기 방은 걸지 않는다
+     */
     void assertNoSpoiler(Post post, String text) {
-        BoardRef board = post.boardRef();
-        if (board.isAll()) {
-            spoilerFilter.assertNoSpoiler(null, text);
-        } else if (board.isStage() && !post.isSpoiler()) {
-            spoilerFilter.assertNoSpoiler(board.stageId(), text);
+        if (post.isAllBoard()) {
+            spoilerFilter.assertNoAllBoardSpoiler(text);
+        } else {
+            spoilerFilter.assertNoSpoiler(post.getRoom(), text);
         }
     }
 

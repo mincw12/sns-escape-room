@@ -40,15 +40,15 @@ class PuzzleContentValidatorTest {
     void 문양은_키_한_글자_값_0에서_9_한_번씩_SVG_는_허용한_도형만() {
         List<PuzzleGlyph> scripted = new ArrayList<>(ok.getGlyphs());
         scripted.set(0, new PuzzleGlyph("A", "<path d=\"M1 1L2 2\"/><script>alert(1)</script>"));
-        assertInvalid(ok.copy(ok.getTitle(), scripted, ok.getValues(), ok.getSudoku(), ok.getSums(), ok.getNonogram(), ok.getEquation()), "SVG");
+        assertInvalid(ok.copy(ok.getTitle(), scripted, ok.getValues(), ok.getSudoku(), ok.getSums(), ok.getNonogram(), ok.getEquation(), ok.getSpoilerWords()), "SVG");
 
         List<PuzzleGlyph> onclick = new ArrayList<>(ok.getGlyphs());
         onclick.set(0, new PuzzleGlyph("A", "<path d=\"M1 1\" onclick=\"x()\"/>"));
-        assertInvalid(ok.copy(ok.getTitle(), onclick, ok.getValues(), ok.getSudoku(), ok.getSums(), ok.getNonogram(), ok.getEquation()), "SVG");
+        assertInvalid(ok.copy(ok.getTitle(), onclick, ok.getValues(), ok.getSudoku(), ok.getSums(), ok.getNonogram(), ok.getEquation(), ok.getSpoilerWords()), "SVG");
 
         Map<String, Integer> twice = new LinkedHashMap<>(ok.getValues());
         twice.put("B", 1);
-        assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), twice, ok.getSudoku(), ok.getSums(), ok.getNonogram(), ok.getEquation()), "0~9");
+        assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), twice, ok.getSudoku(), ok.getSums(), ok.getNonogram(), ok.getEquation(), ok.getSpoilerWords()), "0~9");
     }
 
     @Test
@@ -62,17 +62,17 @@ class PuzzleContentValidatorTest {
     }
 
     private PuzzleContent withSudoku(SudokuContent s) {
-        return ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), s, ok.getSums(), ok.getNonogram(), ok.getEquation());
+        return ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), s, ok.getSums(), ok.getNonogram(), ok.getEquation(), ok.getSpoilerWords());
     }
 
     @Test
     void 합은_문양이_한_번씩이고_줄_열_합이_맞아야() {
         assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(),
                 new SumsContent(List.of("ABC", "DEF", "GHI"), List.of("F", "AE", "BE"), List.of("AB", "AE", "AH")),
-                ok.getNonogram(), ok.getEquation()), "rowSums 3번째");
+                ok.getNonogram(), ok.getEquation(), ok.getSpoilerWords()), "rowSums 3번째");
         assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(),
                 new SumsContent(List.of("ABC", "DEF", "GHA"), List.of("F", "AE", "BD"), List.of("AB", "AE", "AH")),
-                ok.getNonogram(), ok.getEquation()), "한 번씩");
+                ok.getNonogram(), ok.getEquation(), ok.getSpoilerWords()), "한 번씩");
     }
 
     @Test
@@ -80,11 +80,11 @@ class PuzzleContentValidatorTest {
         assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(), ok.getSums(),
                 new NonogramContent(List.of(List.of("A", "A"), List.of("A"), List.of("B")),
                         List.of(List.of("A", "A"), List.of("A"), List.of("A", "A")), "101010101"),
-                ok.getEquation()), "rows 3번째");
+                ok.getEquation(), ok.getSpoilerWords()), "rows 3번째");
         assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(), ok.getSums(),
                 new NonogramContent(List.of(List.of("A", "A"), List.of("A"), List.of("A", "A")),
                         List.of(List.of("A", "A"), List.of("A"), List.of("A", "A")), "10101010"),
-                ok.getEquation()), "줄 × 열");
+                ok.getEquation(), ok.getSpoilerWords()), "줄 × 열");
     }
 
     @Test
@@ -92,7 +92,7 @@ class PuzzleContentValidatorTest {
         PuzzleContent blank = ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(), ok.getSums(),
                 new NonogramContent(List.of(List.of("A"), List.of("Z"), List.of("A")),
                         List.of(List.of("A", "A"), List.of("Z"), List.of("Z")), "100000100"),
-                ok.getEquation());
+                ok.getEquation(), ok.getSpoilerWords());
         assertThatCode(() -> PuzzleContentValidator.validate(blank)).doesNotThrowAnyException();
     }
 
@@ -115,8 +115,8 @@ class PuzzleContentValidatorTest {
     @Test
     void 자판은_문양_10개를_한_번씩() {
         assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(), ok.getSums(), ok.getNonogram(),
-                new EquationContent(List.of("1+1=2"), 10, List.of("A", "B"))), "keyboard");
+                new EquationContent(List.of("1+1=2"), 10, List.of("A", "B")), null), "keyboard");
         assertInvalid(ok.copy(ok.getTitle(), ok.getGlyphs(), ok.getValues(), ok.getSudoku(), ok.getSums(), ok.getNonogram(),
-                new EquationContent(List.of("1+1=3"), 10, ok.getEquation().getKeyboard())), "problems 1번째");
+                new EquationContent(List.of("1+1=3"), 10, ok.getEquation().getKeyboard()), null), "problems 1번째");
     }
 }

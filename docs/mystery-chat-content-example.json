@@ -4,6 +4,7 @@
   "reporterName": "뮤즈",
   "nothingLine": "별다른 게 없어요.",
   "chatMode": true,
+  "spoilerWords": ["초록이", "들키지 않으려고"],
   "icons": [
     { "id": "pot", "svg": "<path d=\"M18 30H46L42 56H22Z\"/><path d=\"M32 30V14M32 20Q24 12 20 16M32 22Q40 14 44 18\"/>" }
   ],

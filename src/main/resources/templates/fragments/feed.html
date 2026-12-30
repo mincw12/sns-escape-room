@@ -12,7 +12,13 @@
         <label for="composer-text" class="sr-only">새 글</label>
         <textarea id="composer-text" maxlength="500" rows="1" th:placeholder="${placeholder}"></textarea>
         <div class="composer-footer">
-            <span class="char-count" id="composer-count">0 / 500</span>
+            <span class="composer-meta">
+                <span class="char-count" id="composer-count">0 / 500</span>
+                <!-- 스포 포함: 끝내기 전이라도 스포글로 올려 아직 모르는 사람에게 가린다 (PLAN.md 6-2, 거르는 낱말 필터도 걸지 않는다) -->
+                <label class="composer-spoiler" title="아직 안 푼 사람에게는 가려져요">
+                    <input type="checkbox" id="composer-spoiler"> 스포 포함
+                </label>
+            </span>
             <button type="submit" class="btn btn-primary" id="composer-submit" disabled>올리기</button>
         </div>
     </form>
